@@ -35,6 +35,8 @@ echo "Direct host: $DH   database: $DD"
 [[ "$DH" != *-pooler* ]] || { echo "STOP: the second string should be the DIRECT one (no -pooler). Nothing changed."; exit 1; }
 
 export DATABASE_URL="$POOLED" DIRECT_URL="$DIRECT"
+# Prisma's "Update available" box isn't about this database; keep the output to what matters here.
+export PRISMA_HIDE_UPDATE_MESSAGE=1
 cd "$ROOT/packages/database"
 
 if [[ "$MODE" == "diff" ]]; then
@@ -49,7 +51,12 @@ fi
 
 if [[ "$MODE" == "deploy" ]]; then
   echo
-  npx prisma migrate status || true
+  # Exit code 0 means nothing is pending: say so and stop, instead of asking to apply nothing.
+  if npx prisma migrate status; then
+    echo
+    echo "Production is up to date. Nothing to apply, nothing changed."
+    exit 0
+  fi
   echo
   printf 'This APPLIES the pending migrations above to PRODUCTION. Type DEPLOY to continue: '
   read -r CONFIRM
