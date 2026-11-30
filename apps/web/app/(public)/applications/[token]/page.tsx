@@ -8,6 +8,8 @@ import ApplicationActions from './ApplicationActions';
 import TalentPoolToggle from './TalentPoolToggle';
 import WhatsAppChannelCard from '@/components/jobs/WhatsAppChannelCard';
 import { getSeoConfig } from '@/lib/seo-config';
+import { getCandidate } from '@/lib/jobs/candidate-account';
+import CandidateSignIn from '@/components/jobs/CandidateSignIn';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +40,10 @@ export default async function ApplicationStatusPage(props: { params: Promise<{ t
   const employer = app.Listing.Employer;
   const company = (isClaimVerified(employer) && employer.Startup?.name) || employer.companyName;
   // The jobs channel, for people who came through Udyaibase (not those a company sent from its own careers page or widget).
-  const { socialWhatsappChannel } = await getSeoConfig();
+  const [{ socialWhatsappChannel }, me] = await Promise.all([getSeoConfig(), getCandidate().catch(() => null)]);
+  // Signed in with the address they applied with: it's already in (or joins, on opening) My applications.
+  const ownsIt = !!me && me.email === app.email.toLowerCase();
+  const erased = app.fullName === 'Deleted applicant';
   const showChannel = !!socialWhatsappChannel && app.source !== 'WIDGET' && app.source !== 'CAREERS_PAGE';
 
   return (
@@ -49,8 +54,27 @@ export default async function ApplicationStatusPage(props: { params: Promise<{ t
 
       <ApplicationStatusCard app={app} />
 
-      {app.fullName !== 'Deleted applicant' && <TalentPoolToggle token={token} company={company} on={!!app.talentPoolUntil && app.talentPoolUntil > new Date()} />}
+      {!erased && <TalentPoolToggle token={token} company={company} on={!!app.talentPoolUntil && app.talentPoolUntil > new Date()} />}
       <ApplicationActions token={token} withdrawn={!!app.withdrawnAt || app.status === 'REJECTED' || app.status === 'HIRED'} jobHref={app.Listing.isGeneral ? `/jobs/company/${app.Listing.Employer.slug}` : `/jobs/${app.Listing.slug}`} jobLabel={app.Listing.isGeneral ? 'View company' : 'View job'} />
+
+      {!erased && (
+        <section aria-labelledby="keep-track" className={`mt-6 ${ownsIt ? 'rounded-[14px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5' : ''}`}>
+          {ownsIt ? (
+            <>
+              <h2 id="keep-track" className="text-[15px] font-semibold text-gray-900 dark:text-white">Saved in your account</h2>
+              <p className="mt-0.5 text-[13px] text-gray-600 dark:text-gray-400">This application is in My applications, with every other application you have sent.</p>
+              <Link href="/my-applications" className="btn-brand mt-3">Open My applications</Link>
+            </>
+          ) : (
+            <>
+              <h2 id="keep-track" className="sr-only">Keep all your applications in one place</h2>
+              <CandidateSignIn returnTo="/my-applications" initialEmail={app.email}
+                title="Keep all your applications in one place"
+                subtitle="Sign in with the email you applied with. We send a six digit code, no password needed. This application then appears in My applications." />
+            </>
+          )}
+        </section>
+      )}
 
       {showChannel && <div className="mt-6"><WhatsAppChannelCard from="track" /></div>}
 

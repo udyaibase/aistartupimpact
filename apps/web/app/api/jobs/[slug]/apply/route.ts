@@ -184,12 +184,18 @@ export async function POST(request: NextRequest, props: { params: Promise<{ slug
   }
 
   if (fromIntro) await linkIntroApplication({ introId: att.intro, userId: candidate?.id, listingId: listing.id, applicationId }).catch(() => false);
-  sendApplicationReceived({ to: email, name: fullName, jobTitle: listing.title, company, statusToken });
+  // Both emails go after the response, inside after(): an unawaited send could be cut off once the response returns.
+  after(async () => {
+    await sendApplicationReceived({ to: email, name: fullName, jobTitle: listing.title, company, statusToken, applicationId, inAccount: !!candidate })
+      .catch((e) => console.error('[apply] confirmation email failed', e instanceof Error ? e.message : e));
+  });
   // Admin-managed placeholder accounts have no inbox of their own.
   if (listing.Employer.passwordHash !== '') {
-    sendNewApplicationAlert({
-      to: listing.Employer.email, candidateName: fullName, jobTitle: listing.title, jobId: listing.id,
-      matched: matchedSkills.length, total: listing.skills.length, source: SOURCE_LABEL[source],
+    after(async () => {
+      await sendNewApplicationAlert({
+        to: listing.Employer.email, candidateName: fullName, jobTitle: listing.title, jobId: listing.id,
+        matched: matchedSkills.length, total: listing.skills.length, source: SOURCE_LABEL[source],
+      }).catch((e) => console.error('[apply] employer alert failed', e instanceof Error ? e.message : e));
     });
   }
 
