@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const sent = vi.hoisted(() => [] as any[]);
-vi.mock('@/lib/email/send', () => ({ sendEmail: vi.fn(async (o: any) => { sent.push(o); return { success: true }; }) }));
+vi.mock('@/lib/email/send', async (orig) => ({ ...(await orig<typeof import('@/lib/email/send')>()), sendEmail: vi.fn(async (o: any) => { sent.push(o); return { success: true }; }) }));
 
 import { sendApplicationReceived, sendNewApplicationAlert } from '@/lib/jobs/apply-emails';
+import { emailLogText } from '@/lib/email/send';
 
-const text = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
+// The readable text of an email, the same way the dev email log shows it (no tag-stripping regex of our own).
+const text = (html: string) => emailLogText(html);
 // Copy rules for these emails: no dashes as punctuation, no emojis.
 const DASHES = /[‒–—―]| - /;
 const EMOJI = /\p{Extended_Pictographic}/u;
