@@ -77,3 +77,14 @@ describe('closing a job keeps the people who applied', () => {
     expect(move).not.toHaveBeenCalled();
   });
 });
+
+describe('moving a big group back', () => {
+  it('a board column can be selected whole, and big moves are sent in parts under one batch key', () => {
+    const board = src('components/employer/pipeline/PipelineBoard.tsx');
+    expect(board).toContain('const MOVE_CHUNK = 50;');
+    expect(board).toContain('`Select all ${list.length} in ${col.label}`');
+    expect(board).toMatch(/for \(let i = 0; i < req\.ids\.length; i \+= MOVE_CHUNK\)/);
+    // Every part reuses the same key, so a retried part never moves or emails anyone twice.
+    expect(board.match(/const batchKey = crypto\.randomUUID\(\);/g)?.length).toBe(1);
+  });
+});

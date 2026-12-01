@@ -12,6 +12,8 @@ interface ShareMenuProps {
   variant?: 'icon' | 'button';
   buttonLabel?: string;
   className?: string;
+  /** Icon variant only: 'lg' is the 44px icon button used beside the save and website buttons on profile pages. */
+  size?: 'md' | 'lg';
   entityType?: string;
   entityId?: string;
 }
@@ -30,6 +32,7 @@ export default function ShareMenu({
   variant = 'icon',
   buttonLabel = 'Share',
   className = '',
+  size = 'md',
   entityType,
   entityId,
 }: ShareMenuProps) {
@@ -78,10 +81,13 @@ export default function ShareMenu({
       {variant === 'icon' ? (
         <button
           onClick={handleClick}
-          className="p-2 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 hover:text-brand hover:border-brand/30 transition-colors"
+          className={size === 'lg'
+            ? 'btn-icon w-11 h-11'
+            : 'p-2 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 hover:text-brand hover:border-brand/30 transition-colors'}
           title="Share"
+          aria-label="Share"
         >
-          <Share2 className="w-4 h-4" />
+          <Share2 className={size === 'lg' ? 'w-5 h-5' : 'w-4 h-4'} />
         </button>
       ) : (
         <button

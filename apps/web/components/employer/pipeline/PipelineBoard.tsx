@@ -45,6 +45,8 @@ interface Job { id: string; title: string; status: string; count: number; unseen
 
 /** Cards shown per column (and rows in the list) before "Show more": keeps big boards fast, especially on phones. */
 const PAGE = 50;
+/** Candidates per request in a bulk move: each one is a few database writes, so big moves are split. */
+const MOVE_CHUNK = 50;
 
 // A steady colour per role, so "All roles" view is scannable at a glance.
 const ROLE_TONES = [
@@ -245,19 +247,35 @@ export default function PipelineBoard({
       exitReason: req.toStatus === 'REJECTED' || req.toStatus === 'ON_HOLD' ? opts.reason ?? null : null,
     } : c)));
     let ok = false;
+    // One key for the whole move, so a retried part never moves or emails anyone twice.
     const batchKey = crypto.randomUUID();
     const single = req.ids.length === 1;
+    // Big moves go in parts, so each request finishes well inside the server's time limit.
+    const parts: string[][] = [];
+    for (let i = 0; i < req.ids.length; i += MOVE_CHUNK) parts.push(req.ids.slice(i, i + MOVE_CHUNK));
+    const r = { moved: 0, emailed: 0, scheduled: 0, failed: 0, filledJobs: [] as FilledJob[] };
     try {
-      const res = await fetch(single ? `/api/employer/applications/${req.ids[0]}` : '/api/employer/applications/bulk', {
-        method: single ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: req.ids, toStatus: req.toStatus, email: opts.email, bookingUrl: opts.bookingUrl, reason: opts.reason, note: opts.note, holdUntil: opts.holdUntil, batchKey }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setCards(before); setToast(d.error || 'Couldn’t move. Try again.'); }
-      else {
+      let error = '';
+      for (const [n, ids] of parts.entries()) {
+        if (parts.length > 1) setToast(`Moving ${Math.min(n * MOVE_CHUNK, req.ids.length)} of ${req.ids.length}…`);
+        const res = await fetch(single ? `/api/employer/applications/${ids[0]}` : '/api/employer/applications/bulk', {
+          method: single ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids, toStatus: req.toStatus, email: opts.email, bookingUrl: opts.bookingUrl, reason: opts.reason, note: opts.note, holdUntil: opts.holdUntil, batchKey }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { error = d.error || 'Couldn’t move. Try again.'; break; }
+        r.moved += d.result?.moved ?? 0; r.emailed += d.result?.emailed ?? 0; r.scheduled += d.result?.scheduled ?? 0; r.failed += d.result?.failed ?? 0;
+        if (Array.isArray(d.result?.filledJobs)) r.filledJobs.push(...d.result.filledJobs);
+      }
+      if (error && r.moved === 0) { setCards(before); setToast(error); }
+      else if (error) {
+        // Part of a big move went through: show what's really saved, and say how far it got.
+        setToast(`Moved ${r.moved} of ${req.ids.length}, then: ${error} Select the rest and try again.`);
+        setSelected(new Set());
+        router.refresh();
+      } else {
         ok = true;
-        const r = d.result;
         if (opts.bookingUrl) setBooking(opts.bookingUrl);
         setToast([
           `Moved ${r.moved} candidate${r.moved === 1 ? '' : 's'}`,
@@ -392,6 +410,17 @@ export default function PipelineBoard({
         <header className="flex items-center gap-2 px-3 pt-3 pb-2">
           <h2 className="text-[13px] font-bold text-gray-800 dark:text-gray-200">{col.label}</h2>
           <span className="text-xs font-semibold text-gray-500 tabular-nums">{list.length}</span>
+          {selectable && list.length > 1 && col.key !== 'sourcing' && (() => {
+            // Selects the whole column, including cards past "Show more", so big groups move in one go.
+            const all = list.every((c) => selected.has(c.id));
+            return (
+              <button type="button" onClick={() => setSelected((cur) => { const n = new Set(cur); list.forEach((c) => (all ? n.delete(c.id) : n.add(c.id))); return n; })}
+                aria-label={all ? `Clear selection in ${col.label}` : `Select all ${list.length} in ${col.label}`}
+                className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-[#A50F15] hover:underline">
+                {all ? 'Clear' : 'Select all'}
+              </button>
+            );
+          })()}
           {col.key === 'decision' && list.length > 0 && jobId && canMove && (
             <button type="button" onClick={() => setComparing(true)} className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-gray-700 dark:text-gray-300 hover:underline"><Scale className="w-3.5 h-3.5" aria-hidden /> Compare</button>
           )}

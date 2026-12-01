@@ -77,6 +77,7 @@ export default function PrivacyPage() {
             <tr><td>Upstash</td><td>Rate limiting and caching</td><td>IP-derived identifiers</td><td>India (Mumbai)</td></tr>
             <tr><td>Google Analytics</td><td>Website analytics (with consent)</td><td>Usage data, anonymised IP</td><td>USA</td></tr>
             <tr><td>Sentry</td><td>Error monitoring</td><td>Error logs, device info</td><td>USA</td></tr>
+            <tr><td>OpenAI</td><td>AI features, such as summarising job applications for the hiring team and optional resume autofill</td><td>Resume and application text, with contact details removed; contact details only when you turn on autofill</td><td>USA</td></tr>
             <tr><td>Cloudflare R2</td><td>Media and file storage</td><td>Uploaded images and files</td><td>Singapore</td></tr>
           </tbody>
         </table>
