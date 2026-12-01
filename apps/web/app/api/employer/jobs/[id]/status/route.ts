@@ -134,8 +134,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       break;
     case 'close':
       await setListingStatus(id, 'CLOSED', body.reason === 'FILLED' ? 'FILLED' : 'MANUAL');
-      // Everyone still waiting hears back (default on; the confirm step shows how many).
-      if (body.notifyCandidates !== false) after(() => notifyClosedJob(id, session.email).then(() => undefined).catch((e) => console.error('[jobs] closing emails', id, e instanceof Error ? e.message : e)));
+      // Closing only stops new applications. People still waiting are told only when the team ticks it (off by default).
+      if (body.notifyCandidates === true) after(() => notifyClosedJob(id, session.email).then(() => undefined).catch((e) => console.error('[jobs] closing emails', id, e instanceof Error ? e.message : e)));
       break;
     case 'renew': {
       const from = listing.expiresAt && listing.expiresAt > now ? listing.expiresAt : now;

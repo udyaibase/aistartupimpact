@@ -14,12 +14,15 @@ function itemsFor(status: Status, renewable: boolean): Item[] {
   if (status === 'DRAFT') items.push({ key: 'publish', label: 'Publish' });
   if (status === 'OPEN') items.push({ key: 'pause', label: 'Pause — hide without closing' });
   if (status === 'PAUSED') items.push({ key: 'resume', label: 'Resume' });
-  if (status === 'CLOSED') items.push({ key: 'renew', label: 'Reopen for 30 days' });
+  if (status === 'CLOSED') {
+    items.push({ key: 'renew', label: 'Reopen for 30 days' });
+    items.push({ key: 'tell-waiting', label: 'Tell waiting candidates it’s closed', confirm: 'Hiring done? Tell the people still waiting that the role is closed.' });
+  }
   if (renewable && status !== 'CLOSED' && status !== 'DRAFT') items.push({ key: 'renew', label: 'Renew for 30 days' });
   items.push({ key: 'duplicate', label: 'Duplicate' });
   if (status === 'OPEN' || status === 'PAUSED') {
-    items.push({ key: 'close-filled', label: 'Close — position filled', confirm: 'Close this job as filled? It stops accepting applications.' });
-    items.push({ key: 'close', label: 'Close — no longer hiring', confirm: 'Close this job? It stops accepting applications.' });
+    items.push({ key: 'close-filled', label: 'Close — position filled', confirm: 'Close this job as filled? It stops taking new applications.' });
+    items.push({ key: 'close', label: 'Close — no longer hiring', confirm: 'Close this job? It stops taking new applications.' });
   }
   if (status === 'DRAFT' || status === 'CLOSED') items.push({ key: 'delete', label: 'Delete', danger: true, confirm: 'Delete this job permanently from your list? Candidates who applied stay in your records.' });
   return items;
@@ -34,8 +37,8 @@ export default function JobRowActions({ jobId, title, status, renewable }: { job
   const refresh = () => startRefresh(() => router.refresh());
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState<Item | null>(null);
-  const [notify, setNotify] = useState(true);
-  const closingPreview = useClosingPreview(confirming?.key.startsWith('close') ? jobId : null);
+  const [notify, setNotify] = useState(false);
+  const closingPreview = useClosingPreview(confirming && (confirming.key.startsWith('close') || confirming.key === 'tell-waiting') ? jobId : null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,6 +63,10 @@ export default function JobRowActions({ jobId, title, status, renewable }: { job
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.job?.id) { router.push(`/employer/jobs/${data.job.id}/edit`); return; }
         setError(data.error || 'Couldn’t duplicate.');
+      } else if (item.key === 'tell-waiting') {
+        res = await fetch(`/api/employer/jobs/${jobId}/closing-emails`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) refresh(); else setError(data.error || 'Couldn’t send the emails.');
       } else if (item.key === 'delete') {
         res = await fetch(`/api/employer/jobs/${jobId}`, { method: 'DELETE' });
         if (res.ok) refresh(); else setError('Couldn’t delete.');
@@ -92,7 +99,7 @@ export default function JobRowActions({ jobId, title, status, renewable }: { job
       {open && (
         <div role="menu" className="absolute right-0 top-full mt-1 w-60 z-30 py-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[12px] shadow-lg">
           {items.map((it) => (
-            <button key={it.key} role="menuitem" type="button" onClick={() => (it.confirm ? (setOpen(false), setNotify(true), setConfirming(it)) : run(it))}
+            <button key={it.key} role="menuitem" type="button" onClick={() => (it.confirm ? (setOpen(false), setNotify(false), setConfirming(it)) : run(it))}
               className={`w-full text-left px-3.5 min-h-[40px] text-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${it.danger ? 'text-red-700 dark:text-red-400' : 'text-gray-800 dark:text-gray-200'}`}>
               {it.label}
             </button>
@@ -106,10 +113,17 @@ export default function JobRowActions({ jobId, title, status, renewable }: { job
             <p id={`confirm-${jobId}`} className="portal-dialog-title">{confirming.confirm}</p>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 truncate">{title}</p>
             {confirming.key.startsWith('close') && <ClosingNotice preview={closingPreview} notify={notify} onNotify={setNotify} />}
+            {confirming.key === 'tell-waiting' && closingPreview && (
+              <p className="mt-3 text-sm text-gray-700 dark:text-gray-300">
+                {closingPreview.waiting > 0
+                  ? <><strong>{closingPreview.waiting}</strong> candidate{closingPreview.waiting === 1 ? '' : 's'} move to Not moving ahead and get one polite email. Anyone in Interview or Offer is left alone. This can’t be unsent.</>
+                  : 'Nobody is waiting on this job, so no emails go out.'}
+              </p>
+            )}
             <div className="flex justify-end gap-2 mt-5">
               <button type="button" autoFocus onClick={() => setConfirming(null)} className="min-h-[44px] px-4 rounded-[10px] text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">Cancel</button>
               <button type="button" onClick={() => run(confirming)} className={`min-h-[44px] px-4 rounded-[10px] text-sm font-bold text-white ${confirming.danger ? 'bg-red-700 hover:bg-red-800' : 'bg-brand hover:bg-brand-600'}`}>
-                {confirming.label.split(' — ')[0]}
+                {confirming.key === 'tell-waiting' ? 'Send the emails' : confirming.label.split(' — ')[0]}
               </button>
             </div>
           </div>
