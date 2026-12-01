@@ -473,8 +473,8 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
 
       {/* Claim Banner - Removed (now in sidebar only) */}
 
-      {/* ── Header ── */}
-      <div className="mb-6">
+      {/* ── Header: in the same card as the sections below it ── */}
+      <div className="card p-5 sm:p-6 mb-6">
         {/* Row 1: Logo + Name/Tagline + Impact Score */}
         <div className="flex items-start gap-4 mb-4">
           {/* Logo */}
@@ -727,6 +727,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
               title={`${startup.name} — ${startup.tagline}`}
               utmCampaign="startup_share"
               variant="icon"
+              size="lg"
               entityType="STARTUP"
               entityId={startup.id}
             />
@@ -869,12 +870,12 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           )}
 
 
-          {/* AI Products */}
+          {/* AI Products: shown only when the startup has products listed */}
+          {startup.products?.length > 0 && (
           <div className="card p-5 sm:p-6">
             <h2 className="section-title mb-4 flex items-center gap-2">
               <Cpu className="w-4 h-4 text-brand" /> AI Products
             </h2>
-            {startup.products && startup.products.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {startup.products.map((product: any) => (
                   <Link key={product.slug} href={`/tools/${product.slug}`} className="group p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-brand/30 transition-all flex items-start gap-3">
@@ -901,15 +902,11 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                   </Link>
                 ))}
               </div>
-            ) : (
-              <div className="p-6 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50/50 dark:bg-gray-900/20">
-                <Cpu className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                <p className="text-xs text-gray-400 font-jakarta">No AI tools built by this startup listed yet.</p>
-              </div>
-            )}
           </div>
+          )}
 
-          {/* Open Jobs */}
+          {/* Open Jobs: shown only when there are open roles */}
+          {startup.jobs?.length > 0 && (
           <div className="card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="section-title flex items-center gap-2">
@@ -920,7 +917,6 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
               </Link>
             </div>
             
-            {startup.jobs && startup.jobs.length > 0 ? (
               <div className="divide-y divide-gray-150 dark:divide-gray-800/80">
                 {startup.jobs.map((job: any) => (
                   <div key={job.id} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4 font-jakarta">
@@ -952,18 +948,11 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="p-6 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50/50 dark:bg-gray-900/20">
-                <Briefcase className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                <p className="text-xs text-gray-400 font-jakarta mb-2">No open roles currently listed.</p>
-                <Link href="/employer/signup" className="text-xs text-brand font-semibold font-jakarta hover:underline">
-                  Hiring for this company? Post jobs →
-                </Link>
-              </div>
-            )}
           </div>
+          )}
 
-          {/* Upcoming Events */}
+          {/* Upcoming Events: shown only when there are upcoming events */}
+          {startup.events?.length > 0 && (
           <div className="card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="section-title flex items-center gap-2">
@@ -974,7 +963,6 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
               </Link>
             </div>
             
-            {startup.events && startup.events.length > 0 ? (
               <div className="divide-y divide-gray-150 dark:divide-gray-800/80">
                 {startup.events.map((event: any) => (
                   <div key={event.id} className="py-4 first:pt-0 last:pb-0 flex items-center justify-between gap-4 font-jakarta">
@@ -1000,13 +988,8 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="p-6 text-center border border-dashed border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50/50 dark:bg-gray-900/20">
-                <Calendar className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                <p className="text-xs text-gray-400 font-jakarta">No upcoming events scheduled.</p>
-              </div>
-            )}
           </div>
+          )}
 
           {/* Community Reviews & Ratings */}
           {false && (
