@@ -3,11 +3,15 @@ import { IN_PIPELINE } from '@/lib/employer/stages';
 import type { JobBoardAppStatus } from '@prisma/client';
 import { employerContext } from '@/lib/employer/applications';
 import { moveApplications, type EmailTemplate } from '@/lib/employer/pipeline';
+import { notifyEmployer } from '@/lib/employer/notify';
 
 /**
- * No-ghosting: when a job closes (by hand, filled, deleted or expired), everyone still waiting on it hears back once.
- * They move to Rejected with the reason "Position filled or closed" and get one polite email.
- * People in Interview or Offer are left alone: the team is talking to them and should tell them personally.
+ * Closing a job only stops new applications. Everyone who already applied stays where they are, so the team can keep
+ * reviewing them (the industry norm: Greenhouse, Lever, Workable and others work the same way).
+ *
+ * When hiring is done, the team can choose to tell the people still waiting: they move to Rejected with the reason
+ * "Position filled or closed" and get one polite email. That only ever happens on an explicit choice, never because
+ * a closing date passed. People in Interview or Offer are left alone: the team should tell them personally.
  */
 export const STILL_WAITING: JobBoardAppStatus[] = ['APPLIED', 'REVIEWED', 'SHORTLISTED', 'ON_HOLD'];
 
@@ -64,4 +68,57 @@ export async function notifyClosedJob(listingId: string, actorEmail?: string): P
   // Marked even when an earlier attempt already moved them, so a reopened-then-closed job never emails twice.
   await prisma.jobBoardApplication.updateMany({ where: { id: { in: apps.map((a) => a.id) } }, data: { closingEmailedAt: new Date() } });
   return { moved: result.moved, emailed: result.emailed, failed: result.failed };
+}
+
+/** Days after closing before the team gets one reminder about candidates still waiting on a closed job. */
+export const CLOSED_REMINDER_DAYS = 14;
+
+const waitingCount = (listingId: string) => prisma.jobBoardApplication.count({ where: waitingWhere(listingId) });
+const plural = (n: number) => `${n} ${n === 1 ? 'candidate is' : 'candidates are'}`;
+
+/**
+ * A job passed its closing date and was closed by the nightly run. Nobody is rejected or emailed: the team is told the
+ * job stopped taking applications and how many people are still waiting for a decision.
+ */
+export async function tellTeamJobExpired(listingId: string): Promise<boolean> {
+  const listing = await prisma.jobBoardListing.findUnique({ where: { id: listingId }, select: { title: true, employerId: true, isGeneral: true } });
+  if (!listing || listing.isGeneral) return false;
+  const waiting = await waitingCount(listingId);
+  await notifyEmployer(listing.employerId, {
+    type: 'job_expired',
+    title: `“${listing.title}” reached its closing date`,
+    message: waiting
+      ? `It no longer takes new applications. ${plural(waiting)} still waiting for a decision; nothing was sent to them.`
+      : 'It no longer takes new applications. Reopen it for 30 days if you still need people.',
+    link: `/employer/applications?job=${listingId}`,
+  });
+  return true;
+}
+
+/**
+ * One reminder, CLOSED_REMINDER_DAYS after a job closed, when people are still waiting on it. The nightly run looks at
+ * jobs that closed in a one-day window, so each job is reminded once without storing anything extra.
+ */
+export async function remindClosedJobsWaiting(now = new Date()): Promise<number> {
+  const day = 86_400_000;
+  const to = new Date(now.getTime() - CLOSED_REMINDER_DAYS * day);
+  const from = new Date(to.getTime() - day);
+  const jobs = await prisma.jobBoardListing.findMany({
+    where: { status: 'CLOSED', isGeneral: false, deletedAt: null, closedAt: { gt: from, lte: to } },
+    select: { id: true, title: true, employerId: true },
+    take: 500,
+  });
+  let sent = 0;
+  for (const j of jobs) {
+    const waiting = await waitingCount(j.id);
+    if (!waiting) continue;
+    await notifyEmployer(j.employerId, {
+      type: 'closed_job_waiting',
+      title: `${plural(waiting)} still waiting on “${j.title}”`,
+      message: `The job closed ${CLOSED_REMINDER_DAYS} days ago. Review them, or tell them the role is filled from the job’s menu.`,
+      link: `/employer/applications?job=${j.id}`,
+    });
+    sent++;
+  }
+  return sent;
 }

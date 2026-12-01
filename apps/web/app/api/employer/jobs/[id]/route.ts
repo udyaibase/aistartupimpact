@@ -111,8 +111,8 @@ export async function DELETE(_request: NextRequest, props: { params: Promise<{ i
 
   await setListingStatus(id, 'CLOSED', 'MANUAL');
   await prisma.jobBoardListing.update({ where: { id }, data: { deletedAt: new Date() } });
-  // A removed job is a closed job for the people waiting on it.
-  if (_request.nextUrl.searchParams.get('notify') !== '0') {
+  // Deleting never rejects anyone on its own; only an explicit ?notify=1 tells the people still waiting.
+  if (_request.nextUrl.searchParams.get('notify') === '1') {
     after(() => notifyClosedJob(id, session.email).then(() => undefined).catch((e) => console.error('[jobs] closing emails', id, e instanceof Error ? e.message : e)));
   }
   refreshSections(['jobs', 'home']);

@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Before a job closes: how many people still waiting will get the polite "role closed" email, with a switch to skip it.
- * People in Interview or Offer are never emailed automatically.
+ * Before a job closes: closing only stops new applications. The people still waiting stay in the pipeline unless the
+ * team ticks the box to tell them the role is closed (off by default). Interview and Offer are never emailed here.
  */
 export function useClosingPreview(jobId: string | null) {
   const [preview, setPreview] = useState<{ waiting: number; inProgress: number } | null>(null);
@@ -25,13 +25,18 @@ export default function ClosingNotice({ preview, notify, onNotify }: { preview: 
   return (
     <div className="mt-3 space-y-1.5 text-sm">
       {preview.waiting > 0 ? (
-        <label className="flex items-start gap-2.5 cursor-pointer">
-          <input type="checkbox" checked={notify} onChange={(e) => onNotify(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#A50F15]" />
-          <span className="text-gray-700 dark:text-gray-300">
-            Email the <strong>{preview.waiting}</strong> candidate{preview.waiting === 1 ? '' : 's'} still waiting that the role is closed
-            <span className="block text-xs text-gray-500">They move to Rejected (reason: position filled or closed). Nobody is emailed twice.</span>
-          </span>
-        </label>
+        <>
+          <p className="text-gray-700 dark:text-gray-300">
+            <strong>{preview.waiting}</strong> candidate{preview.waiting === 1 ? ' is' : 's are'} still waiting. They stay in your pipeline so you can keep reviewing them.
+          </p>
+          <label className="flex items-start gap-2.5 cursor-pointer">
+            <input type="checkbox" checked={notify} onChange={(e) => onNotify(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#A50F15]" />
+            <span className="text-gray-700 dark:text-gray-300">
+              Hiring is done: tell all {preview.waiting} the role is closed
+              <span className="block text-xs text-gray-500">They move to Not moving ahead and get one polite email. This can’t be unsent.</span>
+            </span>
+          </label>
+        </>
       ) : (
         <p className="text-gray-600 dark:text-gray-400">Nobody is waiting on this job, so no emails go out.</p>
       )}
