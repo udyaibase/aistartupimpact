@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@udyaibase/database";
 import { sectionRoles } from '@/lib/section-access';
 import { publicError } from '@/lib/public-error';
-import { logAuditEvent } from '@/lib/audit-log';
+import { logAuditEvent, logPersonalDataView } from '@/lib/audit-log';
 
 // Subscriber emails are personal data: only the roles that can open the Subscribers screen may read them.
 const ALLOWED_ROLES = sectionRoles('/subscribers');
@@ -15,6 +15,8 @@ export async function getSubscribersAction(page = 1, limit = 20, search = "") {
   if (!session?.user || !ALLOWED_ROLES.includes(session.user.role)) {
     return { success: false, error: "Unauthorized", data: [], total: 0, pages: 0 };
   }
+  // One entry per search or first page, not one per page turned.
+  if (page === 1) logPersonalDataView(search ? `Newsletter subscribers: search for "${String(search).slice(0, 120)}"` : 'Newsletter subscribers list');
 
   try {
     const offset = (page - 1) * limit;

@@ -68,17 +68,17 @@ export default function TermsAcceptanceModal({ userName }: TermsAcceptanceModalP
           />
           <span className="text-sm text-gray-700 dark:text-gray-300">
             I have read and am in agreement with{' '}
-            <Link href="/privacy-policy" target="_blank" className="text-red-600 hover:underline font-semibold">
+            <Link href="/privacy" target="_blank" className="text-red-600 hover:underline font-semibold">
               Privacy Policy
             </Link>
             ,{' '}
-            <Link href="/terms-and-conditions" target="_blank" className="text-red-600 hover:underline font-semibold">
+            <Link href="/terms" target="_blank" className="text-red-600 hover:underline font-semibold">
               Terms and Conditions
             </Link>
             , and{' '}
             <Link href="/cookie-policy" target="_blank" className="text-red-600 hover:underline font-semibold">
               Cookie Policy
-            </Link>
+            </Link>, and I confirm I am 18 or older.
           </span>
         </label>
 

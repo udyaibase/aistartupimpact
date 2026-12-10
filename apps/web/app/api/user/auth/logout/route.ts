@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { getUserSession } from '@/lib/user-session';
 import { getFounderSession } from '@/lib/founder-auth';
 import { getUnifiedSession } from '@/lib/unified-auth';
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest) {
       if (!email) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
       await signOutEverywhere(email);
       if (founder) await logFounderActivity(founder.userId, 'signed_out_everywhere', { request });
+      if (user) await logWebUserActivity({ id: user.id, email: user.email }, 'signed_out', { request, metadata: { everywhere: true } });
       return NextResponse.json({ success: true, everywhere: true });
     }
     await signOutThisDevice();

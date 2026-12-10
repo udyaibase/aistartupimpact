@@ -383,7 +383,8 @@ model ArticleVersion {
 
 model AuditLog {
   id           String   @id
-  userId       String
+  /// Null only for a sign-in attempt by someone who is not staff (the email they used is in `after`).
+  userId       String?
   action       String
   resourceType String
   resourceId   String?
@@ -391,10 +392,66 @@ model AuditLog {
   after        Json?
   ipAddress    String?
   createdAt    DateTime @default(now())
-  User         User     @relation(fields: [userId], references: [id])
+  /// Set by a database trigger, never by the app: the entry's number, and a hash chaining it to the entry before
+  /// it, so an edited or removed entry is detectable (migration 20261211090000_audit_trail). Entries cannot be updated.
+  seq          Int?     @unique
+  prevHash     String?
+  hash         String?
+  User         User?    @relation(fields: [userId], references: [id])
 
   @@index([resourceType, createdAt])
   @@index([userId])
+  @@index([createdAt])
+}
+
+/// What a website user did with their account: sign-ins, password and email changes, data downloads, deletion.
+/// No relation to WebUser on purpose: the record of a deletion must survive the account. The email is kept only
+/// as a keyed fingerprint (packages/utils/audit-trail.ts), so staff can find a person's records by their email
+/// without the address being stored. Kept 12 months; the deletion record 3 years.
+model WebUserActivityLog {
+  id        String   @id @default(uuid())
+  webUserId String?
+  emailHash String?
+  action    String
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([webUserId, createdAt])
+  @@index([emailHash])
+  @@index([createdAt])
+}
+
+/// One row per daily check of the staff audit log: was the chain intact, and what was its latest entry. A later
+/// check compares against the last good one, so removing the newest entries is detected too.
+model AuditCheckpoint {
+  id          String    @id @default(uuid())
+  checkedAt   DateTime  @default(now())
+  ok          Boolean
+  entries     Int
+  firstSeq    Int?
+  lastSeq     Int?
+  headHash    String?
+  problem     String?
+  alertSentAt DateTime?
+
+  @@index([checkedAt])
+}
+
+/// While a hold is active (releasedAt is null) the daily retention job deletes no logs, so records needed for a
+/// court case, complaint or investigation are preserved.
+model LegalHold {
+  id              String    @id @default(uuid())
+  caseRef         String
+  reason          String
+  createdByEmail  String
+  createdAt       DateTime  @default(now())
+  releasedAt      DateTime?
+  releasedByEmail String?
+  releaseNote     String?
+
+  @@index([releasedAt])
 }
 
 model BreakingTicker {
@@ -1085,6 +1142,9 @@ model NewsletterSubscriber {
   consentText       String?
   consentVersion    Int?
   consentSource     String?
+  /// The subscriber asked us not to count their opens and clicks: campaigns to them carry no pixel and plain links.
+  trackingOptOut      Boolean   @default(false)
+  trackingOptOutAt    DateTime?
 
   @@index([isActive])
 }
@@ -1681,6 +1741,8 @@ model WebUser {
   isActive        Boolean   @default(true)
   termsAcceptedAt DateTime? @db.Timestamptz
   termsVersion    String?
+  /// When this person confirmed they are 18 or older (DPDP: children's data needs a parent's verifiable consent).
+  ageConfirmedAt  DateTime?
   lastLoginAt     DateTime? @db.Timestamptz
   createdAt       DateTime  @default(now()) @db.Timestamptz
   updatedAt       DateTime  @updatedAt @db.Timestamptz
@@ -2460,6 +2522,10 @@ enum FounderTeamRole {
 }
 
 model EventOrganizer {
+  /// DPDP: when the terms and privacy notice were accepted at sign-up, which version, and the 18+ confirmation.
+  termsAcceptedAt        DateTime?
+  termsVersion           String?
+  ageConfirmedAt         DateTime?
   id                     String               @id @default(dbgenerated("gen_random_uuid()"))
   email                  String               @unique
   name                   String
@@ -3762,6 +3828,10 @@ enum JobBoardBillingCycle {
 }
 
 model JobBoardEmployer {
+  /// DPDP: when the terms and privacy notice were accepted at sign-up, which version, and the 18+ confirmation.
+  termsAcceptedAt          DateTime?
+  termsVersion             String?
+  ageConfirmedAt           DateTime?
   id                       String                 @id @default(cuid())
   notifications            EmployerNotification[]
   companyName              String
@@ -5457,4 +5527,32 @@ model PlanCatalogVersion {
   createdAt      DateTime @default(now())
 
   @@index([effectiveFrom])
+}
+
+/// DPDP: a person's request about their data (access, correction, erasure, withdrawing consent, a grievance, or
+/// naming a nominee), tracked to its reply deadline. Handled by staff in the admin.
+model PrivacyRequest {
+  id              String    @id
+  /// ACCESS | CORRECTION | ERASURE | WITHDRAW_CONSENT | GRIEVANCE | NOMINATION | OTHER
+  kind            String
+  name            String
+  email           String
+  /// Which part of the product it is about: WEBSITE | FOUNDER | HIRING | EVENTS
+  portal          String?
+  details         String?
+  nomineeName     String?
+  nomineeEmail    String?
+  nomineeRelation String?
+  /// OPEN | IN_PROGRESS | RESOLVED
+  status          String    @default("OPEN")
+  /// The date we must reply by.
+  dueAt           DateTime
+  resolvedAt      DateTime?
+  resolvedByEmail String?
+  resolutionNote  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now())
+
+  @@index([status, dueAt])
+  @@index([email])
 }

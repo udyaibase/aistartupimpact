@@ -18,9 +18,11 @@ vi.mock('@/lib/auth/sessions', () => ({ endAccountSessions: (e: string) => endAc
 const sent = vi.hoisted(() => [] as { to: string; html: string }[]);
 vi.mock('@/lib/email/send', () => ({ sendEmailFireAndForget: (m: { to: string; html: string }) => { sent.push(m); } }));
 
-const tx = { newsletterSubscriber: { updateMany: vi.fn() }, webUser: { deleteMany: vi.fn() } };
+const erasePersonByEmail = vi.hoisted(() => vi.fn(async (_email: string, _id: string) => ({ applications: 0, registrations: 0, subscriptions: 0 })));
+vi.mock('@/lib/privacy/erase-by-email', () => ({ erasePersonByEmail: (e: string, id: string) => erasePersonByEmail(e, id) }));
+const tx = { webUser: { deleteMany: vi.fn() } };
 const db = vi.hoisted(() => ({
-  webUser: { findUnique: vi.fn() }, founderUser: { findUnique: vi.fn() }, unifiedUser: { findUnique: vi.fn() }, $transaction: vi.fn(),
+  webUser: { findUnique: vi.fn(), deleteMany: (a: unknown) => tx.webUser.deleteMany(a) }, founderUser: { findUnique: vi.fn() }, unifiedUser: { findUnique: vi.fn() }, $transaction: vi.fn(),
 }));
 vi.mock('@udyaibase/database', () => ({ prisma: db }));
 
@@ -56,6 +58,8 @@ describe('deleting an account from the site profile', () => {
     expect(endAccountSessions).toHaveBeenCalledWith(USER.email);
     expect(eraseFounderAccount).toHaveBeenCalledWith('f1');
     expect(tx.webUser.deleteMany).toHaveBeenCalledWith({ where: { id: 'w1' } });
+    // Everything tied to the person's email goes too: applications, registrations, alerts, newsletter.
+    expect(erasePersonByEmail).toHaveBeenCalledWith(expect.any(String), 'w1');
   });
 
   it('without a password (Google sign-in): a signed-in browser alone can no longer delete', async () => {

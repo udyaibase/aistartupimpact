@@ -131,7 +131,7 @@ export default function CandidateSignIn({ returnTo, title, subtitle, compact = f
 
       {error && mode !== 'code' && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}
       <p className={`mt-3 text-xs text-gray-500 dark:text-gray-400 ${mode === 'code' ? 'text-center' : ''}`}>
-        By continuing, you agree to our <a href="/terms-and-conditions" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Terms</a> and <a href="/privacy-policy" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</a>.
+        By continuing, you agree to our <a href="/terms" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Terms</a> and <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</a>, and confirm you are 18 or older.
       </p>
     </div>
   );

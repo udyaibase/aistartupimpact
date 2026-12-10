@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { clientIp } from '@/lib/client-ip';
 import { prisma } from '@udyaibase/database';
-import { createHash } from 'crypto';
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 
 export type ClickSource = 
   | 'TOOL_DETAIL'
@@ -52,8 +52,9 @@ function getOS(userAgent: string): string {
   return 'Other';
 }
 
+// A keyed code that changes daily (lib/privacy/pseudonym): it cannot be turned back into an IP address.
 function createHash256(value: string): string {
-  return createHash('sha256').update(value).digest('hex').substring(0, 16);
+  return dailyPseudonym(value);
 }
 
 export async function trackToolClick({

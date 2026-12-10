@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { NOTICE_LANGUAGES } from './notice-translations';
 export default function PrivacyPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -5,7 +7,13 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <div className="prose prose-sm dark:prose-invert prose-blue max-w-none">
-        <p className="text-sm text-gray-500 mb-8"><strong>Last updated:</strong> August 10, 2026</p>
+        <p className="text-sm text-gray-500 mb-2"><strong>Last updated:</strong> December 10, 2026 · <Link href="/privacy/request">Make a data request</Link></p>
+        <p className="text-sm text-gray-500 mb-8">
+          Read a summary in your language:{' '}
+          {NOTICE_LANGUAGES.map((l, i) => (
+            <span key={l.code}>{i > 0 && ' · '}<a href={`/privacy/${l.code}`} lang={l.code}>{l.name}</a></span>
+          ))}
+        </p>
 
         <p>
           Welcome to Udyaibase. This Privacy Policy explains how <strong>Udyaibase</strong> (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;) collects, uses, stores, and protects the personal data of users (&quot;you&quot;, &quot;your&quot;) when you use our website, newsletters, directories, event platform, job board, and related services (collectively, the &quot;Services&quot;).
@@ -16,7 +24,7 @@ export default function PrivacyPage() {
 
         <h2>1. Eligibility</h2>
         <p>
-          Our Services are intended for persons aged <strong>18 years and above</strong>. We do not knowingly collect personal data from anyone under 18 years of age. This age restriction is our operational policy; we recognise that the DPDPA defines &quot;child&quot; as a person below 18 years and imposes specific obligations regarding children&apos;s data.
+          Our Services are intended for persons aged <strong>18 years and above</strong>. We do not knowingly collect personal data from anyone under 18 years of age. When you create an account, apply for a job or register for an event, you confirm that you are 18 or older, and we keep a record of that confirmation. This age restriction is our operational policy; we recognise that the DPDPA defines &quot;child&quot; as a person below 18 years and imposes specific obligations regarding children&apos;s data.
         </p>
         <p>
           If we become aware that we have collected data from a person under 18 without verifiable parental or guardian consent, we will delete such data promptly. If you are a parent or guardian and believe your child has provided personal data to us, please contact us at privacy@udyaibase.com.
@@ -30,7 +38,10 @@ export default function PrivacyPage() {
           <li><strong>Account Registration:</strong> Name, email address, phone number, company name, job title, LinkedIn/Twitter profile URLs.</li>
           <li><strong>Startup/Tool Submissions:</strong> Startup name, description, website, funding details, founder information.</li>
           <li><strong>Event Registration:</strong> Name, email, phone, company, occupation, city.</li>
-          <li><strong>Job Applications:</strong> Full name, email, resume link.</li>
+          <li><strong>Job Applications:</strong> Full name, email, phone, city, your resume file, cover note, links you add (LinkedIn, portfolio, GitHub), years of experience, current company, notice period, expected pay, and your answers to the employer&apos;s questions. These go to the company you apply to.</li>
+          <li><strong>Open to Opportunities profile:</strong> If you choose to join, a profile without your name, email, phone or resume (headline, skills, experience, city, work mode) is shown to companies hiring on Udyaibase.</li>
+          <li><strong>Age confirmation and consent records:</strong> The time you confirmed you are 18 or older and accepted these terms, and the exact wording you agreed to.</li>
+          <li><strong>Privacy requests:</strong> Your name, email and what you asked for, and, if you name a nominee, their name, email and relationship to you.</li>
           <li><strong>Newsletter Subscription:</strong> Email address, name (optional).</li>
           <li><strong>Contact Forms:</strong> Name, email, message content.</li>
           <li><strong>Payments:</strong> Payment is processed by Razorpay; we do not store credit/debit card numbers on our servers. We receive order ID, payment ID, and payment status from Razorpay.</li>
@@ -39,9 +50,10 @@ export default function PrivacyPage() {
         <h3>2.2 Data Collected Automatically</h3>
         <ul>
           <li><strong>Usage Data:</strong> Pages visited, time spent, clicks, referrer URLs, browser type, device type, operating system.</li>
-          <li><strong>IP Address:</strong> Collected for rate limiting, security, and analytics. For security logging, IP addresses are hashed before storage. For rate limiting, IP addresses are processed transiently and not stored in our database.</li>
-          <li><strong>Cookies:</strong> We use cookies for essential site functionality, analytics (Google Analytics), and marketing preferences. See our <a href="/cookie-policy">Cookie Policy</a> for details.</li>
-          <li><strong>Email Engagement:</strong> Open rates, click rates, and bounce status for emails sent through our platform.</li>
+          <li><strong>IP Address:</strong> Used for rate limiting and security. For rate limiting it is processed transiently. Account security logs (sign-ins and ownership checks) store it for 12 months and are then cleared. Our own page-view and search counts never store it: they use a one-way code that changes every day and cannot be turned back into an IP address or linked to you.</li>
+          <li><strong>Cookies:</strong> We use cookies for essential site functionality, analytics (Google Analytics, only after you accept) and marketing preferences. See our <a href="/cookie-policy">Cookie Policy</a> for details.</li>
+          <li><strong>Error monitoring:</strong> When something breaks we record the error, the page and the type of device. We do not record your screen or what you type.</li>
+          <li><strong>Email Engagement:</strong> Whether a newsletter we sent you was opened and which links were clicked, so we can send more of what people read. You can turn this off for your address from the link at the bottom of every newsletter; you keep receiving the newsletter either way.</li>
         </ul>
 
         <h2>3. How We Use Your Data and the Basis for Processing</h2>
@@ -95,10 +107,16 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Account data:</strong> Retained until you delete your account.</li>
           <li><strong>Email logs:</strong> Retained for 90 days, then automatically purged.</li>
-          <li><strong>Event registrations:</strong> Retained for 12 months after the event date.</li>
+          <li><strong>Event registrations:</strong> Your details are removed 12 months after the event ends. An anonymous record of the seat, and for paid tickets the payment record tax law requires, is kept. A certificate keeps the name you asked to have printed on it.</li>
           <li><strong>Newsletter subscriber data:</strong> Retained until you unsubscribe. Unverified subscribers are automatically deleted after 7 days.</li>
           <li><strong>Unsubscribe records:</strong> Retained for 12 months for audit purposes.</li>
-          <li><strong>Job applications:</strong> Retained for 12 months after submission.</li>
+          <li><strong>Job applications:</strong> Deleted 6 months after a decision or 12 months after the job closes. A resume you upload but do not submit is deleted within 24 hours.</li>
+          <li><strong>Page-view and search counts:</strong> Anonymous page-view counts are kept for 13 months and search logs for 90 days.</li>
+          <li><strong>Privacy requests:</strong> Kept as a record of how we handled your request.</li>
+          <li><strong>Account activity:</strong> A record of sign-ins, failed sign-ins, password and email changes and data downloads on your website account, with IP address and device, is kept for 12 months. It stores your email only as a one-way fingerprint.</li>
+          <li><strong>Record of account deletion:</strong> When you delete your account we keep one line saying that it was deleted, when, and that you asked for it, for 3 years, so we can show the deletion was carried out. It holds no name or email address, only a one-way fingerprint of the email; its IP address and device are cleared after 12 months.</li>
+          <li><strong>Staff audit records:</strong> A record of what our staff viewed or changed is kept for 3 years, so that a complaint or dispute can be checked. Entries cannot be edited.</li>
+          <li><strong>Legal holds:</strong> If a court case, complaint or investigation requires it, we keep the related logs beyond the periods above until the matter is closed, and delete them after that.</li>
           <li><strong>Payment records:</strong> Retained as required by applicable Indian tax and accounting regulations.</li>
           <li><strong>Expired sessions:</strong> Automatically purged after 30 days.</li>
           <li><strong>Founder security and verification logs:</strong> Retained for 12 months, including after you delete your account, then automatically deleted. Only authorised staff can open them, to investigate a security issue, and each access is recorded.</li>
@@ -110,15 +128,15 @@ export default function PrivacyPage() {
         <h2>6. Your Rights</h2>
         <p>Under the DPDPA 2023, to the extent the relevant provisions are in force, you have the following rights:</p>
         <ul>
-          <li><strong>Right to Access:</strong> You may request a summary of the personal data we hold about you and how it is being processed.</li>
+          <li><strong>Right to Access:</strong> You may get a copy of the personal data we hold about you, how it is used and who it is shared with. Signed in, use &quot;Download my data&quot; in your account settings in any portal.</li>
           <li><strong>Right to Correction:</strong> You may request correction of inaccurate or incomplete personal data. You can update most account information directly through your profile settings.</li>
-          <li><strong>Right to Erasure:</strong> You may request deletion of your personal data. Founder users can delete their account from their account settings. For other data deletion requests, please contact privacy@udyaibase.com.</li>
+          <li><strong>Right to Erasure:</strong> You can delete your account from your account settings in every portal (website, founder, hiring and events). Deleting a website account also removes your job applications, event registration details, alerts and newsletter entry. You can delete a single job application from the link we emailed you.</li>
           <li><strong>Right to Withdraw Consent:</strong> You may withdraw consent at any time by unsubscribing from emails, deleting your account, or contacting us. Withdrawal does not affect the lawfulness of processing carried out before withdrawal.</li>
           <li><strong>Right to Grievance Redressal:</strong> You may raise a grievance with our Grievance Officer (details below).</li>
-          <li><strong>Right to Nominate:</strong> You may nominate another person to exercise your rights in the event of your death or incapacity, as provided under the DPDPA.</li>
+          <li><strong>Right to Nominate:</strong> You may name another person to exercise your rights if you die or become unable to act. Use the <Link href="/privacy/request">data request form</Link> and choose &quot;Name a nominee&quot;.</li>
         </ul>
         <p>
-          To exercise any of these rights, contact us at <strong>privacy@udyaibase.com</strong>. We may need to verify your identity before processing your request.
+          To exercise any of these rights, use the <Link href="/privacy/request">data request form</Link> or write to <strong>privacy@udyaibase.com</strong>. We reply within 30 days and confirm your identity before changing or sharing anything.
         </p>
 
         <h2>7. Data Security</h2>

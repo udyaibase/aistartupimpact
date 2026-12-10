@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/client-ip';
 import { prisma } from '@udyaibase/database';
-import { createHash } from 'crypto';
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { appendUtmParams } from '@/lib/utm';
 
 export const dynamic = 'force-dynamic';
 
+// A keyed code that changes daily (lib/privacy/pseudonym): it cannot be turned back into an IP address.
 function hashValue(value: string): string {
-  return createHash('sha256').update(value).digest('hex').substring(0, 16);
+  return dailyPseudonym(value);
 }
 
 function getDeviceType(userAgent: string): string {

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useState, useEffect } from 'react';
 import { useHumanCheck } from '@/components/shared/useHumanCheck';
@@ -249,9 +250,9 @@ export default function NewsletterPopup() {
                 {/* Legal footnote */}
                 <p className="text-xs sm:text-xs text-gray-500 dark:text-gray-400 text-center mt-3 leading-relaxed">
                   By subscribing, you agree to receive marketing emails from Udyaibase. Unsubscribe anytime with one click. Read our{' '}
-                  <a href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">
+                  <Link href="/privacy" className="text-purple-600 dark:text-purple-400 hover:underline font-medium">
                     Privacy Policy
-                  </a>.
+                  </Link>.
                 </p>
               </>
             ) : (

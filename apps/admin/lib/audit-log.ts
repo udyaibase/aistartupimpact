@@ -17,11 +17,15 @@ export type AuditAction =
   | 'FEATURE'
   | 'UNFEATURE'
   | 'EXPORT'
+  | 'VIEW'
   | 'ACCESS'
   | 'SUSPEND'
   | 'UNSUSPEND'
   | 'UPLOAD'
-  | 'CONFIG_CHANGE';
+  | 'CONFIG_CHANGE'
+  | 'LOGIN'
+  | 'LOGIN_BLOCKED'
+  | 'LOGIN_FAILED';
 
 export type ResourceType =
   | 'STARTUP'
@@ -43,6 +47,11 @@ export type ResourceType =
   | 'CITY'
   | 'BRAND'
   | 'SETTINGS'
+  | 'PRIVACY_REQUEST'
+  | 'AUDIT_TRAIL'
+  | 'LEGAL_HOLD'
+  | 'STAFF_SESSION'
+  | 'PERSONAL_DATA'
   | 'PEOPLE_EXPORT'
   | 'EVENT_EXPORT'
   | 'INDIA_AI_STATS'
@@ -81,6 +90,10 @@ interface AuditLogEntry {
   before?: Record<string, any> | null;
   after?: Record<string, any> | null;
   ipAddress?: string | null;
+  /** The staff member, when there is no session to read it from (the moment of signing in). */
+  actorId?: string;
+  /** Only for a sign-in attempt by someone who is not staff: the entry has no staff member, the email is in `after`. */
+  noActor?: boolean;
 }
 
 async function getClientIp(): Promise<string | null> {
@@ -96,10 +109,11 @@ async function getClientIp(): Promise<string | null> {
 
 export async function logAuditEvent(entry: AuditLogEntry): Promise<void> {
   try {
-    const session: any = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+    // actorId: for the moment of signing in, when there is no session yet (lib/auth.ts).
+    const session: any = entry.actorId || entry.noActor ? null : await getServerSession(authOptions);
+    const userId = entry.actorId || session?.user?.id;
 
-    if (!userId) {
+    if (!userId && !entry.noActor) {
       console.warn('[AuditLog] No session user found — skipping audit log');
       return;
     }
@@ -108,11 +122,13 @@ export async function logAuditEvent(entry: AuditLogEntry): Promise<void> {
     const afterJson = entry.after ? JSON.stringify(entry.after) : null;
     const ip = entry.ipAddress || await getClientIp();
 
-    await sql`
+    // The entry's number and hash are added by the database (migration 20261211090000_audit_trail). One retry:
+    // an action with no record is worse than a slow one.
+    const write = () => sql`
       INSERT INTO "AuditLog" (id, "userId", action, "resourceType", "resourceId", before, after, "ipAddress", "createdAt")
       VALUES (
         gen_random_uuid(),
-        ${userId},
+        ${userId || null},
         ${entry.action},
         ${entry.resourceType},
         ${entry.resourceId || null},
@@ -122,6 +138,7 @@ export async function logAuditEvent(entry: AuditLogEntry): Promise<void> {
         NOW()
       )
     `;
+    try { await write(); } catch { await write(); }
   } catch (error) {
     console.error('[AuditLog] Failed to write audit log:', error);
   }
@@ -169,4 +186,12 @@ export async function canDelete(): Promise<{ allowed: boolean; error?: string; s
     error: 'Delete access is restricted to Super Admins. If you need to delete a record, request temporary access from your Super Admin.',
     session,
   };
+}
+
+/**
+ * A member of staff opened people's personal details (DPDP: access to personal data is logged and the log kept for
+ * a year). `what` names the screen or record in plain words. Never throws and never delays the page.
+ */
+export function logPersonalDataView(what: string, resourceId?: string): void {
+  void logAuditEvent({ action: 'VIEW', resourceType: 'PERSONAL_DATA', resourceId, resourceName: what }).catch(() => {});
 }

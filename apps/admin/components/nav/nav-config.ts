@@ -3,8 +3,8 @@ import {
   Activity, Award, BarChart3, BellRing, BookOpen, Briefcase, Building, CalendarDays, ClipboardList, Contact, Cpu,
   CreditCard, FileCheck, Inbox, FileText, Flag, Gem, Globe, GraduationCap, Handshake, HeartPulse, Image, IndianRupee,
   Landmark, Layers, LayoutTemplate, LifeBuoy, LineChart, Lock, Mail, Map, MapPin, Megaphone, MessageSquare,
-  Newspaper, Package, PencilLine, Quote, Radio, Receipt, Rocket, Settings, Shield, ShieldAlert, ShieldCheck,
-  Sparkles, Star, Terminal, UserCog, Users, Wallet, Wrench,
+  Newspaper, Package, UserCheck, PencilLine, Quote, Radio, Receipt, Rocket, Settings, Shield, ShieldAlert, ShieldCheck,
+  ScrollText, Sparkles, Star, Terminal, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
 import { SECTION_ROLES } from '@/lib/section-access';
 
@@ -86,6 +86,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: 'Plans', href: '/plans', icon: CreditCard, words: 'pricing subscriptions' },
     { label: 'Monitoring', href: '/monitoring', icon: HeartPulse, words: 'cron jobs health alerts ai spend' },
     { label: 'Consent logs', href: '/consent-logs', icon: Lock, words: 'privacy cookies' },
+    { label: 'Audit log', href: '/audit-log', icon: ScrollText, words: 'audit trail court evidence legal hold export records history logs who did what tamper' },
+    { label: 'Privacy requests', href: '/privacy-requests', icon: UserCheck, words: 'dpdp data request erasure delete access grievance nominee complaint' },
     { label: 'Settings', href: '/settings', icon: Settings, words: 'brand seo 2fa' },
     { label: 'Dev tools', href: '/dev-tools', icon: Terminal },
   ] },

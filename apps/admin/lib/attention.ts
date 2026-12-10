@@ -17,6 +17,7 @@ const COUNTERS: Record<string, () => Promise<number>> = {
   '/listing-edits': () => prisma.listingPendingEdit.count({ where: { status: 'PENDING' } }),
   '/content-review': () => prisma.article.count({ where: { deletedAt: null, moderationStatus: 'PENDING_REVIEW', type: { in: ['FOUNDER_STORY', 'STARTUP_UPDATE'] } } }),
   '/reports': () => prisma.contentReport.count({ where: { status: { in: ['PENDING', 'REVIEWING'] } } }),
+  '/privacy-requests': () => prisma.privacyRequest.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
   '/support': () => prisma.supportTicket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
   '/employers': () => prisma.jobBoardEmployer.count({ where: { companyReview: 'PENDING', deletedAt: null } }),
   '/applications': () => prisma.jobApplication.count({ where: { status: 'NEW' } }),

@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { clientIp, clientIpFromHeaders } from '@/lib/client-ip';
 import { prisma } from '@udyaibase/database';
-import crypto from 'crypto';
 
 // Parse user agent to detect device type
 function getDeviceType(userAgent: string): string {
@@ -65,11 +65,6 @@ function getTrafficSource(referrer: string | null): string {
   return 'REFERRAL';
 }
 
-// Create a hash for privacy
-function createHash(value: string): string {
-  return crypto.createHash('sha256').update(value).digest('hex').substring(0, 16);
-}
-
 // Track page view - accepts NextRequest for API routes
 export async function trackPageView(pathname: string, request?: NextRequest) {
   try {
@@ -91,9 +86,9 @@ export async function trackPageView(pathname: string, request?: NextRequest) {
       ip = clientIpFromHeaders(headersList as unknown as Headers);
     }
     
-    // Create session hash (IP + User Agent)
-    const sessionHash = createHash(`${ip}-${userAgent}`);
-    const ipHash = createHash(ip);
+    // Anonymous stand-ins that change every day and can't be turned back into an IP address (lib/privacy/pseudonym).
+    const sessionHash = dailyPseudonym(`${ip}-${userAgent}`);
+    const ipHash = dailyPseudonym(ip);
     
     const device = getDeviceType(userAgent);
     const browser = getBrowser(userAgent);
@@ -112,7 +107,8 @@ export async function trackPageView(pathname: string, request?: NextRequest) {
         os,
         sessionHash,
         ipHash,
-        userAgent,
+        // The full browser string is not kept: device, browser and OS above are all the counts need.
+        userAgent: null,
         bounced: false,
       },
     });

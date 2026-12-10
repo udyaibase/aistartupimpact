@@ -56,5 +56,7 @@ export default prisma;
 export { PrismaClient, Prisma };
 export { assertNotProductionInDev, isProductionDatabase } from './dev-guard';
 export { eraseFounderRecords, findUnusedMedia } from './founder-erasure';
+export { checkAuditIntegrity, saveAuditCheckpoint } from './audit-integrity';
+export type { AuditIntegrity } from './audit-integrity';
 export { decideListingEdits, readListingFields, restoreListingVersion, saveListingEdit } from './listing-edits';
 export type { EditActor, EditDecision, ListingEditResult } from './listing-edits';

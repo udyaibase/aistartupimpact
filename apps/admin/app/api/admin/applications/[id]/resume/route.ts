@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logPersonalDataView } from '@/lib/audit-log';
 import { prisma } from '@udyaibase/database';
 import { requireApiAuth } from '@/lib/api-auth';
 import { careersResumeKey, readCareersResume } from '@/lib/careers-resume';
@@ -11,6 +12,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
   if (error) return error;
 
   const { id } = await props.params;
+  logPersonalDataView('Job applicant resume', id);
   const app = await prisma.jobApplication.findUnique({ where: { id }, select: { resumeUrl: true, resumeLink: true, resumeFileName: true } });
   const key = careersResumeKey(app?.resumeUrl) ?? careersResumeKey(app?.resumeLink);
   if (!app || !key) return NextResponse.json({ error: 'Resume not found' }, { status: 404 });

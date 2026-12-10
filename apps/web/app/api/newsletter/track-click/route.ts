@@ -1,14 +1,18 @@
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { NextRequest, NextResponse } from "next/server";
 import { clientIp } from '@/lib/client-ip';
 import { prisma } from "@udyaibase/database";
-import crypto from "crypto";
 import { newsletterLinkValid } from "@/lib/newsletter-link";
 
+// A keyed code that changes daily (lib/privacy/pseudonym): it cannot be turned back into an IP address.
 function hashIp(ip: string): string {
-  return crypto.createHash('sha256').update(ip).digest('hex').substring(0, 16);
+  return dailyPseudonym(ip);
 }
 
 export const dynamic = 'force-dynamic';
+
+/** Thrown to skip recording for a subscriber who turned tracking off; the pixel or redirect still follows. */
+class TrackingOff extends Error {}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -45,6 +49,9 @@ export async function GET(request: NextRequest) {
   try {
     // searchParams values are already decoded.
     const decodedEmail = email;
+    // The subscriber asked us not to count their opens and clicks (the /newsletter/tracking page): record nothing.
+    const choice = await prisma.$queryRaw<{ off: boolean }[]>`SELECT "trackingOptOut" AS off FROM "NewsletterSubscriber" WHERE lower(email) = lower(${decodedEmail}) LIMIT 1`;
+    if (choice[0]?.off) throw new TrackingOff();
     const decodedUrl = url;
     const decodedLabel = label || null;
     const rawIp = clientIp(request);
@@ -89,7 +96,7 @@ export async function GET(request: NextRequest) {
     // Redirect to the actual URL
     return NextResponse.redirect(destination);
   } catch (error) {
-    console.error("Track click error:", error);
+    if (!(error instanceof TrackingOff)) console.error("Track click error:", error);
     return NextResponse.redirect(destination); // signature already checked above
   }
 }

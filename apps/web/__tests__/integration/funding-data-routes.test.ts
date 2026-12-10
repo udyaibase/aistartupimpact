@@ -74,8 +74,15 @@ describe('free snapshot', () => {
     expect(db.newsletterSubscriber.upsert).not.toHaveBeenCalled();
   });
 
-  it('subscribes the verified email as Active with the consent recorded, then gives the link', async () => {
+  it('gives the link without subscribing anyone who did not tick the optional newsletter box', async () => {
     const r = await freeDownload(req('/x', { pass: emailPass('a@b.co'), consent: true }));
+    expect(r.status).toBe(200);
+    expect((await r.json()).data.downloadUrl).toMatch(/^\/api\/funding-report\/pdf\?t=/);
+    expect(db.newsletterSubscriber.upsert).not.toHaveBeenCalled();
+  });
+
+  it('subscribes the verified email as Active with the consent recorded when the newsletter box is ticked, then gives the link', async () => {
+    const r = await freeDownload(req('/x', { pass: emailPass('a@b.co'), consent: true, newsletter: true }));
     expect(r.status).toBe(200);
     expect((await r.json()).data.downloadUrl).toMatch(/^\/api\/funding-report\/pdf\?t=/);
     const arg = db.newsletterSubscriber.upsert.mock.calls[0][0];

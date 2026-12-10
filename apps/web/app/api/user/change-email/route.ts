@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { prisma } from '@udyaibase/database';
 import { getUserSession } from '@/lib/user-session';
 import { sendEmailFireAndForget } from '@/lib/email/send';
@@ -64,6 +65,9 @@ export async function POST(request: NextRequest) {
 <p><a href="${verifyUrl}">Confirm Email Change</a></p>
 <p>This link expires in 24 hours. If you didn't request this, ignore this email.</p>`,
     });
+
+    // The new address itself is not stored in the log, only that a change was asked for.
+    await logWebUserActivity({ id: user.id, email: user.email }, 'email_change_requested', { request });
 
     return NextResponse.json({ success: true, message: 'Verification email sent to ' + emailLower });
   } catch (error) {

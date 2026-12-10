@@ -45,6 +45,8 @@ async function handle(request: NextRequest) {
     const email = String(b.email ?? '').trim().toLowerCase();
     if (!EMAIL_RE.test(email) || email.length > 254) return err('Enter a valid email address.');
     if (isDisposableEmail(email)) return err('Use your work email, not a temporary address.');
+    // DPDP: the sign-up box (Terms, Privacy Policy, 18 or older) must be ticked; that is what the stored record means.
+    if (b.agree !== true) return err('Tick the box to agree to the Terms and confirm you are 18 or older.');
     if (!b.turnstileToken || !(await verifyTurnstileToken(b.turnstileToken))) return err('Please complete the check that you’re human.', 403);
     if (!(await emailCodeAllowed(email, SIGNUP_PURPOSE))) return err('Too many codes requested for this email. Try again in 15 minutes.', 429);
     const sent = await sendSignupCode(email);

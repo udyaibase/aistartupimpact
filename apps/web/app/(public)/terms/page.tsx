@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function TermsPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -87,7 +89,7 @@ export default function TermsPage() {
 
         <h2>8. Newsletter and Marketing Communications</h2>
         <p>
-          We send marketing emails only with your explicit consent, obtained through a double opt-in process, or by confirming your email with a one-time code and ticking a consent box (for example, when downloading funding data). You can unsubscribe at any time using the one-click unsubscribe link in every email. By subscribing, you consent to receiving newsletters, event updates, and promotional content. Your consent can be withdrawn at any time without affecting the lawfulness of processing done prior to withdrawal. See our <a href="/privacy">Privacy Policy</a> for details on how we handle your data.
+          We send marketing emails only with your explicit consent, obtained through a double opt-in process, or by confirming your email with a one-time code and ticking a consent box (for example, when downloading funding data). You can unsubscribe at any time using the one-click unsubscribe link in every email. By subscribing, you consent to receiving newsletters, event updates, and promotional content. Your consent can be withdrawn at any time without affecting the lawfulness of processing done prior to withdrawal. See our <Link href="/privacy">Privacy Policy</Link> for details on how we handle your data.
         </p>
 
         <h2>9. External Links</h2>

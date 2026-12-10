@@ -1,4 +1,5 @@
 import { skipSiteOnboardingForPortal } from '@/lib/auth/site-onboarding';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { sql } from '@/lib/db';
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
   await sql`UPDATE "WebUser" SET "emailVerifiedAt" = COALESCE("emailVerifiedAt", NOW()) WHERE id = ${user.id}`;
   // The sign-in panel shows the Terms and Privacy notice next to the buttons; continuing records it, as sign-up does.
   if (body.agreeToTerms === true) {
-    await sql`UPDATE "WebUser" SET "termsAcceptedAt" = NOW(), "termsVersion" = ${CURRENT_TERMS_VERSION}
+    await sql`UPDATE "WebUser" SET "termsAcceptedAt" = NOW(), "termsVersion" = ${CURRENT_TERMS_VERSION}, "ageConfirmedAt" = COALESCE("ageConfirmedAt", NOW())
       WHERE id = ${user.id} AND ("termsAcceptedAt" IS NULL OR "termsVersion" IS DISTINCT FROM ${CURRENT_TERMS_VERSION})`;
   }
 
@@ -83,5 +84,6 @@ export async function POST(req: NextRequest) {
   await claimApplications({ id: user.id, email, name: user.name, emailVerified: true }).catch(() => 0);
   const res = NextResponse.json({ success: true, redirect: back });
   await startWebUserSession(req, res, user);
+  await logWebUserActivity({ id: user.id, email }, 'signed_in', { request: req, metadata: { method: 'emailed code' } });
   return res;
 }

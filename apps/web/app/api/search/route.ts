@@ -1,4 +1,6 @@
+import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { clientIp } from '@/lib/client-ip';
 import { sql } from '@/lib/db';
 import { toPrefixTsQuery } from '@/lib/search/ts-query';
@@ -12,9 +14,9 @@ function normalizeQuery(query: string): string {
 
 // Generate session ID from request
 function getSessionId(request: NextRequest): string {
-  const ip = clientIp(request);
-  const ua = request.headers.get('user-agent') || 'unknown';
-  return Buffer.from(`${ip}-${ua}`).toString('base64').substring(0, 32);
+  // An anonymous stand-in that changes daily. It used to be the IP address and browser, only base64-encoded, which
+  // anyone could decode.
+  return dailyPseudonym(`${clientIp(request)}-${request.headers.get('user-agent') || 'unknown'}`);
 }
 
 export async function GET(request: NextRequest) {
@@ -178,6 +180,7 @@ export async function GET(request: NextRequest) {
     // Log search query for analytics (async, don't wait)
     sql`
       INSERT INTO "SearchQuery" (
+        id,
         query, 
         "normalizedQuery", 
         "resultsCount", 
@@ -186,12 +189,13 @@ export async function GET(request: NextRequest) {
         "userAgent"
       )
       VALUES (
+        ${randomUUID()},
         ${searchTerm},
         ${normalizedQuery},
         ${total},
         ${sessionId},
-        ${clientIp(request)},
-        ${request.headers.get('user-agent')}
+        ${dailyPseudonym(clientIp(request))},
+        ${null}
       )
     `.catch(err => console.error('Failed to log search query:', err));
 
@@ -234,6 +238,7 @@ export async function POST(request: NextRequest) {
     // Update search query with clicked result
     await sql`
       INSERT INTO "SearchQuery" (
+        id,
         query,
         "normalizedQuery",
         "resultsCount",
@@ -244,14 +249,15 @@ export async function POST(request: NextRequest) {
         "userAgent"
       )
       VALUES (
+        ${randomUUID()},
         ${query},
         ${normalizedQuery},
         1,
         ${resultId},
         ${resultType},
         ${sessionId},
-        ${clientIp(request)},
-        ${request.headers.get('user-agent')}
+        ${dailyPseudonym(clientIp(request))},
+        ${null}
       )
     `;
 

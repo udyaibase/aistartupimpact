@@ -199,7 +199,7 @@ export async function sendCampaignAction(id: string) {
 
     // Fetch active subscribers
     const subscribers = await prisma.$queryRaw<any[]>`
-      SELECT id, email, name FROM "NewsletterSubscriber" WHERE "isActive" = true AND "emailVerified" = true
+      SELECT id, email, name, "trackingOptOut" FROM "NewsletterSubscriber" WHERE "isActive" = true AND "emailVerified" = true
     `;
 
     if (subscribers.length === 0) {
@@ -216,7 +216,7 @@ export async function sendCampaignAction(id: string) {
       return html.replace(
         /<a\s+([^>]*href=["']([^"']+)["'][^>]*)>([^<]*)<\/a>/gi,
         (match, attrs, url, text) => {
-          if (url.includes('/api/newsletter/track-click') || url.includes('/unsubscribe')) {
+          if (url.includes('/api/newsletter/track-click') || url.includes('/unsubscribe') || url.includes('/newsletter/tracking')) {
             return match;
           }
           // Signed so the website follows and counts only links we sent (apps/web/lib/newsletter-link.ts checks it).
@@ -231,8 +231,9 @@ export async function sendCampaignAction(id: string) {
     };
 
     // Build final HTML using the same template as preview
-    const buildHtml = (email: string, campaignId: string, unsubToken: string) => {
-      const trackedBody = wrapLinksWithTracking(htmlBody, email, campaignId);
+    // trackingOff: the subscriber asked us not to count their opens and clicks, so their copy has plain links and no pixel.
+    const buildHtml = (email: string, campaignId: string, unsubToken: string, trackingOff: boolean) => {
+      const trackedBody = trackingOff ? htmlBody : wrapLinksWithTracking(htmlBody, email, campaignId);
       // Signed like the click links, so only opens of emails we sent are counted.
       const openSecret = process.env.INTERNAL_API_SECRET;
       const openSig = openSecret ? createHmac('sha256', `${openSecret}:newsletter-link`).update(`${campaignId}\n${email}\nopen`).digest('base64url') : '';
@@ -243,10 +244,17 @@ export async function sendCampaignAction(id: string) {
       
       // Inject tracking pixel and preview text before closing </body>
       const previewDiv = `<div style="display:none;font-size:1px;color:#f4f7fa;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden">${escapePreview(campaign.previewText || campaign.subject)}</div>`;
-      const pixel = `<img src="${trackingPixel}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0" />`;
+      const pixel = trackingOff ? '' : `<img src="${trackingPixel}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0" />`;
+      // Every copy says that opens and clicks are counted and carries the subscriber's own signed link to change that
+      // (DPDP: the choice must be as easy to withdraw as to give). The website checks the signature (newsletter-link.ts).
+      const prefSig = openSecret ? createHmac('sha256', `${openSecret}:newsletter-link`).update(`preferences\n${email.toLowerCase()}\ntracking`).digest('base64url') : '';
+      const prefUrl = `${SITE_URL}/newsletter/tracking?e=${encodeURIComponent(email.toLowerCase())}&s=${prefSig}`;
+      const trackingNote = prefSig
+        ? `<p style="margin:16px auto 0;max-width:560px;padding:0 16px;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;color:#6b7280;text-align:center">${trackingOff ? 'We do not count your opens and clicks.' : 'We count opens and clicks to improve this newsletter.'} <a href="${prefUrl}" style="color:#6b7280;text-decoration:underline">${trackingOff ? 'Change this' : 'Stop counting mine'}</a></p>`
+        : '';
       
       return fullHtml
-        .replace('</body>', `${pixel}</body>`)
+        .replace('</body>', `${trackingNote}${pixel}</body>`)
         .replace(/<body([^>]*)>/, `<body$1>${previewDiv}`)
         // The footer's Unsubscribe link: the address (shown on the page) and a signed token that proves the link is ours.
         .replace(/\{\{email\}\}/g, encodeURIComponent(email))
@@ -263,7 +271,7 @@ export async function sendCampaignAction(id: string) {
         replyTo: REPLY_TO,
         to: [sub.email],
         subject: campaign.subject,
-        html: buildHtml(sub.email, id, signEventUnsubscribeToken(sub.id, sub.email)),
+        html: buildHtml(sub.email, id, signEventUnsubscribeToken(sub.id, sub.email), sub.trackingOptOut === true),
         headers: {
           'List-Unsubscribe': `<${SITE_URL}/api/newsletter/unsubscribe?token=${signEventUnsubscribeToken(sub.id, sub.email)}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

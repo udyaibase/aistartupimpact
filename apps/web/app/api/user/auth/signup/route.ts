@@ -1,4 +1,5 @@
 import { skipSiteOnboardingForPortal } from '@/lib/auth/site-onboarding';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { passwordProblem } from "@/lib/password-rules";
 import { consumeVerifiedOtp } from '@/lib/otp';
@@ -127,7 +128,8 @@ export async function POST(request: NextRequest) {
     // Record the consent given on the form. The newsletter is a separate, optional choice.
     const signupEmail = email.toLowerCase();
     if (body.agreeToTerms === true) {
-      await sql`UPDATE "WebUser" SET "termsAcceptedAt" = NOW(), "termsVersion" = ${CURRENT_TERMS_VERSION} WHERE id = ${userId}`;
+      // The same tick box confirms the person is 18 or older (DPDP: a child's data needs a parent's consent).
+      await sql`UPDATE "WebUser" SET "termsAcceptedAt" = NOW(), "termsVersion" = ${CURRENT_TERMS_VERSION}, "ageConfirmedAt" = NOW() WHERE id = ${userId}`;
     }
     if (body.subscribeNewsletter === true) {
       await sql`
@@ -136,6 +138,8 @@ export async function POST(request: NextRequest) {
         ON CONFLICT (email) DO UPDATE SET "isActive" = true, "unsubscribedAt" = NULL
       `.catch((err: unknown) => console.error('[signup] newsletter', err instanceof Error ? err.message : 'failed'));
     }
+
+    await logWebUserActivity({ id: userId, email: signupEmail }, 'signed_up', { request, metadata: { termsAccepted: body.agreeToTerms === true, confirmed18: body.agreeToTerms === true, newsletter: body.subscribeNewsletter === true } });
 
     // The emailed code (checked above) proves the address: past job applications sent with it can be linked.
     await sql`UPDATE "WebUser" SET "emailVerifiedAt" = NOW() WHERE id = ${userId}`;

@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, CheckCircle, CheckCircle2, Mail, ArrowRight } from 'lucide-react';
@@ -169,7 +170,7 @@ export default function SubscribeForm({ buttonText = 'Subscribe', source = 'webs
       {source !== 'jobs-alert' && source !== 'events-alert' && (
         <p className={`text-xs mt-2.5 font-jakarta text-center sm:text-left leading-relaxed ${onDark ? 'text-gray-500' : 'text-gray-500 dark:text-gray-400'}`}>
           By subscribing, you agree to receive the Udyaibase newsletter. You can{' '}
-          <a href="/privacy" className={`underline ${onDark ? 'hover:text-gray-300' : 'hover:text-gray-700 dark:hover:text-gray-300'}`}>unsubscribe</a> at any time.
+          <Link href="/privacy" className={`underline ${onDark ? 'hover:text-gray-300' : 'hover:text-gray-700 dark:hover:text-gray-300'}`}>unsubscribe</Link> at any time.
         </p>
       )}
       {status === 'error' && (

@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { prisma } from '@udyaibase/database';
 
 // Bot user agents to filter
@@ -34,8 +34,9 @@ export function isBot(userAgent: string): boolean {
   return BOT_USER_AGENTS.some(bot => ua.includes(bot));
 }
 
+// Must match the code stored with each click (lib/tool-tracking, api/tools/click): keyed, changes daily.
 function hashIP(ip: string): string {
-  return createHash('sha256').update(ip).digest('hex').substring(0, 16);
+  return dailyPseudonym(ip);
 }
 
 /**

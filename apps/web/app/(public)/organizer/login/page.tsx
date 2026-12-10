@@ -62,6 +62,7 @@ function OrganizerAuthContent() {
   const [email, setEmail] = useState(() => (searchParams.get("email") ?? "").slice(0, 254));
   const [password, setPassword] = useState("");
   const [company, setCompany] = useState("");
+  const [agree, setAgree] = useState(false);
 
   const [requires2FA, setRequires2FA] = useState(false);
   const [challengeToken, setChallengeToken] = useState("");
@@ -118,7 +119,7 @@ function OrganizerAuthContent() {
     }
 
     const endpoint = mode === "signup" ? "/api/organizer/auth/signup" : "/api/organizer/auth/login";
-    const body = mode === "signup" ? { name, email, password, company, turnstileToken: turnstileToken.current } : { email, password, turnstileToken: turnstileToken.current };
+    const body = mode === "signup" ? { name, email, password, company, agreeToTerms: agree, turnstileToken: turnstileToken.current } : { email, password, turnstileToken: turnstileToken.current };
 
     try {
       const res = await fetch(endpoint, {
@@ -446,7 +447,7 @@ function OrganizerAuthContent() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || (mode === "signup" && !agree)}
                 className={`${CONTROL_PRIMARY_BRAND} mt-2`}
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -485,11 +486,14 @@ function OrganizerAuthContent() {
             </div>
 
             {mode === "signup" && (
-              <p className="text-center text-[11px] text-gray-400 dark:text-gray-500 font-jakarta mt-4 leading-relaxed">
-                By creating an account, you agree to our{" "}
-                <Link href="/terms" className="underline hover:text-gray-600 dark:hover:text-gray-300">Terms of Service</Link> and{" "}
-                <Link href="/privacy" className="underline hover:text-gray-600 dark:hover:text-gray-300">Privacy Policy</Link>.
-              </p>
+              <label className="flex items-start gap-2.5 mt-4 cursor-pointer text-xs text-gray-600 dark:text-gray-300 font-jakarta leading-relaxed">
+                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="w-4 h-4 mt-0.5 rounded border-gray-300 text-brand focus:ring-brand shrink-0" />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" target="_blank" className="underline hover:text-gray-900 dark:hover:text-white">Terms of Service</Link> and{" "}
+                  <Link href="/privacy" target="_blank" className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</Link>, and I confirm I am 18 or older.
+                </span>
+              </label>
             )}
             </>
             )}

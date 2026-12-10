@@ -4,6 +4,11 @@ import { prisma } from "@udyaibase/database";
 import { verifyTOTPToken, decryptSecret, verifyBackupCode, createTwoFactorProof, TwoFactorConfigError } from "@/lib/two-factor";
 import { USER_2FA_SELECT, clearCodeFailures, isLocked, lockedResponse, recordCodeFailure, wrongCodeResponse } from "@/lib/two-factor-guard";
 import { publicError } from '@/lib/public-error';
+import { logAuditEvent } from '@/lib/audit-log';
+
+/** The second step of a staff sign-in goes on the audit log, right or wrong. */
+const record = (actorId: string, ok: boolean, how: string) =>
+  logAuditEvent({ actorId, action: ok ? 'LOGIN' : 'LOGIN_FAILED', resourceType: 'STAFF_SESSION', after: { step: 'two-step code', how } });
 
 /**
  * Second step of sign-in. A correct code (or unused backup code) returns a signed proof; the page passes it to
@@ -34,6 +39,7 @@ export async function POST(request: NextRequest) {
     if (backupCode) {
       const idx = await verifyBackupCode(backupCode, user.twoFactorBackupCodes);
       if (idx === -1) {
+        await record(user.id, false, 'wrong backup code');
         return wrongCodeResponse("Invalid backup code.", await recordCodeFailure(user.id, user.failedLoginAttempts));
       }
       const remaining = user.twoFactorBackupCodes.filter((_, i) => i !== idx);
@@ -41,6 +47,7 @@ export async function POST(request: NextRequest) {
         where: { id: user.id },
         data: { twoFactorBackupCodes: remaining, failedLoginAttempts: 0, lockedUntil: null },
       });
+      await record(user.id, true, 'backup code');
       return NextResponse.json({ success: true, proof: createTwoFactorProof(user.id, sid), remainingBackupCodes: remaining.length });
     }
 
@@ -48,10 +55,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Enter a 6-digit code" }, { status: 400 });
     }
     if (!verifyTOTPToken(token, decryptSecret(user.twoFactorSecret))) {
+      await record(user.id, false, 'wrong code');
       return wrongCodeResponse("Invalid verification code.", await recordCodeFailure(user.id, user.failedLoginAttempts));
     }
 
     await clearCodeFailures(user.id, user.failedLoginAttempts);
+    await record(user.id, true, 'authenticator code');
     return NextResponse.json({ success: true, proof: createTwoFactorProof(user.id, sid) });
   } catch (error) {
     if (error instanceof TwoFactorConfigError) {

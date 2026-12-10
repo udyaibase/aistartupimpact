@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@udyaibase/database';
+import { anonymiseOldRegistrations } from '@/lib/privacy/erase-by-email';
+import { STAFF_AUDIT_RETENTION_DAYS, WEB_USER_ACTIVITY_RETENTION_DAYS, integritySentence } from '@udyaibase/utils/audit-trail';
+import { sendEmail } from '@/lib/email/send';
+import { prisma, saveAuditCheckpoint } from '@udyaibase/database';
 import { setListingStatus } from '@/lib/jobs/listing-status';
 import { remindClosedJobsWaiting, tellTeamJobExpired } from '@/lib/employer/closing';
 import { deleteResume } from '@/lib/jobs/resume-storage';
@@ -41,20 +44,51 @@ async function runCleanup(request: NextRequest) {
     const now = new Date();
     const results: Record<string, number> = {};
 
+    // Legal hold (admin > Audit log): while one is active no log is deleted or trimmed, so records needed for a
+    // court case, complaint or investigation survive. Everything else in this job still runs. If the check itself
+    // fails, assume a hold: keeping a log a day longer is recoverable, deleting one is not.
+    const holdActive = await prisma.legalHold.count({ where: { releasedAt: null } }).then((n) => n > 0).catch(() => true);
+    results.legalHoldActive = holdActive ? 1 : 0;
+
+    // Daily check that the staff audit log has not been altered, before anything below removes its oldest entries.
+    // The result is saved as a checkpoint (latest entry number and hash); tomorrow's check confirms that entry is
+    // still there, which is how removal of the newest entries is caught. A failure emails the owner at once.
+    try {
+      const { result, checkpointId } = await saveAuditCheckpoint(prisma);
+      results.auditLogIntact = result.ok ? 1 : 0;
+      if (!result.ok) {
+        const sent = await sendEmail({
+          to: process.env.AUDIT_ALERT_EMAIL || process.env.PRIVACY_INBOX_EMAIL || 'privacy@udyaibase.com',
+          subject: 'Action needed: the Udyaibase staff audit log failed its daily check',
+          type: 'audit_integrity_alert',
+          html: `<div style="font-family: sans-serif; max-width: 600px;">
+            <p>The daily check of the staff audit log found a problem.</p>
+            <p><strong>${integritySentence(result).replace(/[<>&]/g, '')}</strong></p>
+            <p>This means an audit entry was changed or removed outside the normal clean-up. Open Admin &gt; Audit log and press "Check now" for the entry numbers. Start a legal hold there to stop all log deletion, then tell your developer and your lawyer before relying on the log.</p>
+            <p style="color: #888; font-size: 13px;">Sent automatically by the daily retention job.</p>
+          </div>`,
+          from: process.env.RESEND_FROM_EMAIL || 'noreply@udyaibase.com',
+        }).catch(() => null);
+        if (sent?.success) await prisma.auditCheckpoint.update({ where: { id: checkpointId }, data: { alertSentAt: new Date() } }).catch(() => {});
+      }
+    } catch (err) { console.error('[data-retention] audit integrity', err instanceof Error ? err.message : err); results.auditLogIntact = -1; }
+
     // Email logs older than 90 days
     const emailLogCutoff = new Date(now);
     emailLogCutoff.setDate(emailLogCutoff.getDate() - 90);
-    const emailLogs = await prisma.emailLog.deleteMany({
-      where: { sentAt: { lt: emailLogCutoff } },
-    });
-    results.emailLogsDeleted = emailLogs.count;
+    if (!holdActive) {
+      const emailLogs = await prisma.emailLog.deleteMany({
+        where: { sentAt: { lt: emailLogCutoff } },
+      });
+      results.emailLogsDeleted = emailLogs.count;
+    }
 
     // Monitoring history: job runs 90 days, AI call records 180 days (cost trends).
     results.cronRunsDeleted = (await prisma.opsCronRun.deleteMany({ where: { startedAt: { lt: new Date(now.getTime() - 90 * 864e5) } } })).count;
     results.aiCallsDeleted = (await prisma.opsAiCall.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 180 * 864e5) } } })).count;
     // Startup verification log (DPDP): IP address and device are kept 12 months (privacy policy §5), then cleared. The rest of the row
     // (who verified, how, with which work email, when) stays as the ownership record for audits and disputes.
-    results.verificationLogIpsCleared = (await prisma.startupVerificationLog.updateMany({
+    if (!holdActive) results.verificationLogIpsCleared = (await prisma.startupVerificationLog.updateMany({
       where: { createdAt: { lt: new Date(now.getTime() - 365 * 864e5) }, OR: [{ ipAddress: { not: null } }, { userAgent: { not: null } }] },
       data: { ipAddress: null, userAgent: null },
     })).count;
@@ -104,16 +138,19 @@ async function runCleanup(request: NextRequest) {
     // Expired sessions older than 30 days (all user types)
     const sessionCutoff = new Date(now);
     sessionCutoff.setDate(sessionCutoff.getDate() - 30);
-    const founderSessions = await prisma.founderSession.deleteMany({
-      where: { expiresAt: { lt: sessionCutoff } },
-    });
-    const webUserSessions = await prisma.webUserSession.deleteMany({
-      where: { expiresAt: { lt: sessionCutoff } },
-    });
-    const organizerSessions = await prisma.eventOrganizerSession.deleteMany({
-      where: { expiresAt: { lt: sessionCutoff } },
-    });
-    results.expiredSessionsDeleted = founderSessions.count + webUserSessions.count + organizerSessions.count;
+    // Session rows are the record of sign-ins (with IP address), so they wait for a legal hold too.
+    if (!holdActive) {
+      const founderSessions = await prisma.founderSession.deleteMany({
+        where: { expiresAt: { lt: sessionCutoff } },
+      });
+      const webUserSessions = await prisma.webUserSession.deleteMany({
+        where: { expiresAt: { lt: sessionCutoff } },
+      });
+      const organizerSessions = await prisma.eventOrganizerSession.deleteMany({
+        where: { expiresAt: { lt: sessionCutoff } },
+      });
+      results.expiredSessionsDeleted = founderSessions.count + webUserSessions.count + organizerSessions.count;
+    }
 
     // Unsubscribe records older than 1 year (keep audit trail for 12 months)
     const unsubCutoff = new Date(now);
@@ -197,20 +234,57 @@ async function runCleanup(request: NextRequest) {
       if (fx.roundsUpdated > 0) await invalidateCache(FUNDING_ROUNDS_KEY).catch(() => {});
     } catch (err) { console.error('[data-retention] exchange rates', err); }
 
-    // Audit logs older than 1 year
+    // Event registrations: 12 months after the event ended, the attendee's details are removed (privacy policy §5).
+    // The row stays as an anonymous seat for the host's numbers and, for paid tickets, the payment record tax law
+    // requires. A certificate keeps the name the attendee asked to have printed on it.
+    try {
+      results.oldRegistrationsAnonymised = await anonymiseOldRegistrations(now);
+    } catch (err) { console.error('[data-retention] old registrations', err); }
+
+    // Our own page-view counts: 13 months, enough to compare a month with the same month last year. Search logs: 90 days.
+    // Older rows may still hold a browser string, or (search) an IP address from before these were made anonymous.
+    try {
+      results.pageViewsDeleted = (await prisma.pageView.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 396 * 864e5) } } })).count;
+      // Rows that still hold a browser string are from before the codes were keyed: their old IP code could be guessed back, so it goes too.
+      results.pageViewsScrubbed = (await prisma.pageView.updateMany({ where: { userAgent: { not: null } }, data: { userAgent: null, ipHash: null } })).count;
+      // A tool click's IP code is only used to cap repeat clicks within the hour.
+      results.toolClickCodesCleared = (await prisma.affiliateClick.updateMany({ where: { ipHash: { not: null }, createdAt: { lt: new Date(now.getTime() - 2 * 864e5) } }, data: { ipHash: null } })).count;
+      results.searchLogsDeleted = (await prisma.searchQuery.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 90 * 864e5) } } })).count;
+      results.searchLogsScrubbed = Number(await prisma.$executeRaw`
+        UPDATE "SearchQuery" SET "ipAddress" = NULL, "userAgent" = NULL, "sessionId" = NULL
+        WHERE "userAgent" IS NOT NULL OR "ipAddress" ~ '[.:]' OR length("sessionId") > 16`);
+    } catch (err) { console.error('[data-retention] analytics', err); }
+
     const auditCutoff = new Date(now);
     auditCutoff.setFullYear(auditCutoff.getFullYear() - 1);
-    const auditLogs = await prisma.auditLog.deleteMany({
-      where: { createdAt: { lt: auditCutoff } },
-    });
-    results.auditLogsDeleted = auditLogs.count;
+    if (!holdActive) {
+      // Staff audit log: three years (privacy policy §5), long enough to answer a dispute that arrives late. Only the
+      // oldest entries go, so the chain of the ones that stay is still checkable.
+      const auditLogs = await prisma.auditLog.deleteMany({
+        where: { createdAt: { lt: new Date(now.getTime() - STAFF_AUDIT_RETENTION_DAYS * 864e5) } },
+      });
+      results.auditLogsDeleted = auditLogs.count;
 
-    // Founder security logs and domain-verification logs (they hold IP addresses): one year.
-    results.founderActivityLogsDeleted = (await prisma.founderActivityLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })).count;
-    // Employer and event-host workspace activity logs (IP addresses, masked emails): one year. Never block the rest
-    // of the job (e.g. before the table's migration has run).
-    results.workspaceActivityLogsDeleted = await prisma.workspaceActivityLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })
-      .then((r) => r.count).catch((e) => { console.error('[data-retention] workspace activity', e); return 0; });
+      // Website user activity: one year. The record that an account was deleted is the exception: it is kept as
+      // long as staff audit entries, with its IP address and device cleared after the first year.
+      const activityCutoff = new Date(now.getTime() - WEB_USER_ACTIVITY_RETENTION_DAYS * 864e5);
+      const longCutoff = new Date(now.getTime() - STAFF_AUDIT_RETENTION_DAYS * 864e5);
+      results.webUserActivityDeleted = (await prisma.webUserActivityLog.deleteMany({
+        where: { OR: [{ action: { not: 'account_deleted' }, createdAt: { lt: activityCutoff } }, { createdAt: { lt: longCutoff } }] },
+      })).count;
+      results.deletionRecordIpsCleared = (await prisma.webUserActivityLog.updateMany({
+        where: { action: 'account_deleted', createdAt: { lt: activityCutoff }, OR: [{ ipAddress: { not: null } }, { userAgent: { not: null } }] },
+        data: { ipAddress: null, userAgent: null },
+      })).count;
+      results.auditCheckpointsDeleted = (await prisma.auditCheckpoint.deleteMany({ where: { checkedAt: { lt: longCutoff } } })).count;
+
+      // Founder security logs and domain-verification logs (they hold IP addresses): one year.
+      results.founderActivityLogsDeleted = (await prisma.founderActivityLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })).count;
+      // Employer and event-host workspace activity logs (IP addresses, masked emails): one year. Never block the rest
+      // of the job (e.g. before the table's migration has run).
+      results.workspaceActivityLogsDeleted = await prisma.workspaceActivityLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })
+        .then((r) => r.count).catch((e) => { console.error('[data-retention] workspace activity', e); return 0; });
+    }
     // "Get notified" sign-ups: unconfirmed ones after 30 days, unsubscribed ones after a year.
     results.careersSubscribersDeleted = await prisma.jobBoardCareersSubscriber.deleteMany({
       where: { OR: [
@@ -221,7 +295,7 @@ async function runCleanup(request: NextRequest) {
     // Past listing versions and closed review requests: one year, as the privacy policy says.
     results.listingVersionsDeleted = (await prisma.listingVersion.deleteMany({ where: { createdAt: { lt: auditCutoff } } })).count;
     results.closedEditsDeleted = (await prisma.listingPendingEdit.deleteMany({ where: { status: { not: 'PENDING' }, createdAt: { lt: auditCutoff } } })).count;
-    results.verificationLogsDeleted = (await prisma.startupVerificationLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })).count;
+    if (!holdActive) results.verificationLogsDeleted = (await prisma.startupVerificationLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } })).count;
 
     return NextResponse.json({
       success: true,

@@ -37,6 +37,7 @@ function Logo({ src, name }: { src: string | null; name: string }) {
 export default function SignupFlow() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
+  const [agree, setAgree] = useState(false);
   const [code, setCode] = useState('');
   const [opts, setOpts] = useState<Options | null>(null);
   const [q, setQ] = useState('');
@@ -89,7 +90,7 @@ export default function SignupFlow() {
       {step === 'email' && (
         <form onSubmit={async (e) => {
           e.preventDefault();
-          const d = await post('code', { email, turnstileToken: turnstile.current });
+          const d = await post('code', { email, agree, turnstileToken: turnstile.current });
           if (d) setStep('code');
         }} className="space-y-3" noValidate>
           <div>
@@ -101,9 +102,13 @@ export default function SignupFlow() {
             <p className="mt-1.5 text-xs text-gray-500">Use your company email and we can find your company for you.</p>
           </div>
           <TurnstileWidget onSuccess={(t) => { turnstile.current = t; }} onExpire={() => { turnstile.current = ''; }} />
-          <button type="submit" disabled={!!busy || !email.trim()} className={primary}>
+          <button type="submit" disabled={!!busy || !email.trim() || !agree} className={primary}>
             {busy === 'code' && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Continue <ArrowRight className="w-4 h-4" aria-hidden />
           </button>
+          <label className="flex items-start gap-2.5 cursor-pointer text-xs text-gray-600 dark:text-gray-300">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="w-4 h-4 mt-0.5 rounded border-gray-300 text-brand focus:ring-brand shrink-0" />
+            <span>I agree to the <a href="/terms" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Terms</a> and <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-gray-900 dark:hover:text-white">Privacy Policy</a>, and I confirm I am 18 or older.</span>
+          </label>
         </form>
       )}
 

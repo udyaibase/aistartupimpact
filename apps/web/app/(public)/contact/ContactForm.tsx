@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useState, useRef } from 'react';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
@@ -242,7 +243,7 @@ export default function ContactForm() {
           </button>
           <p className="text-xs text-gray-400 dark:text-gray-500 font-jakarta mt-3">
             By submitting, you agree to our{' '}
-            <a href="/privacy" className="text-brand hover:underline">Privacy Policy</a>.
+            <Link href="/privacy" className="text-brand hover:underline">Privacy Policy</Link>.
             We&apos;ll only use your email to respond to this inquiry.
           </p>
         </div>

@@ -6,6 +6,7 @@ import { invalidateToolCache } from '@/lib/cache-invalidate';
 import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
+import { logAuditEvent } from '@/lib/audit-log';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -71,6 +72,7 @@ export async function updateToolProsConsAction(toolId: string, data: { pros: str
       }
     }
 
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'AI_TOOL', resourceId: toolId, after: { pros: data.pros, cons: data.cons } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };
@@ -110,6 +112,7 @@ export async function linkToolToStartupAction(toolId: string, startupId: string 
       UPDATE "AiTool" SET "startupId" = ${startupId}, "updatedAt" = NOW()
       WHERE id = ${toolId}
     `;
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'AI_TOOL', resourceId: toolId, after: { linkedStartupId: startupId } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };
@@ -170,6 +173,7 @@ export async function addToolAlternativeAction(toolId: string, alternativeId: st
     await sql`INSERT INTO "ToolAlternative" (id, "toolId", "alternativeId", source) VALUES (gen_random_uuid(), ${toolId}, ${alternativeId}, 'admin') ON CONFLICT DO NOTHING`;
     await sql`INSERT INTO "ToolAlternative" (id, "toolId", "alternativeId", source) VALUES (gen_random_uuid(), ${alternativeId}, ${toolId}, 'admin') ON CONFLICT DO NOTHING`;
 
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'AI_TOOL', resourceId: toolId, after: { alternativeAdded: alternativeId } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };
@@ -185,6 +189,7 @@ export async function removeToolAlternativeAction(toolId: string, alternativeId:
   try {
     // Remove both directions
     await sql`DELETE FROM "ToolAlternative" WHERE ("toolId" = ${toolId} AND "alternativeId" = ${alternativeId}) OR ("toolId" = ${alternativeId} AND "alternativeId" = ${toolId})`;
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'AI_TOOL', resourceId: toolId, after: { alternativeRemoved: alternativeId } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };

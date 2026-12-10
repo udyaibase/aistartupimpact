@@ -1,4 +1,5 @@
 import { jwtSecret } from '@/lib/jwt-secret';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { siteOnboarding } from '@/lib/auth/site-onboarding';
 import { NextRequest, NextResponse } from 'next/server';
 import { isTwoFactorOn, verifyAccountCode } from '@/lib/auth/account-two-factor';
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
 
     if (!isValid) {
       await logFounderSignInFailed(user.email as string, request, 'wrong_2fa_code');
+      await logWebUserActivity({ id: userId, email: user.email as string }, 'two_step_failed', { request });
       if (await recordTwoFactorFailure('webuser', userId)) {
         return NextResponse.json({ error: TWO_FACTOR_LOCKED_MESSAGE }, { status: 429 });
       }
@@ -93,6 +95,7 @@ export async function POST(request: NextRequest) {
     await clearTwoFactorFailures('webuser', userId);
     await sql`UPDATE "WebUser" SET "lastLoginAt" = NOW() WHERE id = ${user.id}`;
     await logFounderSignIn(user.email as string, request, 'password_2fa');
+    await logWebUserActivity({ id: user.id as string, email: user.email as string }, 'signed_in', { request, metadata: { method: 'two-step code' } });
 
     const response = NextResponse.json({
       success: true,

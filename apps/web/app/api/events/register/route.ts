@@ -34,6 +34,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // DPDP: the form's 18-or-older box must be ticked; a person under 18 needs a parent's consent we cannot collect here.
+    if (body.ageConfirmed !== true) {
+      return NextResponse.json({ success: false, error: "Tick the box to confirm you are 18 or older.", field: "ageConfirmed" }, { status: 400 });
+    }
+
     const { eventId, name, email, phone, company, role, occupation, locationCity, newsletterConsent, whatsappConsent, ticketTierId, answers } = body;
 
     if (!eventId || !name || !email) {

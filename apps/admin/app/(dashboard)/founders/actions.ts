@@ -4,6 +4,7 @@ import { neon } from '@neondatabase/serverless';
 import { requireActionAuth } from '@/lib/api-auth';
 import { sectionRoles } from '@/lib/section-access';
 import { publicError } from '@/lib/public-error';
+import { logPersonalDataView } from '@/lib/audit-log';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -11,6 +12,8 @@ export async function getFoundersAction() {
   const { error } = await requireActionAuth(sectionRoles('/founders'));
   if (error) return { success: false, error };
   try {
+    // Reading the founders list is access to personal data, so it is on record.
+    logPersonalDataView('Founders list');
     const founders = await sql`
       SELECT 
         fu.id,
