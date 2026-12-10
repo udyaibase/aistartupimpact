@@ -1,4 +1,5 @@
 import { jwtSecret } from '@/lib/jwt-secret';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { siteOnboarding, skipSiteOnboardingForPortal } from '@/lib/auth/site-onboarding';
 import { NextRequest, NextResponse } from 'next/server';
 import { clearOAuthState, readOAuthState } from '@/lib/auth/oauth-state';
@@ -187,6 +188,7 @@ export async function GET(request: NextRequest) {
 
     const redirectPath = safeReturnPath(state);
     await logFounderSignIn(googleUser.email, request, 'google');
+    await logWebUserActivity({ id: user.id, email: googleUser.email }, 'signed_in', { request, metadata: { method: 'google' } });
     const response = NextResponse.redirect(new URL(redirectPath, request.url));
     response.cookies.set('user-token', token, {
       httpOnly: true,

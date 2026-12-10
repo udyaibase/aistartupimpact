@@ -14,6 +14,8 @@ export async function POST(request: NextRequest) {
   if (!body.turnstileToken || !(await verifyTurnstileToken(body.turnstileToken))) {
     return NextResponse.json({ success: false, error: "Human verification failed. Please try again." }, { status: 403 });
   }
+  // DPDP: the form's 18-or-older box must be ticked.
+  if (body.ageConfirmed !== true) return NextResponse.json({ success: false, error: "Tick the box to confirm you are 18 or older.", field: "ageConfirmed" }, { status: 400 });
   const { eventId, ticketTierId, name, email } = body;
   if (!eventId || !ticketTierId || !name?.trim() || !email) return NextResponse.json({ success: false, error: "Name, email and a ticket are required." }, { status: 400 });
   try {

@@ -58,6 +58,8 @@ export const SECTION_ROLES: Record<string, readonly string[]> = {
   '/cities': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/users': ['SUPER_ADMIN'],
   '/consent-logs': ['SUPER_ADMIN'],
+  '/privacy-requests': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
+  '/audit-log': ['SUPER_ADMIN'],
   '/support': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/reports': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/settings': ['SUPER_ADMIN'],

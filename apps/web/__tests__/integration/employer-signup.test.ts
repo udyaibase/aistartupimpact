@@ -32,11 +32,13 @@ describe('POST /api/employer/signup', () => {
   it('code: needs a real email, the human check and the per-email limit', async () => {
     expect((await post({ action: 'code', email: 'nope', turnstileToken: 't' })).status).toBe(400);
     expect((await post({ action: 'code', email: 'a@mailinator.com', turnstileToken: 't' })).status).toBe(400);
+    // The Terms and 18-or-older box must be ticked before a code is sent.
+    expect((await post({ action: 'code', email: 'priya@neuralpay.in', turnstileToken: 't' })).status).toBe(400);
     m.verifyTurnstileToken.mockResolvedValue(false);
-    expect((await post({ action: 'code', email: 'priya@neuralpay.in', turnstileToken: 't' })).status).toBe(403);
+    expect((await post({ action: 'code', email: 'priya@neuralpay.in', agree: true, turnstileToken: 't' })).status).toBe(403);
     m.verifyTurnstileToken.mockResolvedValue(true);
     m.emailCodeAllowed.mockResolvedValue(false);
-    expect((await post({ action: 'code', email: 'priya@neuralpay.in', turnstileToken: 't' })).status).toBe(429);
+    expect((await post({ action: 'code', email: 'priya@neuralpay.in', agree: true, turnstileToken: 't' })).status).toBe(429);
     expect(m.sendSignupCode).not.toHaveBeenCalled();
   });
 

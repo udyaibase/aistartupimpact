@@ -39,6 +39,7 @@ export default function EmbedRegistrationForm({ event, widgetId, organizerName, 
   const [phone, setPhone] = useState("");
   // Consent must be an active choice, so this starts unticked (same as the event page).
   const [whatsapp, setWhatsapp] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [company, setCompany] = useState("");
   const [occupation, setOccupation] = useState("");
   const [tierId, setTierId] = useState(tiers[0]?.id || "");
@@ -86,6 +87,11 @@ export default function EmbedRegistrationForm({ event, widgetId, organizerName, 
       document.getElementById(`${uid}-${first}`)?.focus();
       return;
     }
+    if (!ageConfirmed) {
+      setFormError("Tick the box to confirm you are 18 or older.");
+      document.getElementById(`${uid}-age`)?.focus();
+      return;
+    }
     if (!token) {
       setFormError("Complete the security check above the button.");
       return;
@@ -106,6 +112,7 @@ export default function EmbedRegistrationForm({ event, widgetId, organizerName, 
           company: company.trim() || undefined,
           occupation: occupation || undefined,
           whatsappConsent: !!phone && whatsapp,
+          ageConfirmed,
           ticketTierId: tierId || undefined,
           answers: Object.entries(answers)
             .filter(([, val]) => val.trim())  // unticked yes/no questions are saved as "No" by the server
@@ -315,6 +322,12 @@ export default function EmbedRegistrationForm({ event, widgetId, organizerName, 
             })}
 
             {HAS_CAPTCHA && <TurnstileWidget onSuccess={setToken} onExpire={() => setToken("")} onError={() => setToken("")} />}
+
+            {/* DPDP: an explicit confirmation, never pre-ticked. */}
+            <label htmlFor={`${uid}-age`} className="flex items-start gap-2 text-[0.8125rem] cursor-pointer" style={{ color: "var(--w-text)" }}>
+              <input id={`${uid}-age`} type="checkbox" required checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="embed-focus mt-0.5" />
+              <span>I confirm I am 18 or older. <span aria-hidden>*</span></span>
+            </label>
 
             <p className="text-[0.8125rem]" style={{ color: "var(--w-muted)" }}>
               By registering, you agree to share your details with {organizerName}, who will use them to manage this event.

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logPersonalDataView } from "@/lib/audit-log";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { neon } from "@neondatabase/serverless";
@@ -13,6 +14,8 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = request.nextUrl;
   const search = searchParams.get("search") || "";
+  // A search for one person is recorded with what was searched for.
+  logPersonalDataView(search ? `People list: search for "${search.slice(0, 120)}"` : 'People list');
   const filter = searchParams.get("filter") || "all";
   const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
   const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "50")));

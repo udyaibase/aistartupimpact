@@ -1,4 +1,5 @@
 import { verifyUserToken } from '@/lib/user-session';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { passwordProblem } from "@/lib/password-rules";
 import { NextRequest, NextResponse } from 'next/server';
@@ -57,6 +58,8 @@ export async function PUT(request: NextRequest) {
       await setFounderSession(founder.id, founder.email, founder.name, founder.onboardingCompleted);
       await logFounderActivity(founder.id, 'password_changed', { request });
     }
+
+    await logWebUserActivity({ id: user.id as string, email }, 'password_changed', { request });
 
     return NextResponse.json({ success: true, message: 'Password updated. Other sessions have been signed out.' });
   } catch (error) {

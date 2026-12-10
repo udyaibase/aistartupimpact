@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { neon } from "@neondatabase/serverless";
-import { logAuditEvent } from "@/lib/audit-log";
+import { logAuditEvent, logPersonalDataView } from "@/lib/audit-log";
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -12,6 +12,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   if (!session?.user || !["SUPER_ADMIN", "EDITOR_IN_CHIEF"].includes(session.user.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  // Whose record was opened, not only that the list was.
+  logPersonalDataView('Person record', params.id);
 
   try {
     const people = await sql`

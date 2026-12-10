@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { ALLOWED_ROLES, uploadToMediaLibrary } from "@/lib/media";
 import { publicError } from '@/lib/public-error';
+import { logAuditEvent } from '@/lib/audit-log';
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
       uploadedById: session.user.id,
     });
 
+    await logAuditEvent({ action: 'UPLOAD', resourceType: 'MEDIA', resourceId: result.id, after: { name: file.name, size: file.size, type: file.type, url: result.url } });
     return NextResponse.json({ success: true, url: result.url, mediaId: result.id });
   } catch (error: any) {
     console.error("API media upload error:", error);

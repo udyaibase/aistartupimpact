@@ -1,4 +1,5 @@
 import { claimAutoOffers } from '@/lib/offers/claim';
+import { CURRENT_TERMS_VERSION } from '@/lib/terms-version';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { hashOtp } from '@/lib/otp';
 import crypto from 'crypto';
@@ -146,6 +147,8 @@ async function writeWorkspace(tx: Tx, w: WorkspaceInput) {
     data: {
       email: w.accountEmail,
       passwordHash: CODE_ONLY_MARKER,
+      // The sign-up screen says: by continuing you agree to the Terms and Privacy Policy and confirm you are 18+.
+      termsAcceptedAt: new Date(), termsVersion: CURRENT_TERMS_VERSION, ageConfirmedAt: new Date(),
       companyName: w.company.name,
       slug: w.slug,
       logoUrl: w.startup?.logoUrl ?? null,

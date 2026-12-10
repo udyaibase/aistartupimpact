@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logPersonalDataView } from '@/lib/audit-log';
 import { neon } from '@neondatabase/serverless';
 import { requireApiAuth } from '@/lib/api-auth';
 import { sectionRoles } from '@/lib/section-access';
@@ -8,6 +9,7 @@ const sql = neon(process.env.DATABASE_URL!);
 export async function GET(request: NextRequest) {
   const { error } = await requireApiAuth(sectionRoles('/web-users'));
   if (error) return error;
+  logPersonalDataView('Website users list');
 
   try {
     const users = await sql`

@@ -47,14 +47,22 @@ export const authOptions: NextAuthOptions = {
             },
           });
 
+          // Every sign-in attempt, allowed or not, goes on the audit log.
+          const { logAuditEvent } = await import("@/lib/audit-log");
           if (!dbUser) {
             await recordFailedAttempt(user.email);
+            // Someone who is not staff tried the admin's door: there is no staff member to attach it to.
+            await logAuditEvent({ noActor: true, action: "LOGIN_FAILED", resourceType: "STAFF_SESSION", after: { email: user.email.toLowerCase().slice(0, 254), reason: "not a staff account" } });
             return false;
           }
 
-          if (!dbUser.isActive) return false;
+          if (!dbUser.isActive) {
+            await logAuditEvent({ actorId: dbUser.id, action: "LOGIN_BLOCKED", resourceType: "STAFF_SESSION", after: { reason: "account is deactivated" } });
+            return false;
+          }
 
           if (dbUser.lockedUntil && dbUser.lockedUntil > new Date()) {
+            await logAuditEvent({ actorId: dbUser.id, action: "LOGIN_BLOCKED", resourceType: "STAFF_SESSION", after: { reason: "account is locked", until: dbUser.lockedUntil.toISOString() } });
             return `/login?error=locked&until=${dbUser.lockedUntil.toISOString()}`;
           }
 
@@ -71,6 +79,7 @@ export const authOptions: NextAuthOptions = {
             where: { id: dbUser.id },
             data: { lastLoginAt: new Date() },
           });
+          await logAuditEvent({ actorId: dbUser.id, action: "LOGIN", resourceType: "STAFF_SESSION", after: { method: "google", twoStep: dbUser.twoFactorEnabled ? "code still required" : "not enabled" } });
 
           return true;
         } catch {

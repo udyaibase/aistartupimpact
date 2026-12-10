@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Free Funding Snapshot (PDF). Needs a verified email (pass from the code check) and the required consent box,
- * which also subscribes them to the newsletter (stated in the box's wording).
+ * for the Terms and Privacy Policy. The newsletter is a separate, optional box.
  */
 export async function POST(req: NextRequest) {
   const { success } = await checkRateLimit(apiRateLimit, `funding-report:${getClientIdentifier(req)}`);
@@ -22,7 +22,8 @@ export async function POST(req: NextRequest) {
     if (!email) return NextResponse.json({ success: false, error: 'Your email check has expired. Verify your email again.', code: 'PASS_EXPIRED' }, { status: 401 });
     if (body.consent !== true) return NextResponse.json({ success: false, error: 'Please tick the box to agree before downloading.' }, { status: 400 });
 
-    await subscribeWithConsent(email, 'funding_free');
+    // Only people who ticked the separate, optional newsletter box are subscribed (DPDP: consent can't be bundled).
+    if (body.newsletter === true) await subscribeWithConsent(email, 'funding_free');
 
     // Same signed link for the instant download and the email copy (valid 7 days).
     const downloadUrl = `/api/funding-report/pdf?t=${encodeURIComponent(reportToken(email))}`;

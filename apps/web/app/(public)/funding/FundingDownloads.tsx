@@ -131,19 +131,7 @@ function Verified({ email, onChange }: { email: string; onChange: () => void }) 
   );
 }
 
-function Consent({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-start gap-2.5 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} required className="mt-0.5 w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand shrink-0" />
-      <span className="text-sm text-gray-600 dark:text-gray-400">
-        I agree to the <a href="/terms" target="_blank" className="text-brand hover:underline">Terms</a> and{' '}
-        <a href="/privacy" target="_blank" className="text-brand hover:underline">Privacy Policy</a> and to receive the Udyaibase newsletter. I can unsubscribe at any time.
-      </span>
-    </label>
-  );
-}
-
-/** Paid checkout: the terms are required, the newsletter is a separate choice that is off unless ticked. */
+/** Free and paid downloads alike: the terms are required, the newsletter is a separate choice that is off unless ticked. */
 function PaidConsent({ terms, onTerms, newsletter, onNewsletter }: { terms: boolean; onTerms: (v: boolean) => void; newsletter: boolean; onNewsletter: (v: boolean) => void }) {
   const box = "mt-0.5 w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand shrink-0";
   return (
@@ -284,7 +272,7 @@ export default function FundingDownloads() {
   const downloadFree = async () => {
     if (!verified) return;
     setBusy(true); setError('');
-    const r = await post('/api/funding-report/download', { pass: verified.pass, consent });
+    const r = await post('/api/funding-report/download', { pass: verified.pass, consent, newsletter });
     setBusy(false);
     if (r.status === 401) return passExpired();
     if (!r.ok || !r.data.success) return setError(r.data.error || 'Couldn’t prepare the download.');
@@ -364,7 +352,8 @@ export default function FundingDownloads() {
               {verified ? <Verified email={verified.email} onChange={() => { clearPass(); setVerified(null); }} /> : <EmailStep onVerified={(pass, email) => setVerified({ pass, email })} />}
               {verified && (
                 <>
-                  <Consent checked={consent} onChange={setConsent} />
+                  {/* The newsletter is its own optional choice: a free download can't be made to depend on agreeing to marketing. */}
+                  <PaidConsent terms={consent} onTerms={setConsent} newsletter={newsletter} onNewsletter={setNewsletter} />
                   {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
                   <button onClick={downloadFree} disabled={!consent || busy} className="btn-brand w-full justify-center gap-2 disabled:opacity-60">
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Download free PDF

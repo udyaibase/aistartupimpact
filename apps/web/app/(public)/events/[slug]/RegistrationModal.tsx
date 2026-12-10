@@ -23,6 +23,7 @@ export default function RegistrationModal({ event, customQuestions, ticketTiers,
   const [error, setError] = useState("");
 
   const [name, setName] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [countryCode, setCountryCode] = useState("+91");
@@ -70,6 +71,7 @@ export default function RegistrationModal({ event, customQuestions, ticketTiers,
       company: company || null, role: null, occupation: occupation || null,
       locationCity: locationCity || null, newsletterConsent, whatsappConsent: !!phone.replace(/\D/g, "") && whatsappConsent,
       ticketTierId: ticketTierId || null,
+      ageConfirmed,
       answers: Object.entries(answers).map(([questionId, answerText]) => ({ questionId, answerText })),
       turnstileToken,
     };
@@ -289,9 +291,15 @@ export default function RegistrationModal({ event, customQuestions, ticketTiers,
             {/* Turnstile CAPTCHA */}
             <TurnstileWidget key={captchaKey} onSuccess={setTurnstileToken} />
 
+            {/* DPDP: a person under 18 needs a parent's consent, so this is an explicit confirmation, never pre-ticked. */}
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" required checked={ageConfirmed} onChange={(e) => setAgeConfirmed(e.target.checked)} className="w-4 h-4 mt-0.5 rounded border-gray-300 text-brand focus:ring-brand" />
+              <span className="text-xs text-gray-700 dark:text-gray-300 font-jakarta leading-relaxed">I confirm I am 18 or older. <span className="text-red-500" aria-hidden>*</span></span>
+            </label>
+
             {error && <p className="text-sm text-red-500 font-jakarta bg-red-50 dark:bg-red-900/20 p-3 rounded-xl">{error}</p>}
 
-            <button type="submit" disabled={loading || !name.trim() || !email || !!emailError || !turnstileToken || (ticketTiers.length > 0 && !tier)} className="w-full py-3 bg-brand hover:bg-brand-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold font-jakarta text-sm rounded-xl transition-colors flex items-center justify-center gap-2">
+            <button type="submit" disabled={loading || !name.trim() || !email || !!emailError || !turnstileToken || !ageConfirmed || (ticketTiers.length > 0 && !tier)} className="w-full py-3 bg-brand hover:bg-brand-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold font-jakarta text-sm rounded-xl transition-colors flex items-center justify-center gap-2">
               {loading ? <><Loader2 className="w-4 h-4 animate-spin" />{price > 0 ? "Opening payment…" : "Registering..."}</> : price > 0 ? `Pay ₹${(price / 100).toLocaleString("en-IN")} and register` : "Complete Registration"}
             </button>
 

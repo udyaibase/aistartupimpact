@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@udyaibase/database";
 import { careersResumeKey, deleteCareersResume } from '@/lib/careers-resume';
 import { publicError } from '@/lib/public-error';
-import { logAuditEvent } from '@/lib/audit-log';
+import { logAuditEvent, logPersonalDataView } from '@/lib/audit-log';
 import { sectionRoles } from '@/lib/section-access';
 
 const ALLOWED_ROLES = sectionRoles('/applications');
@@ -28,6 +28,8 @@ export async function listApplicationsAction(options: ListOptions = {}) {
   if (!session?.user || !ALLOWED_ROLES.includes(session.user.role)) {
     return { success: false as const, error: "Unauthorized", data: [], total: 0, nextCursor: null };
   }
+  // One entry per fresh load, not one per page of results.
+  if (!options.cursor) logPersonalDataView('Job applications list');
 
   try {
     const { cursor, limit = 30, search, status, type, role } = options;

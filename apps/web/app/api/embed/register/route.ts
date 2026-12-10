@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       return fail("Enter a valid email, like name@company.com.", 400, "invalid", "email");
     }
+    // DPDP: the form's 18-or-older box must be ticked.
+    if (body.ageConfirmed !== true) return fail("Tick the box to confirm you are 18 or older.", 400, "invalid", "age");
     if (!body.turnstileToken) return fail("Complete the security check, then try again.", 403, "captcha");
 
     const [ipCheck, widgetCheck] = await Promise.all([

@@ -5,7 +5,7 @@ const db = vi.hoisted(() => {
   return {
     article: { count: count() }, startup: { count: count() }, aiTool: { count: count() }, toolReview: { count: count() },
     startupReview: { count: count() }, event: { count: count() }, listingPendingEdit: { count: count() },
-    contentReport: { count: count() }, supportTicket: { count: count() }, jobBoardEmployer: { count: count() },
+    contentReport: { count: count() }, supportTicket: { count: count() }, privacyRequest: { count: count() }, jobBoardEmployer: { count: count() },
     jobApplication: { count: count() }, eventRegistration: { count: count() },
   };
 });

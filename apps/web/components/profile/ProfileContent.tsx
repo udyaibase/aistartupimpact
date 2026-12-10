@@ -362,8 +362,8 @@ function SecurityTab() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-700 dark:text-gray-300">Export your data</p>
-              <p className="text-xs text-gray-500">Download all your personal data as JSON (DPDP Act Sec 11)</p>
+              <p className="text-sm text-gray-700 dark:text-gray-300">Download my data</p>
+              <p className="text-xs text-gray-500">A copy of everything we hold about you, as a file</p>
             </div>
             <button
               onClick={async () => {
@@ -422,7 +422,9 @@ function SecurityTab() {
                 <li>Your profile and account data</li>
                 <li>Your startup reviews and saved jobs</li>
                 <li>Your founder account, if you have one (see Founder Settings for what stays)</li>
-                <li>Newsletter subscription</li>
+                <li>Your job applications and resumes</li>
+                <li>Your details on event registrations, and any event certificates</li>
+                <li>Newsletter subscription and job or event alerts</li>
               </ul>
             </div>
             <form onSubmit={async (e) => {

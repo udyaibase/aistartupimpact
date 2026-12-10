@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { useState } from 'react';
 import { useHumanCheck } from '@/components/shared/useHumanCheck';
@@ -124,7 +125,7 @@ export default function NewsletterCapture({ source, className = '' }: Newsletter
 
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">
         By subscribing, you agree to receive marketing emails. Unsubscribe anytime.{' '}
-        <a href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">Privacy Policy</a>
+        <Link href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">Privacy Policy</Link>
       </p>
     </div>
   );

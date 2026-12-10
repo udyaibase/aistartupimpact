@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { prisma } from '@udyaibase/database';
 
 export const dynamic = 'force-dynamic';
@@ -85,6 +86,9 @@ export async function GET(request: NextRequest) {
         });
       });
 
+      // Findable by either address: the old one (so the person's history joins up) and the new one.
+      await logWebUserActivity({ id: user.id, email: user.email }, 'email_changed', { request, metadata: { side: 'old address' } });
+      await logWebUserActivity({ id: user.id, email: user.pendingEmail }, 'email_changed', { request, metadata: { side: 'new address' } });
       return redirectWithMessage('Email changed successfully! Please log in again.', true);
     }
 

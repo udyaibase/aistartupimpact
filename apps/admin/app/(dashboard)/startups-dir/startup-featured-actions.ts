@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
+import { logAuditEvent } from '@/lib/audit-log';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -39,6 +40,7 @@ export async function toggleFeaturedAction(id: string, isFeatured: boolean) {
       `;
     }
 
+    await logAuditEvent({ action: isFeatured ? 'FEATURE' : 'UNFEATURE', resourceType: 'STARTUP', resourceId: id });
     revalidatePath('/startups-dir');
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
   } catch (error) {
@@ -149,6 +151,7 @@ export async function scheduleFeaturedCampaignAction(data: {
       await sql`UPDATE "Startup" SET "isFeatured" = true, "updatedAt" = NOW() WHERE id = ${startupId}`;
     }
 
+    await logAuditEvent({ action: 'FEATURE', resourceType: 'STARTUP', resourceId: startupId, after: { campaign: 'scheduled', tier, startDate, endDate, pricePaid: pricePaid ?? null, notes: notes ?? null } });
     revalidatePath('/startups-dir');
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
   } catch (error: any) {
@@ -183,6 +186,7 @@ export async function cancelFeaturedCampaignAction(campaignId: string) {
       }
     }
 
+    await logAuditEvent({ action: 'UNFEATURE', resourceType: 'STARTUP', resourceId: (result[0] as any)?.startupId ?? null, after: { campaign: 'cancelled', campaignId } });
     revalidatePath('/startups-dir');
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
   } catch (error: any) {

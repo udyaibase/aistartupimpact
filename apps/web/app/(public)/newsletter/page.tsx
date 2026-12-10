@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import { Check, Mail, Sparkles, TrendingUp, Zap, Target, MessageSquare, CheckCircle2, X, Wrench } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
@@ -375,7 +376,7 @@ export default function NewsletterPage() {
                   Google, Microsoft, TCS, Flipkart & Amazon
                 </p>
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  By subscribing, you agree to receive the Udyaibase newsletter. <a href="/privacy" className="underline hover:text-gray-400">Unsubscribe</a> anytime.
+                  By subscribing, you agree to receive the Udyaibase newsletter. <Link href="/privacy" className="underline hover:text-gray-400">Unsubscribe</Link> anytime.
                 </p>
               </div>
             </form>
@@ -531,7 +532,7 @@ export default function NewsletterPage() {
                       </button>
                       <p className="text-center text-xs text-gray-500 dark:text-gray-400 font-jakarta mt-2 leading-relaxed">
                         By subscribing, you agree to receive the Udyaibase newsletter. You can{' '}
-                        <a href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">unsubscribe</a> at any time.
+                        <Link href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">unsubscribe</Link> at any time.
                       </p>
                     </form>
                   ) : (
@@ -749,7 +750,7 @@ export default function NewsletterPage() {
               </button>
               <p className="text-center text-xs text-gray-500 dark:text-gray-400 font-jakarta mt-2 leading-relaxed">
                 By subscribing, you agree to receive the Udyaibase newsletter. You can{' '}
-                <a href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">unsubscribe</a> at any time.
+                <Link href="/privacy" className="underline hover:text-gray-700 dark:hover:text-gray-300">unsubscribe</Link> at any time.
               </p>
               <p className="text-center text-xs text-gray-500 dark:text-gray-400 font-jakarta mt-1">
                 Free forever · No spam

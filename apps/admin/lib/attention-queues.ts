@@ -23,6 +23,7 @@ export const ATTENTION_QUEUES: readonly AttentionQueue[] = [
   { href: '/content-review', one: 'founder story or update to review', many: 'founder stories and updates to review' },
   { href: '/reports', one: 'report to handle', many: 'reports to handle' },
   { href: '/support', one: 'support ticket waiting for a reply', many: 'support tickets waiting for a reply' },
+  { href: '/privacy-requests', one: 'privacy request to answer', many: 'privacy requests to answer' },
   { href: '/employers', one: 'company check to do', many: 'company checks to do' },
   { href: '/applications', one: 'new job application', many: 'new job applications' },
   { href: '/billing', one: 'ticket refund to finish', many: 'ticket refunds to finish' },

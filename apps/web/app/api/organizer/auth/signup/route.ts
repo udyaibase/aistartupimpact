@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CURRENT_TERMS_VERSION } from '@/lib/terms-version';
 import { passwordProblem } from "@/lib/password-rules";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { prisma } from "@udyaibase/database";
@@ -26,6 +27,10 @@ export async function POST(request: NextRequest) {
     const { name, password, company } = body;
     // One form everywhere (trimmed, lower case), so "Bob@x.com" can never be a second account next to "bob@x.com".
     const email = normalizeEmail(body.email);
+    // DPDP: the sign-up box (Terms, Privacy Policy, 18 or older) must be ticked; that is what the stored record means.
+    if (body.agreeToTerms !== true) {
+      return NextResponse.json({ success: false, error: "Tick the box to agree to the Terms and confirm you are 18 or older." }, { status: 400 });
+    }
     if (!body.turnstileToken) {
       return NextResponse.json({ success: false, error: "CAPTCHA verification required. Please complete the challenge." }, { status: 403 });
     }
@@ -95,7 +100,11 @@ export async function POST(request: NextRequest) {
       ]);
     } else {
       await prisma.eventOrganizer.create({
-        data: { email, name: cleanName, passwordHash, company: cleanCompany, emailVerified: false, verifyToken, status: "PENDING_VERIFICATION" },
+        data: {
+          email, name: cleanName, passwordHash, company: cleanCompany, emailVerified: false, verifyToken, status: "PENDING_VERIFICATION",
+          // The sign-up screen says: by creating an account you agree to the Terms and Privacy Policy and confirm you are 18+.
+          termsAcceptedAt: new Date(), termsVersion: CURRENT_TERMS_VERSION, ageConfirmedAt: new Date(),
+        },
       });
     }
 

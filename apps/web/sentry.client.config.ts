@@ -9,12 +9,11 @@ Sentry.init({
   // Performance monitoring — sample 10% of transactions
   tracesSampleRate: 0.1,
   
-  // Session replay for error debugging — sample 1% of sessions, 100% on error
-  replaysSessionSampleRate: 0.01,
-  replaysOnErrorSampleRate: 1.0,
+  // No session replay: a recording of someone's screen is personal data sent abroad, and nobody consented to it.
+  // Errors and timings only, without cookies, IP address or the signed-in person's details.
+  sendDefaultPii: false,
 
   integrations: [
-    Sentry.replayIntegration(),
     Sentry.browserTracingIntegration(),
   ],
 

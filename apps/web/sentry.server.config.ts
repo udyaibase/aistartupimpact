@@ -9,6 +9,9 @@ Sentry.init({
   // Performance monitoring
   tracesSampleRate: 0.1,
 
+  // Errors only, without cookies, IP addresses or the signed-in person's details.
+  sendDefaultPii: false,
+
   // Filter out noisy errors
   ignoreErrors: [
     "NEXT_NOT_FOUND",

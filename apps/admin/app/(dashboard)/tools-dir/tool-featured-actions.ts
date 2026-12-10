@@ -6,6 +6,7 @@ import { invalidateToolCache } from '@/lib/cache-invalidate';
 import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
+import { logAuditEvent } from '@/lib/audit-log';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -24,6 +25,7 @@ export async function setListingTierAction(id: string, tier: string) {
       SET "listingTier" = ${tier}::"ListingTier", "updatedAt" = NOW()
       WHERE id = ${id}
     `;
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'AI_TOOL', resourceId: id, after: { listingTier: tier } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };
@@ -130,6 +132,7 @@ export async function scheduleToolFeaturedCampaignAction(data: {
       await sql`UPDATE "AiTool" SET "listingTier" = ${tier}::"ListingTier", "updatedAt" = NOW() WHERE id = ${toolId}`;
     }
 
+    await logAuditEvent({ action: 'FEATURE', resourceType: 'AI_TOOL', resourceId: toolId, after: { campaign: 'scheduled', tier, startDate, endDate, pricePaid: pricePaid ?? null, notes: notes ?? null } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };
@@ -163,6 +166,7 @@ export async function cancelToolFeaturedCampaignAction(campaignId: string) {
       }
     }
 
+    await logAuditEvent({ action: 'UNFEATURE', resourceType: 'AI_TOOL', resourceId: (result[0] as any)?.toolId ?? null, after: { campaign: 'cancelled', campaignId } });
     revalidatePath('/tools-dir');
     invalidateToolCache();
     await refreshPublic(['tools', 'home']); return { success: true };

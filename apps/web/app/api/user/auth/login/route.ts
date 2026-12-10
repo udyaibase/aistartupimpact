@@ -1,4 +1,5 @@
 import { jwtSecret } from '@/lib/jwt-secret';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { logFounderSignIn, logFounderSignInFailed } from '@/lib/founder/activity';
 import { secondFactorChallenge } from '@/lib/auth/second-factor';
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest) {
       const isValid = await bcrypt.compare(password, user.passwordHash);
       if (!isValid) {
         await logFounderSignInFailed(emailLower, request, 'wrong_password');
+        await logWebUserActivity({ id: user.id, email: emailLower }, 'sign_in_failed', { request, metadata: { reason: 'wrong password' } });
         const newAttempts = (user.failedLoginAttempts || 0) + 1;
         if (newAttempts >= MAX_FAILED_ATTEMPTS) {
           const lockUntil = new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000);
@@ -361,6 +363,7 @@ async function createWebUserSession(user: any, request: NextRequest) {
 
   await sql`UPDATE "WebUser" SET "lastLoginAt" = NOW() WHERE id = ${user.id}`;
   await logFounderSignIn(user.email, request, 'password');
+  await logWebUserActivity({ id: user.id, email: user.email }, 'signed_in', { request, metadata: { method: 'password' } });
 
   const response = NextResponse.json({
     success: true,

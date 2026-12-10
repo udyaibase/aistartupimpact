@@ -534,7 +534,7 @@ export default function SignInModal({ isOpen, onClose, defaultMode = 'signin', d
                     />
                     <label htmlFor="modal-terms" className="text-[13px] text-gray-600 dark:text-gray-400 leading-snug cursor-pointer select-none">
                       {termsError && <span id="modal-terms-error" role="alert" className="block font-medium text-red-700 dark:text-red-400">Tick this to create your account.</span>}
-                      I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-gray-900 dark:text-white underline" onClick={(e) => e.stopPropagation()}>Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-gray-900 dark:text-white underline" onClick={(e) => e.stopPropagation()}>Privacy Policy</a>
+                      I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-gray-900 dark:text-white underline" onClick={(e) => e.stopPropagation()}>Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-gray-900 dark:text-white underline" onClick={(e) => e.stopPropagation()}>Privacy Policy</a>, and I confirm I am 18 or older.
                     </label>
                   </div>
                 )}

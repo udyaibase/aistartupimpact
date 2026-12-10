@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { prisma } from '@udyaibase/database';
 import { getUserSession } from '@/lib/user-session';
 import { checkRateLimit, getClientIdentifier, strictRateLimit } from '@/lib/rate-limit';
@@ -22,6 +23,9 @@ export async function GET(request: NextRequest) {
         id: true, email: true, name: true, bio: true,
         twitter: true, linkedin: true, instagram: true, facebook: true, github: true,
         termsAcceptedAt: true, createdAt: true, updatedAt: true,
+        // Everything else we hold on the account itself, except secrets (password hash, two-step secret, tokens).
+        slug: true, avatar: true, termsVersion: true, ageConfirmedAt: true, emailVerifiedAt: true, lastLoginAt: true, pendingEmail: true,
+        primaryIntent: true, jobPrefs: true, referralSource: true, referralDetail: true, city: true,
       },
     });
 
@@ -74,9 +78,48 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
+    // Records about this person that hang off their email, not their account: without them the copy was incomplete.
+    const email = user.email.toLowerCase();
+    const byEmail = { equals: email, mode: 'insensitive' as const };
+    const [jobApplications, eventRegistrations, jobAlerts, companyAlerts, eventUpdates, talentProfile, readingHistory, sessions, privacyRequests] = await Promise.all([
+      prisma.jobBoardApplication.findMany({
+        where: { OR: [{ email: byEmail }, { webUserId: user.id }] },
+        select: {
+          fullName: true, email: true, phone: true, city: true, linkedinUrl: true, portfolioUrl: true, githubUrl: true, coverLetter: true,
+          experienceYears: true, noticePeriodDays: true, currentCompany: true, expectedCtcLakh: true, status: true, appliedAt: true,
+          consentAt: true, consentText: true, Listing: { select: { title: true, Employer: { select: { companyName: true } } } },
+        },
+        orderBy: { appliedAt: 'desc' },
+      }).catch(() => []),
+      prisma.eventRegistration.findMany({
+        where: { OR: [{ guestEmail: byEmail }, { userId: user.id }] },
+        select: {
+          guestName: true, guestEmail: true, guestPhone: true, guestCompany: true, guestRole: true, guestOccupation: true, status: true,
+          whatsappConsent: true, registeredAt: true, amountPaise: true, paymentStatus: true, event: { select: { title: true, slug: true } },
+        },
+        orderBy: { registeredAt: 'desc' },
+      }).catch(() => []),
+      prisma.jobAlertSubscription.findMany({ where: { email: byEmail }, select: { category: true, city: true, workType: true, consentAt: true, consentText: true, unsubscribedAt: true } }).catch(() => []),
+      prisma.jobBoardCareersSubscriber.findMany({ where: { email: byEmail }, select: { consentAt: true, consentText: true, createdAt: true } }).catch(() => []),
+      prisma.eventSubscriber.findMany({ where: { email: byEmail }, select: { name: true, locationCity: true, subscribed: true, consentAt: true, consentText: true, unsubscribedAt: true } }).catch(() => []),
+      prisma.jobBoardOpenProfile.findMany({ where: { webUserId: user.id }, select: { headline: true, experienceYears: true, skills: true, city: true, workMode: true, noticePeriodDays: true, currentCompany: true, visibleUntil: true } }).catch(() => []),
+      prisma.webUserInteraction.findMany({ where: { userId: user.id }, select: { action: true, entityType: true, entityId: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1000 }).catch(() => []),
+      prisma.webUserSession.findMany({ where: { webUserId: user.id }, select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true } }).catch(() => []),
+      prisma.privacyRequest.findMany({ where: { email: byEmail }, select: { kind: true, status: true, createdAt: true, dueAt: true, resolvedAt: true, nomineeName: true, nomineeEmail: true, nomineeRelation: true } }).catch(() => []),
+    ]);
+
     const exportData = {
       exportedAt: new Date().toISOString(),
+      // Who receives your data when you use these features (DPDP: the people and services your data is shared with).
+      sharedWith: {
+        jobApplications: 'The company you applied to. An AI summary is made by OpenAI from your application with your contact details removed.',
+        eventRegistrations: 'The host of each event you registered for.',
+        serviceProviders: 'Listed in section 4 of the Privacy Policy: hosting, database, email, payments, file storage and error monitoring.',
+      },
       profile: user,
+      jobApplications: jobApplications.map(({ Listing, ...a }) => ({ ...a, job: Listing?.title ?? null, company: Listing?.Employer?.companyName ?? null })),
+      eventRegistrations: eventRegistrations.map(({ event, ...r }) => ({ ...r, event: event?.title ?? null, eventSlug: event?.slug ?? null })),
+      jobAlerts, companyAlerts, eventUpdates, talentProfile, readingHistory, signIns: sessions, privacyRequests,
       reviews,
       savedJobs,
       savedTools,
@@ -86,6 +129,8 @@ export async function GET(request: NextRequest) {
       newsletterSubscription,
       emailsReceived: emailLogs,
     };
+
+    await logWebUserActivity({ id: user.id, email: user.email }, 'data_downloaded', { request });
 
     return new NextResponse(JSON.stringify(exportData, null, 2), {
       status: 200,

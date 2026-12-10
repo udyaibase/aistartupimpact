@@ -1,4 +1,5 @@
 import { verifyUserToken } from '@/lib/user-session';
+import { logWebUserActivity } from '@/lib/user-activity';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
@@ -60,6 +61,7 @@ export async function DELETE(request: NextRequest) {
       DELETE FROM "WebUserSession"
       WHERE id = ${sessionId} AND "webUserId" = ${auth.userId}
     `;
+    await logWebUserActivity({ id: auth.userId }, 'session_ended', { request, metadata: { endedFromAnotherDevice: true } });
 
     return NextResponse.json({ success: true });
   } catch (error) {
