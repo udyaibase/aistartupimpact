@@ -124,7 +124,14 @@ export type WebUserActivity = (typeof WEB_USER_ACTIVITIES)[number];
 /** Site user activity is kept this long; the record that an account was deleted is kept as long as staff audit entries. */
 export const WEB_USER_ACTIVITY_RETENTION_DAYS = 365;
 
-const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+/** Same shape as `x@y.z`, checked without a regular expression so a long hostile string cannot slow it down. */
+function looksLikeEmail(v: string): boolean {
+  if (v.length < 5 || v.length > 254 || /\s/.test(v)) return false;
+  const at = v.indexOf('@');
+  if (at < 1 || at !== v.lastIndexOf('@')) return false;
+  const dot = v.lastIndexOf('.');
+  return dot > at + 1 && dot < v.length - 1;
+}
 
 /**
  * A keyed fingerprint of an email address: the same address always gives the same value, but the value cannot be
