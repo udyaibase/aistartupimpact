@@ -14,6 +14,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   };
 
+  const allToolsPage: MetadataRoute.Sitemap[0] = {
+    url: `${SITE_URL}/tools/all`,
+    lastModified: new Date(),
+    changeFrequency: 'daily',
+    priority: 0.7,
+  };
+
   try {
 
     const tools = await sql`
@@ -30,11 +37,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-    return [listingPage, ...toolRoutes];
+    return [listingPage, allToolsPage, ...toolRoutes];
   } catch (error) {
     console.error('Error generating tools sitemap:', error);
     // At runtime keep serving the last good sitemap; only the build falls back.
     if (!isBuildPhase()) throw error;
-    return [listingPage];
+    return [listingPage, allToolsPage];
   }
 }

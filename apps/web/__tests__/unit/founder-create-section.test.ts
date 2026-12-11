@@ -83,7 +83,11 @@ describe('where milestones and updates are shown', () => {
     expect(src('lib/db.ts')).toMatch(/a\."founderAuthorId" IS NOT NULL THEN COALESCE/);
   });
   it('the Founder Stories list holds founder stories, not updates', () => {
-    expect(src('app/(public)/stories/page.tsx')).toMatch(/type: 'FOUNDER_STORY'/);
+    // The list is loaded a page at a time through lib/articles/list.ts; its story types leave updates out.
+    expect(src('app/(public)/stories/page.tsx')).toContain("listArticles('stories'");
+    const storyTypes = src('lib/articles/list.ts').match(/stories: \[([^\]]*)\]/)?.[1] ?? '';
+    expect(storyTypes).toContain("'FOUNDER_STORY'");
+    expect(storyTypes).not.toContain('STARTUP_UPDATE');
     expect(src('app/(public)/stories/page.tsx')).not.toContain('STARTUP_UPDATE');
   });
 });

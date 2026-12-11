@@ -5,7 +5,7 @@ import { searchEvents, EVENT_SEARCH_KEYS, type EventSearchParams } from "@/lib/e
 
 export const dynamic = "force-dynamic";
 
-/** Filtered results for the /events list (the page itself is cached without filters). */
+/** Filtered results and later batches for the /events list (the page itself is cached with its first batch). */
 export async function GET(request: NextRequest) {
   const identifier = getClientIdentifier(request);
   const { success } = await checkRateLimit(eventSearchRateLimit, identifier);
@@ -16,9 +16,11 @@ export async function GET(request: NextRequest) {
   const params: EventSearchParams = {};
   for (const key of EVENT_SEARCH_KEYS) params[key] = request.nextUrl.searchParams.get(key);
 
+  const offset = Math.min(Math.max(Number.parseInt(request.nextUrl.searchParams.get("offset") || "0", 10) || 0, 0), 5000);
+
   try {
-    const events = await searchEvents(params);
-    return NextResponse.json({ events }, {
+    const { events, total } = await searchEvents(params, { offset });
+    return NextResponse.json({ events, total }, {
       headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" },
     });
   } catch (error) {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { NOTICE_LANGUAGES } from '../notice-translations';
+import LanguagePicker from '../LanguagePicker';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -14,14 +14,12 @@ export const metadata: Metadata = {
  */
 export default function PrivacyNoticeHindiPage() {
   return (
-    <div lang="hi" className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <div lang="hi" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       <h1 className="font-sora font-bold text-xl sm:text-2xl text-navy dark:text-white mb-2">गोपनीयता सूचना</h1>
-      <p className="text-sm text-gray-500 mb-8">
-        अंतिम अपडेट: 10 दिसंबर 2026 · <Link href="/privacy" lang="en" className="text-brand hover:underline">Read in English</Link>
-        {NOTICE_LANGUAGES.filter((l) => l.code !== 'hi').map((l) => (
-          <span key={l.code}> · <Link href={`/privacy/${l.code}`} lang={l.code} className="text-brand hover:underline">{l.name}</Link></span>
-        ))}
+      <p className="text-sm text-gray-500 mb-4">
+        अंतिम अपडेट: 10 दिसंबर 2026
       </p>
+      <LanguagePicker current="hi" />
 
       <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-sora prose-headings:text-navy dark:prose-headings:text-white prose-a:text-brand">
         <p>

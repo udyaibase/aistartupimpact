@@ -3,9 +3,9 @@
 import React, { useState, useMemo, useRef, useEffect, useDeferredValue, useCallback } from 'react';
 import IntentLink from '@/components/IntentLink';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useListRestore } from '@/hooks/useListRestore';
-import { Star, Zap, ArrowRight, Check, Plus, X, BarChart, Search, Grid3X3, List, Loader2, SlidersHorizontal, ChevronDown, ChevronRight, SearchX } from 'lucide-react';
+import { Star, Zap, ArrowRight, Check, Plus, X, BarChart, Search, Grid3X3, List, Loader2, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import BookmarkButton from './BookmarkButton';
 import { TOOLS_CATEGORY_EVENT } from './tools/CategoryTileLink';
 import UpvoteButton from './tools/UpvoteButton';
@@ -18,6 +18,7 @@ import { removeChipFromQuery } from '@/lib/search/understand';
 import type { ToolFacets } from '@/lib/tools/facets';
 import { compareHref } from '@/lib/tools/compare-slug';
 import { decodeDirectory } from '@/lib/tools/directory-wire';
+import { PriceChip } from './tools/ToolMiniCard';
 
 const TOOL_EXAMPLES = [
   'Free AI tool to write blog posts',
@@ -92,6 +93,14 @@ interface ToolsListProps {
    */
   fullDataUrl?: string;
   facets?: ToolFacets;
+  /**
+   * Numbered pages in place of endless scrolling. With `fullDataUrl`, `picks` are exactly the tools of page
+   * `initialPage` in the default order (top rated, no filters), so that page is in the HTML the server sends;
+   * the rest of the directory loads when the visitor filters, sorts or changes page.
+   */
+  paginate?: { pageSize: number; initialPage: number };
+  /** On wide screens, show the filters in a column beside the results in place of the pills and the Filters button. */
+  sidebar?: boolean;
 }
 
 type SortOption = 'relevance' | 'rating' | 'upvotes' | 'name' | 'newest';
@@ -99,13 +108,19 @@ const SORT_OPTIONS: SortOption[] = ['relevance', 'rating', 'upvotes', 'name', 'n
 type ViewMode = 'grid' | 'list';
 
 const ITEMS_PER_PAGE = 30;
+/** Categories shown in the filter sidebar before "Show all" (the list is sorted biggest first). */
+const SIDEBAR_CATEGORIES = 6;
 
 // Primary filter groups shown expanded by default (sortOrder 1-4)
 const PRIMARY_GROUP_SLUGS = ['pricing-access', 'platform-access', 'target-user', 'ai-model-technology'];
 
-export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: firstTagGroups = [], toolTagMap: firstTagMap = {}, initialTagId, initialPricing, scopeCategory, initialSubcategory, onSubcategoryChange, fullDataUrl, facets }: ToolsListProps) {
+export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: firstTagGroups = [], toolTagMap: firstTagMap = {}, initialTagId, initialPricing, scopeCategory, initialSubcategory, onSubcategoryChange, fullDataUrl, facets, paginate, sidebar }: ToolsListProps) {
   const defaultCategory = scopeCategory || 'all';
   const router = useRouter();
+  const pathname = usePathname();
+  const [page, setPage] = useState(paginate?.initialPage ?? 1);
+  const pageSize = paginate?.pageSize ?? ITEMS_PER_PAGE;
+  const listTopRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState<{ tools: ToolPick[]; toolTagMap: Record<string, string[]>; tagGroups: TagGroupItem[] } | null>(null);
   const [loadingFull, setLoadingFull] = useState(false);
   const fullRequested = useRef(false);
@@ -149,6 +164,8 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The sidebar lists the biggest categories first and folds the rest, so Pricing stays in view on a laptop.
+  const [allCategoriesShown, setAllCategoriesShown] = useState(false);
   const parentPillsRef = useRef<HTMLDivElement>(null);
   const subPillsRef = useRef<HTMLDivElement>(null);
 
@@ -343,19 +360,28 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
   const filtersActive = !!searchQuery.trim() || selectedCategory !== defaultCategory
     || selectedSubcategory !== (initialSubcategory || 'all') || selectedPricing !== 'all'
     || selectedTagIds.length > 0 || freeTrialOnly || effectiveSort !== 'rating';
-  const waitingForFull = partial && filtersActive;
+  // With pages, the first tools are one page of the default list; any other page needs the full directory too.
+  const otherPage = !!paginate && page !== paginate.initialPage;
+  const waitingForFull = partial && (filtersActive || otherPage);
 
   useEffect(() => {
-    if (filtersActive || visibleCount > firstPicks.length) ensureFull();
-  }, [filtersActive, visibleCount, firstPicks.length, ensureFull]);
+    if (filtersActive || otherPage || (!paginate && visibleCount > firstPicks.length)) ensureFull();
+  }, [filtersActive, otherPage, paginate, visibleCount, firstPicks.length, ensureFull]);
 
-  // Paginated tools
+  // The tools on screen: one page, or (without pages) everything scrolled to so far.
   const visibleTools = useMemo(() => {
+    if (paginate) return partial ? firstPicks : filteredTools.slice((page - 1) * pageSize, page * pageSize);
     return (waitingForFull ? firstPicks : filteredTools).slice(0, visibleCount);
-  }, [waitingForFull, firstPicks, filteredTools, visibleCount]);
+  }, [paginate, partial, page, pageSize, waitingForFull, firstPicks, filteredTools, visibleCount]);
 
   const matchingCount = partial ? (waitingForFull ? null : facets?.total ?? firstPicks.length) : filteredTools.length;
-  const hasMore = visibleCount < (matchingCount ?? firstPicks.length);
+  const hasMore = !paginate && visibleCount < (matchingCount ?? firstPicks.length);
+  const pageCount = paginate && matchingCount !== null ? Math.max(1, Math.ceil(matchingCount / pageSize)) : 1;
+
+  // A page past the end (an old link, or filters that left fewer tools) falls back to the last one.
+  useEffect(() => {
+    if (paginate && matchingCount !== null && page > pageCount) setPage(pageCount);
+  }, [paginate, matchingCount, page, pageCount]);
 
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     if (!searchQuery.trim()) return [];
@@ -439,6 +465,15 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
     put('view', viewMode, 'grid');
     return params.toString();
   }, [searchQuery, selectedCategory, selectedSubcategory, selectedPricing, selectedTagIds, freeTrialOnly, sortBy, viewMode, scopeCategory, onSubcategoryChange]);
+  /** The address of a page of the current list (page 1 has no `page`). */
+  const pageHref = useCallback((n: number) => {
+    const params = new URLSearchParams(filterQuery);
+    if (n > 1) params.set('page', String(n));
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }, [filterQuery, pathname]);
+  /** The page number came with the link, so the filters arriving with it must not send the list back to page 1. */
+  const keepPageOnce = useRef(false);
 
   // Filters live in the URL, so Back from a tool, a refresh or a shared link shows the same list. They are read
   // after mounting (category pages are pre-rendered, so the server can't know them), and the URL isn't written
@@ -460,6 +495,11 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
     const tagSlug = sp.get('tag');
     if (!tags?.length && tagSlug) { pendingTagSlug.current = tagSlug; ensureFull(); }
     if (sp.get('trial') === '1') setFreeTrialOnly(true);
+    const linkedPage = paginate ? parseInt(sp.get('page') || '', 10) : NaN;
+    if (linkedPage > 1) {
+      setPage(linkedPage);
+      keepPageOnce.current = ['q', 'category', 'sub', 'pricing', 'sort', 'tags', 'trial'].some((k) => sp.get(k));
+    }
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -475,11 +515,26 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
 
   // Skip the first run: it happens with the defaults, before the URL's filters above are applied.
   const firstSync = useRef(true);
+  const lastFilterQuery = useRef('');
   useEffect(() => {
     if (firstSync.current) { firstSync.current = false; return; }
-    const url = `${window.location.pathname}${filterQuery ? `?${filterQuery}` : ''}`;
+    // Changing a filter starts again at page 1 (but not the view, which shows the same tools).
+    const sameTools = (q: string) => { const x = new URLSearchParams(q); x.delete('view'); return x.toString(); };
+    let nextPage = page;
+    if (paginate && sameTools(filterQuery) !== sameTools(lastFilterQuery.current)) {
+      if (keepPageOnce.current) keepPageOnce.current = false;
+      else { nextPage = 1; if (page !== 1) setPage(1); }
+    }
+    lastFilterQuery.current = filterQuery;
+    const url = paginate ? pageHref(nextPage) : `${window.location.pathname}${filterQuery ? `?${filterQuery}` : ''}`;
     if (url !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', url);
-  }, [filterQuery]);
+  }, [filterQuery, page, paginate, pageHref]);
+
+  const goToPage = (n: number) => {
+    setPage(n);
+    const top = listTopRef.current;
+    if (top) window.scrollTo({ top: top.getBoundingClientRect().top + window.scrollY - 140, behavior: 'auto' });
+  };
 
   // Back from a tool (or a refresh) shows as many tools as before, at the same scroll position.
   useListRestore('tools', filterQuery, visibleCount, (n) => setVisibleCount(Math.max(ITEMS_PER_PAGE, Math.min(n, 2000))));
@@ -496,7 +551,11 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
               <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading all tools…</span>
             ) : (
               <>
-                Found <span className="font-semibold sm:font-bold text-navy dark:text-white">{matchingCount}</span> {matchingCount === 1 ? 'tool' : 'tools'}
+                {paginate && matchingCount > 0 ? (
+                  <>Showing <span className="font-semibold sm:font-bold text-navy dark:text-white">{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, matchingCount)}</span> of <span className="font-semibold sm:font-bold text-navy dark:text-white">{matchingCount.toLocaleString('en-IN')}</span> {matchingCount === 1 ? 'tool' : 'tools'}</>
+                ) : (
+                  <>Found <span className="font-semibold sm:font-bold text-navy dark:text-white">{matchingCount}</span> {matchingCount === 1 ? 'tool' : 'tools'}</>
+                )}
                 {hasMore && <span className="ml-1 text-gray-400">· showing {Math.min(visibleCount, visibleTools.length)}</span>}
               </>
             )}
@@ -626,6 +685,15 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
     return () => ro.disconnect();
   }, []);
   const folded = compact && !!fold;
+  // The filter sidebar sticks just under the search bar, so its top is never hidden behind it.
+  const [barHeight, setBarHeight] = useState(96);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBarHeight(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // An even ease: a front-loaded curve covers most of the distance in the first frame, which reads as a jump.
   const FOLD = '320ms cubic-bezier(0.4, 0, 0.2, 1)';
   const filterKey = [searchQuery, selectedCategory, selectedSubcategory, selectedPricing, sortBy, freeTrialOnly, selectedTagIds.join(',')].join('|');
@@ -660,14 +728,14 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
       <div
         aria-hidden
         style={{ clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
-        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-gray-50 dark:bg-gray-950 sm:bg-gray-50/95 sm:dark:bg-gray-950/95 sm:backdrop-blur-md transition-shadow duration-300 ${
+        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
           bar.stuck ? 'shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)] border-b border-gray-200/70 dark:border-gray-800' : ''
         }`}
       />
 
       {/* ── Category Pills ── */}
       {(!scopeCategory || subcategories.length > 1) && (
-      <div ref={pillsRef} className="order-2 sm:order-none min-w-0 sm:transition-opacity sm:duration-200 motion-reduce:transition-none" style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
+      <div ref={pillsRef} className={`order-2 sm:order-none min-w-0 sm:transition-opacity sm:duration-200 motion-reduce:transition-none${sidebar ? ' lg:hidden' : ''}`} style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
       <div className="min-w-0 sm:pt-3">
         {/* Parent category pills */}
         {!scopeCategory && (
@@ -775,7 +843,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
           {/* Filters Button */}
           <button
             onClick={() => setShowMoreFilters(!showMoreFilters)}
-            className={`flex items-center justify-center gap-1.5 sm:gap-2 h-11 px-4 rounded-md border font-jakarta text-sm font-semibold transition-all select-none ${
+            className={`${sidebar ? 'lg:hidden ' : ''}flex items-center justify-center gap-1.5 sm:gap-2 h-11 px-4 rounded-md border font-jakarta text-sm font-semibold transition-all select-none ${
               showMoreFilters || selectedTagIds.length > 0 || selectedPricing !== 'all' || freeTrialOnly
                 ? 'border-brand bg-brand/5 text-brand shadow-sm'
                 : 'border-transparent bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -840,7 +908,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
 
       {/* ── FILTERS PANEL ── */}
       {tagGroups.length > 0 && (showMoreFilters || selectedTagIds.length > 0 || selectedPricing !== 'all' || freeTrialOnly) && (
-        <div className="order-3 sm:order-none min-w-0 sm:pt-3 transition-opacity duration-200 motion-reduce:transition-none" style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
+        <div className={`order-3 sm:order-none min-w-0 sm:pt-3 transition-opacity duration-200 motion-reduce:transition-none${sidebar ? ' lg:hidden' : ''}`} style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
           {/* Active filter chips */}
           {(selectedTagIds.length > 0 || selectedPricing !== 'all' || freeTrialOnly) && (
             <div className="flex flex-wrap items-center gap-1.5 mb-3">
@@ -1013,9 +1081,134 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
         <FilterList sheetOpen={sheetOpen} rows={sheetRows} />
       </BottomSheet>
 
+      <div className={sidebar ? 'lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6' : undefined}>
+      {sidebar && (
+        <aside
+          aria-label="Filters"
+          onPointerEnter={ensureFull}
+          onFocusCapture={ensureFull}
+          style={{ top: bar.headerOffset + barHeight + 12, maxHeight: `calc(100vh - ${bar.headerOffset + barHeight + 28}px)` }}
+          className="hidden lg:block sticky overflow-y-auto overscroll-contain rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="font-sora font-bold text-sm text-navy dark:text-white">Filters</h2>
+            {(filterCount > 0 || selectedCategory !== defaultCategory || selectedSubcategory !== 'all' || searchQuery) && (
+              <button type="button" onClick={clearAllFilters} className="text-xs font-semibold text-brand hover:underline font-jakarta">Clear all</button>
+            )}
+          </div>
+
+          {!scopeCategory && (
+            <fieldset className="mt-4">
+              <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 font-jakarta">Category</legend>
+              {[{ slug: 'all', name: 'All categories', count: partial && facets ? facets.total : picks.length }, ...parentCategories].map((cat, idx) => {
+                const on = selectedCategory === cat.slug;
+                if (!allCategoriesShown && idx > SIDEBAR_CATEGORIES && !on) return null;
+                return (
+                  <div key={cat.slug}>
+                    <label className={`flex min-h-[32px] cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] font-jakarta transition-colors ${on ? 'font-semibold text-navy dark:text-white' : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'}`}>
+                      <input type="radio" name="tools-category" checked={on} onChange={() => handleCategoryChange(cat.slug)} className="h-3.5 w-3.5 shrink-0 accent-[var(--brand-color,#FF3131)]" />
+                      <span className="min-w-0 flex-1 truncate">{cat.name}</span>
+                      <span className="tabular-nums text-xs text-gray-400">{cat.count}</span>
+                    </label>
+                    {on && cat.slug !== 'all' && subcategories.length > 1 && (
+                      <div className="mb-1 ml-[22px] border-l border-gray-100 dark:border-gray-800 pl-2">
+                        {[{ slug: 'all', name: 'All', count: cat.count }, ...subcategories].map((sub) => {
+                          const subOn = selectedSubcategory === sub.slug;
+                          return (
+                            <button key={sub.slug} type="button" aria-pressed={subOn} onClick={() => handleSubcategoryChange(sub.slug)}
+                              className={`flex min-h-[28px] w-full items-center gap-2 rounded px-1.5 text-left text-xs font-jakarta transition-colors ${subOn ? 'font-semibold text-brand' : 'text-gray-500 dark:text-gray-400 hover:text-navy dark:hover:text-white'}`}>
+                              <span className="min-w-0 flex-1 truncate">{sub.name}</span>
+                              <span className="tabular-nums text-gray-400">{sub.count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {parentCategories.length > SIDEBAR_CATEGORIES && (
+                <button
+                  type="button"
+                  onClick={() => setAllCategoriesShown((v) => !v)}
+                  aria-expanded={allCategoriesShown}
+                  className="mt-1 px-1.5 text-xs font-semibold text-brand hover:underline font-jakarta"
+                >
+                  {allCategoriesShown ? 'Show fewer' : `Show all ${parentCategories.length} categories`}
+                </button>
+              )}
+            </fieldset>
+          )}
+
+          <fieldset className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-4">
+            <legend className="float-left mb-1.5 w-full text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 font-jakarta">Pricing</legend>
+            {['all', ...pricingModels].map((pricing) => {
+              const on = selectedPricing === pricing;
+              return (
+                <label key={pricing} className={`flex min-h-[32px] cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] font-jakarta transition-colors ${on ? 'font-semibold text-navy dark:text-white' : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'}`}>
+                  <input type="radio" name="tools-pricing" checked={on} onChange={() => { setSelectedPricing(pricing); setVisibleCount(ITEMS_PER_PAGE); }} className="h-3.5 w-3.5 shrink-0 accent-[var(--brand-color,#FF3131)]" />
+                  <span className="capitalize">{pricing === 'all' ? 'Any price' : pricing.replace(/_/g, ' ').toLowerCase()}</span>
+                </label>
+              );
+            })}
+            <label className={`mt-1 flex min-h-[32px] cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] font-jakarta transition-colors ${freeTrialOnly ? 'font-semibold text-navy dark:text-white' : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'}`}>
+              <input type="checkbox" checked={freeTrialOnly} onChange={(e) => { setFreeTrialOnly(e.target.checked); setVisibleCount(ITEMS_PER_PAGE); }} className="h-3.5 w-3.5 shrink-0 rounded accent-[var(--brand-color,#FF3131)]" />
+              Has a free trial
+            </label>
+          </fieldset>
+
+          {tagGroups.map((group) => {
+            const isExpanded = expandedFilterGroups.has(group.slug);
+            const activeTags = group.tags.filter((t: TagItem) => (tagCounts.get(t.id) || 0) > 0 || selectedTagIds.includes(t.id));
+            if (activeTags.length === 0) return null;
+            const showAll = showAllInGroup.has(group.id);
+            const visibleTags = showAll ? activeTags : activeTags.slice(0, Math.min(group.maxVisibleDefault, 6));
+            const selectedInGroup = group.tags.filter((t: TagItem) => selectedTagIds.includes(t.id)).length;
+            return (
+              <div key={group.id} className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedFilterGroups((prev) => { const next = new Set(prev); if (next.has(group.slug)) next.delete(group.slug); else next.add(group.slug); return next; })}
+                  className="flex w-full items-center justify-between gap-2 py-1 text-left"
+                >
+                  <span className="text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 font-jakarta">{group.name}</span>
+                  <span className="flex items-center gap-1.5">
+                    {selectedInGroup > 0 && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[11px] font-bold text-brand">{selectedInGroup}</span>}
+                    <ChevronDown className={`h-3.5 w-3.5 text-gray-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`} aria-hidden />
+                  </span>
+                </button>
+                {isExpanded && (
+                  <div className="mt-1">
+                    {visibleTags.map((tag: TagItem) => {
+                      const on = selectedTagIds.includes(tag.id);
+                      return (
+                        <label key={tag.id} className={`flex min-h-[32px] cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] font-jakarta transition-colors ${on ? 'font-semibold text-navy dark:text-white' : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'}`}>
+                          <input type="checkbox" checked={on} onChange={() => toggleTag(tag.id)} className="h-3.5 w-3.5 shrink-0 rounded accent-[var(--brand-color,#FF3131)]" />
+                          <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                          {(tagCounts.get(tag.id) || 0) > 0 && <span className="tabular-nums text-xs text-gray-400">{tagCounts.get(tag.id)}</span>}
+                        </label>
+                      );
+                    })}
+                    {activeTags.length > visibleTags.length || showAll ? (
+                      <button type="button"
+                        onClick={() => setShowAllInGroup((prev) => { const next = new Set(prev); if (next.has(group.id)) next.delete(group.id); else next.add(group.id); return next; })}
+                        className="mt-0.5 px-1.5 py-1 text-xs font-semibold text-brand hover:underline font-jakarta">
+                        {showAll ? 'Show less' : `Show all ${activeTags.length}`}
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </aside>
+      )}
+      <div className="min-w-0">
+      <div ref={listTopRef} aria-hidden />
       {/* ── GRID VIEW ── */}
       {viewMode === 'grid' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 -mx-1 sm:mx-0">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${sidebar ? 'xl:grid-cols-3' : 'lg:grid-cols-3'} gap-2 sm:gap-3 -mx-1 sm:mx-0`}>
           {visibleTools.map((tool, i) => {
             const isSelected = !!selectedTools.find((t) => t.slug === tool.slug);
             const toolCat = tool.parentCategorySlug || tool.categorySlug;
@@ -1035,88 +1228,78 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
                 key={tool.slug}
                 href={`/tools/${tool.slug}`}
 
-                className={`group block rounded-xl transition-all h-full active:scale-[0.98] ${isSelected ? 'ring-2 ring-brand ring-offset-2 dark:ring-offset-gray-950' : 'hover:shadow-lg hover:shadow-brand/5'}`}
+                className={`group block rounded-lg transition-all h-full active:scale-[0.98] ${isSelected ? 'ring-2 ring-brand ring-offset-2 dark:ring-offset-gray-950' : ''}`}
               >
-                <div className="p-4 sm:p-5 flex flex-col gap-2.5 relative h-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-xl">
+                <div className="p-4 flex flex-col gap-3 h-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg transition-colors group-hover:border-gray-300 dark:group-hover:border-gray-600">
 
-                  {/* Top Actions: save */}
-                  <div className="absolute top-3 right-3 z-10">
-                    <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="icon" size="md" />
-                  </div>
-
-                  {/* Logo & Title */}
-                  <div className="flex items-center gap-3 pr-12">
-                    <div className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-gray-800 shrink-0 overflow-hidden shadow-sm border border-gray-100 dark:border-gray-700/50">
-                      <Image src={iconUrl} alt={tool.name} className="w-full h-full object-cover" width={44} height={44} unoptimized />
+                  {/* Logo, name and category, with the price on the right */}
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 dark:border-gray-700/50 bg-white dark:bg-gray-800">
+                      {tool.logoUrl ? (
+                        <Image src={tool.logoUrl} alt="" className="h-full w-full object-cover" width={40} height={40} unoptimized />
+                      ) : (
+                        <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400">{tool.name.charAt(0).toUpperCase()}</span>
+                      )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <h2 className="font-sora font-bold text-[15px] sm:text-sm text-navy dark:text-white group-hover:text-brand transition-colors line-clamp-1">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="font-sora font-bold text-sm text-navy dark:text-white group-hover:text-brand transition-colors line-clamp-1">
                         {tool.name}
                       </h2>
                       <p className="text-xs text-gray-400 font-jakarta mt-0.5 line-clamp-1">
                         {tool.parentCategory || tool.category}
                       </p>
                     </div>
+                    <PriceChip pricing={tool.pricing} />
                   </div>
 
                   {/* Tagline */}
-                  <p className="text-gray-500 dark:text-gray-400 text-xs font-jakarta line-clamp-2 flex-1 leading-relaxed">
+                  <p className="text-gray-500 dark:text-gray-400 text-xs font-jakarta line-clamp-2 leading-relaxed min-h-[2.4rem]">
                     {tool.tagline}
                   </p>
 
-                  {/* Tag Pills (max 2) + Badges */}
+                  {/* Up to two tags and the free trial, all in one quiet style. The row keeps its height when empty,
+                      so the footers of cards in one grid row line up. */}
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
                   {(toolTagNames.length > 0 || (tool.freeTrialDays && tool.freeTrialDays > 0)) && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <>
+                      {tool.freeTrialDays && tool.freeTrialDays > 0 && (
+                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-jakarta">Free trial</span>
+                      )}
                       {toolTagNames.map((name, idx) => (
-                        <span key={idx} className="text-xs font-semibold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-jakarta">
+                        <span key={idx} className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-jakarta">
                           {name}
                         </span>
                       ))}
-                      {tool.freeTrialDays && tool.freeTrialDays > 0 && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400">Trial</span>
-                      )}
-                    </div>
+                    </>
                   )}
+                  </div>
 
-                  {/* Footer: Rating + Upvote + Pricing */}
-                  <div className="mt-auto pt-2.5 flex items-center justify-between border-t border-gray-100 dark:border-gray-800">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex items-center gap-1">
-                        <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
-                        <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{tool.rating}</span>
-                      </div>
+                  {/* Footer: rating on the left; save, upvote and compare on the right, all the same height */}
+                  <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-gray-800">
+                    <div className="flex items-center gap-1">
+                      <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
+                      <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{Number(tool.rating) > 0 ? Number(tool.rating).toFixed(1) : 'New'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 [&_.btn-icon]:h-8 [&_.btn-icon]:w-8 [&_.btn-icon]:rounded-md">
+                      <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="icon" size="md" />
                       <UpvoteButton toolSlug={tool.slug} size="sm" />
-                      {/* A labelled Compare chip, so the feature can be seen */}
                       <button
                         type="button"
                         onClick={(e) => toggleTool(tool, e)}
                         aria-pressed={isSelected}
                         aria-label={isSelected ? `Remove ${tool.name} from comparison` : `Add ${tool.name} to comparison`}
                         title={isDisabledForCompare ? 'You can compare tools from the same category' : undefined}
-                        className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-full border text-xs font-semibold font-jakarta whitespace-nowrap transition-colors ${
+                        className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-md border text-xs font-semibold font-jakarta whitespace-nowrap transition-colors ${
                           isSelected
                             ? 'border-brand bg-brand text-white'
                             : isDisabledForCompare
                             ? 'border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:border-brand/40 hover:text-brand'
+                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-brand'
                         }`}
                       >
                         {isSelected ? <><Check className="w-3.5 h-3.5" aria-hidden /> Comparing</> : <><Plus className="w-3.5 h-3.5" aria-hidden /> Compare</>}
                       </button>
                     </div>
-                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
-                      tool.pricing === 'FREE' || tool.pricing === 'Free'
-                        ? 'bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                        : tool.pricing === 'FREEMIUM' || tool.pricing === 'Freemium'
-                        ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400'
-                        : tool.pricing === 'OPEN_SOURCE' || tool.pricing === 'Open Source'
-                        ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400'
-                        : tool.pricing === 'ENTERPRISE' || tool.pricing === 'Enterprise'
-                        ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                    }`}>
-                      {tool.pricing === 'OPEN_SOURCE' ? 'Open Source' : tool.pricing}
-                    </span>
                   </div>
                 </div>
               </IntentLink>
@@ -1178,24 +1361,12 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
 
                 {/* Rating */}
                 <div className="flex items-center gap-1 shrink-0">
-                  <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" />
-                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{tool.rating}</span>
+                  <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
+                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{Number(tool.rating) > 0 ? Number(tool.rating).toFixed(1) : 'New'}</span>
                 </div>
 
-                {/* Pricing - hidden on small mobile */}
-                <span className={`hidden sm:inline shrink-0 text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
-                  tool.pricing === 'FREE' || tool.pricing === 'Free'
-                    ? 'bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                    : tool.pricing === 'FREEMIUM' || tool.pricing === 'Freemium'
-                    ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400'
-                    : tool.pricing === 'OPEN_SOURCE' || tool.pricing === 'Open Source'
-                    ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400'
-                    : tool.pricing === 'ENTERPRISE' || tool.pricing === 'Enterprise'
-                    ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                }`}>
-                  {tool.pricing === 'OPEN_SOURCE' ? 'Open Source' : tool.pricing}
-                </span>
+                {/* Pricing - hidden on small mobile; the same chip as the grid cards */}
+                <span className="hidden sm:inline-flex shrink-0"><PriceChip pricing={tool.pricing} /></span>
 
                 {/* Upvote */}
                 <UpvoteButton toolSlug={tool.slug} size="sm" />
@@ -1241,8 +1412,13 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
         </>
       )}
 
+      {/* ── Pages ── */}
+      {paginate && visibleTools.length > 0 && pageCount > 1 && (
+        <ToolsPagination page={page} pageCount={pageCount} hrefFor={pageHref} onGo={goToPage} />
+      )}
+
       {/* End of list indicator */}
-      {!partial && filteredTools.length > 0 && !hasMore && visibleCount > ITEMS_PER_PAGE && (
+      {!paginate && !partial && filteredTools.length > 0 && !hasMore && visibleCount > ITEMS_PER_PAGE && (
         <div className="text-center py-6">
           <p className="text-xs text-gray-400 font-jakarta">All {filteredTools.length} tools loaded</p>
         </div>
@@ -1268,6 +1444,9 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
           </button>
         </div>
       )}
+
+      </div>
+      </div>
 
       {/* ── Comparison Footer Bar ── */}
       {selectedTools.length > 0 && (
@@ -1320,5 +1499,58 @@ function ToolsInfiniteScrollTrigger({ onIntersect }: { onIntersect: () => void }
     <div ref={sentinelRef} className="flex items-center justify-center py-6">
       <Loader2 className="w-5 h-5 text-brand animate-spin" />
     </div>
+  );
+}
+
+/** Which page numbers to show: first, last, the current one and its neighbours, with gaps marked by 0. */
+function pageNumbers(page: number, pageCount: number): number[] {
+  const wanted = new Set([1, pageCount, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pageCount));
+  if (page <= 3) [2, 3, 4].forEach((n) => n <= pageCount && wanted.add(n));
+  if (page >= pageCount - 2) [pageCount - 1, pageCount - 2, pageCount - 3].forEach((n) => n >= 1 && wanted.add(n));
+  const sorted = Array.from(wanted).sort((a, b) => a - b);
+  const out: number[] = [];
+  sorted.forEach((n, i) => { if (i > 0 && n - sorted[i - 1] > 1) out.push(0); out.push(n); });
+  return out;
+}
+
+/**
+ * Numbered pages under the list. Every page is a real link (so it can be opened in a new tab, shared and read by
+ * search engines); a plain click changes the page in place.
+ */
+function ToolsPagination({ page, pageCount, hrefFor, onGo }: {
+  page: number; pageCount: number; hrefFor: (n: number) => string; onGo: (n: number) => void;
+}) {
+  const go = (n: number) => (e: React.MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onGo(n);
+  };
+  const cell = 'inline-flex items-center justify-center min-w-[40px] h-10 px-3 rounded-md border text-sm font-semibold font-jakarta transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand';
+  const idle = 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-700 hover:text-navy dark:hover:text-white';
+  const off = 'border-gray-100 dark:border-gray-800/60 text-gray-300 dark:text-gray-600 cursor-default';
+  return (
+    <nav aria-label="Pages" className="mt-6 sm:mt-8 mb-2 flex items-center justify-between sm:justify-center gap-1.5">
+      {page > 1 ? (
+        <a href={hrefFor(page - 1)} onClick={go(page - 1)} rel="prev" className={`${cell} ${idle} gap-1`}><ChevronLeft className="w-4 h-4" aria-hidden /> Previous</a>
+      ) : (
+        <span aria-disabled="true" className={`${cell} ${off} gap-1`}><ChevronLeft className="w-4 h-4" aria-hidden /> Previous</span>
+      )}
+      {/* Phones: the position; wider screens: the numbers */}
+      <span className="sm:hidden text-sm text-gray-500 dark:text-gray-400 font-jakarta">Page {page} of {pageCount}</span>
+      <span className="hidden sm:flex items-center gap-1.5">
+        {pageNumbers(page, pageCount).map((n, i) => n === 0 ? (
+          <span key={`gap-${i}`} className="px-1 text-gray-400" aria-hidden>…</span>
+        ) : n === page ? (
+          <span key={n} aria-current="page" className={`${cell} border-brand bg-brand text-white`}>{n}</span>
+        ) : (
+          <a key={n} href={hrefFor(n)} onClick={go(n)} aria-label={`Page ${n}`} className={`${cell} ${idle}`}>{n}</a>
+        ))}
+      </span>
+      {page < pageCount ? (
+        <a href={hrefFor(page + 1)} onClick={go(page + 1)} rel="next" className={`${cell} ${idle} gap-1`}>Next <ChevronRight className="w-4 h-4" aria-hidden /></a>
+      ) : (
+        <span aria-disabled="true" className={`${cell} ${off} gap-1`}>Next <ChevronRight className="w-4 h-4" aria-hidden /></span>
+      )}
+    </nav>
   );
 }

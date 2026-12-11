@@ -57,7 +57,7 @@ const config: Config = {
           'dark-hover': '#93C5FD',
         },
         page: {
-          DEFAULT: '#F9FAFB',
+          DEFAULT: '#F5F6F8', // was #F9FAFB; greyer so white cards stand out
           dark: '#030712',
         },
         surface: {

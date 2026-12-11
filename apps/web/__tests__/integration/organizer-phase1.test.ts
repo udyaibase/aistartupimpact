@@ -109,7 +109,8 @@ describe('S2: the street address is not public', () => {
 
   it('the public search, the home page and the calendar download all drop the address', () => {
     const src = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
-    expect(src('lib/events/search.ts')).toContain('rows.map(withoutAddress)');
+    // Every row of every batch goes through withoutAddress (the batch count is dropped first).
+    expect(src('lib/events/search.ts')).toMatch(/rows\.map\(\(\{ totalCount: _t, \.\.\.e \}\) => withoutAddress\(e\)\)/);
     expect(src('lib/db.ts')).toMatch(/getUpcomingEventsDirect[\s\S]{0,900}\.map\(withoutAddress\)/);
     expect(src('app/api/events/calendar/route.ts')).not.toMatch(/\$\{event\.address\}/);
   });

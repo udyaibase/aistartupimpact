@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Users, Star, Briefcase, CalendarDays, Globe, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard } from 'lucide-react';
+import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Users, Star, Briefcase, CalendarDays, Globe, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid } from 'lucide-react';
+import BottomSheet from '@/components/ui/BottomSheet';
 import { useTheme } from '@/components/ThemeProvider';
 import { useUser } from '@/components/UserProvider';
 import SearchOverlay from './SearchOverlay';
@@ -29,7 +30,15 @@ const mobileNav = [
   { label: 'Stories', href: '/stories', icon: BookOpen },
   { label: 'Tools', href: '/tools', icon: Wrench },
   { label: 'Startups', href: '/startups', icon: Building2 },
-  { label: 'Funding', href: '/funding', icon: TrendingUp },
+];
+
+/** Behind "More" at the right end of the phone tab bar. */
+const mobileMoreNav = [
+  { label: 'AI Jobs', href: '/jobs', icon: Briefcase, hint: 'Roles at AI startups' },
+  { label: 'AI Events', href: '/events', icon: CalendarDays, hint: 'Meetups, conferences and hackathons' },
+  { label: 'AI News', href: '/news', icon: Newspaper, hint: 'What happened in Indian AI' },
+  { label: 'India AI', href: '/india-ai', icon: Flag, hint: 'Cities, policy and the ecosystem' },
+  { label: 'Funding', href: '/funding', icon: TrendingUp, hint: 'Latest funding rounds' },
 ];
 
 const mobileMenuNav = [
@@ -57,6 +66,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const { user, loading, likelySignedIn, refreshSession } = useUser();
   // Pages are cached for everyone, so sign-in state is only known in the browser: until the session
@@ -128,7 +138,8 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const hideTabBar = tabBarHidden && !mobileOpen && !searchOpen;
+  const hideTabBar = tabBarHidden && !mobileOpen && !searchOpen && !moreOpen;
+  const moreActive = mobileMoreNav.some((item) => pathname?.startsWith(item.href));
 
   // Things that sit just above the tab bar follow it down (see --bottom-nav-h in globals.css).
   useEffect(() => {
@@ -174,14 +185,14 @@ export default function Navbar() {
             </Link>
 
             {/* Desktop Nav — hidden on mobile */}
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center xl:gap-1">
               {mainNav.map((item) => {
                 const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
                 return (
                   <Link
                     key={item.label}
                     href={item.href}
-                    className={`px-3 py-2 text-sm font-jakarta font-medium rounded-lg transition-colors ${isActive
+                    className={`px-2 xl:px-3 py-2 whitespace-nowrap text-sm font-jakarta font-medium rounded-lg transition-colors ${isActive
                       ? 'text-brand'
                       : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'
                       }`}
@@ -250,7 +261,7 @@ export default function Navbar() {
               ) : showSignIn ? (
                 <button
                   onClick={() => setSignInModalOpen(true)}
-                  className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-md"
+                  className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2 whitespace-nowrap rounded-lg font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-md"
                 >
                   Sign In
                 </button>
@@ -454,8 +465,51 @@ export default function Navbar() {
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            className={`relative flex flex-col items-center justify-center gap-1 px-4 min-w-[60px] min-h-[44px] active:scale-90 transition-transform ${moreActive || moreOpen
+              ? 'text-brand'
+              : 'text-gray-400 dark:text-gray-500'
+            }`}
+          >
+            {moreActive && (
+              <span className="absolute top-0 left-0 right-0 h-[4px] bg-brand rounded-b-sm" />
+            )}
+            <LayoutGrid className={`w-5 h-5 ${moreActive ? 'stroke-[2.5]' : ''}`} aria-hidden />
+            <span className="text-xs font-semibold font-jakarta">More</span>
+          </button>
         </div>
       </nav>
+
+      <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          {mobileMoreNav.map((item) => {
+            const isActive = pathname?.startsWith(item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="flex min-h-[56px] items-center gap-3 py-2.5"
+                >
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isActive ? 'bg-brand/10 text-brand' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}>
+                    <item.icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[15px] font-semibold font-jakarta ${isActive ? 'text-brand' : 'text-navy dark:text-white'}`}>{item.label}</span>
+                    <span className="block truncate text-xs text-gray-500 dark:text-gray-400 font-jakarta">{item.hint}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </BottomSheet>
     </>
   );
 }

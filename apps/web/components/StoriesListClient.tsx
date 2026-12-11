@@ -4,11 +4,10 @@ import { useMemo, useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Search, X, Loader2 } from 'lucide-react';
-import StoryCard, { Byline, FounderBadge, type StoryCardData } from '@/components/stories/StoryCard';
-import StoryCover from '@/components/stories/StoryCover';
-import { isFounderWritten, storyTopic } from '@/components/stories/storyMeta';
-
-const PAGE_SIZE = 12;
+import StoryCard, { type StoryCardData } from '@/components/stories/StoryCard';
+import FeaturedStories from '@/components/stories/FeaturedStories';
+import { usePagedArticles } from '@/components/shared/usePagedArticles';
+import type { ArticleFacetRow } from '@/lib/articles/list';
 
 type Source = 'all' | 'founders' | 'editorial';
 const SOURCES: { id: Source; label: string }[] = [
@@ -21,9 +20,16 @@ interface Story extends StoryCardData { isFeatured?: boolean | null }
 
 /**
  * The stories list. Filters live in the address (?from=founders&topic=…&q=…) so a filtered view can be shared
- * and the back button returns to it.
+ * and the back button returns to it. Stories load 12 at a time from the server (filters included), so a visit
+ * downloads only what's on screen; the chip counts come from `facets`.
  */
-export default function StoriesListClient({ stories, leadSlug }: { stories: Story[]; leadSlug?: string | null }) {
+export default function StoriesListClient({ initial, leads: leadStories, facets }: {
+  /** The first page of the unfiltered list (featured stories left out). */
+  initial: { items: Story[]; total: number };
+  /** The featured stories shown on top of the unfiltered list. */
+  leads: Story[];
+  facets: ArticleFacetRow[];
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -35,7 +41,6 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
   // The search box updates the address after a short pause, not on every key.
   const [query, setQuery] = useState(urlQuery);
   useEffect(() => setQuery(urlQuery), [urlQuery]);
-  const [visible, setVisible] = useState(PAGE_SIZE);
 
   const setParams = useCallback((next: Record<string, string | null>) => {
     const sp = new URLSearchParams(params.toString());
@@ -44,7 +49,6 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
     }
     const qs = sp.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    setVisible(PAGE_SIZE);
   }, [params, pathname, router]);
 
   useEffect(() => {
@@ -53,35 +57,38 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
     return () => clearTimeout(t);
   }, [query, urlQuery, setParams]);
 
-  const bySource = useMemo(() => stories.filter((s) =>
-    source === 'all' ? true : source === 'founders' ? isFounderWritten(s) : !isFounderWritten(s)), [stories, source]);
+  const counts = useMemo(() => {
+    const c = { all: 0, founders: 0, editorial: 0 };
+    facets.forEach((f) => { c.all += f.n; if (f.founder) c.founders += f.n; else c.editorial += f.n; });
+    return c;
+  }, [facets]);
 
+  // Topic chips for the chosen author kind, biggest first.
   const topics = useMemo(() => {
     const m = new Map<string, number>();
-    bySource.forEach((s) => { const t = storyTopic(s); m.set(t, (m.get(t) || 0) + 1); });
+    facets
+      .filter((f) => source === 'all' || (source === 'founders') === f.founder)
+      .forEach((f) => m.set(f.topic, (m.get(f.topic) || 0) + f.n));
     return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
-  }, [bySource]);
+  }, [facets, source]);
 
-  const counts = useMemo(() => ({
-    all: stories.length,
-    founders: stories.filter(isFounderWritten).length,
-    editorial: stories.filter((s) => !isFounderWritten(s)).length,
-  }), [stories]);
+  const filtering = source !== 'all' || topic !== 'all' || urlQuery !== '';
+  const listQuery = useMemo(() => {
+    if (!filtering) return '';
+    const p = new URLSearchParams();
+    if (source !== 'all') p.set('from', source);
+    if (topic !== 'all') p.set('topic', topic);
+    if (urlQuery) p.set('q', urlQuery);
+    return p.toString();
+  }, [filtering, source, topic, urlQuery]);
+  // The unfiltered list leaves out the featured stories, which sit on top.
+  const leads = filtering ? [] : leadStories;
+  const baseQuery = leadStories.length ? `exclude=${encodeURIComponent(leadStories.map((l) => l.slug).join(','))}` : '';
+  const list = usePagedArticles<Story>('stories', initial, listQuery, baseQuery);
+  const shown = list.items;
+  const restCount = list.total;
 
-  const q = urlQuery.toLowerCase();
-  const filtering = source !== 'all' || topic !== 'all' || q !== '';
-  const filtered = useMemo(() => bySource.filter((s) =>
-    (topic === 'all' || storyTopic(s) === topic) &&
-    (!q || s.title.toLowerCase().includes(q) || (s.excerpt || '').toLowerCase().includes(q) || (s.author?.name || '').toLowerCase().includes(q))
-  ), [bySource, topic, q]);
-
-  // The lead story sits on top only on the unfiltered view; filtered views are a plain grid.
-  const lead = !filtering ? stories.find((s) => s.slug === leadSlug) || null : null;
-  const rest = lead ? filtered.filter((s) => s.slug !== lead.slug) : filtered;
-  const shown = rest.slice(0, visible);
-  const hasMore = visible < rest.length;
-
-  const clearAll = () => { setQuery(''); router.replace(pathname, { scroll: false }); setVisible(PAGE_SIZE); };
+  const clearAll = () => { setQuery(''); router.replace(pathname, { scroll: false }); };
 
   return (
     <div>
@@ -120,7 +127,7 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
       {topics.length > 1 && (
         <div className="-mx-4 mt-3 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:px-0">
           <div className="flex w-max gap-2 pb-1" role="group" aria-label="Topics">
-            {[{ name: 'all', count: bySource.length }, ...topics].map((t) => {
+            {[{ name: 'all', count: topics.reduce((n, t) => n + t.count, 0) }, ...topics].map((t) => {
               const on = topic === t.name;
               return (
                 <button key={t.name} type="button" aria-pressed={on} onClick={() => setParams({ topic: t.name })}
@@ -135,27 +142,8 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
         </div>
       )}
 
-      {/* Lead story */}
-      {lead && (
-        <Link href={`/stories/${lead.slug}`}
-          className="group mt-6 grid overflow-hidden rounded-[16px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 sm:grid-cols-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-          <StoryCover src={lead.coverImage || lead.thumbnailImage} title={lead.title} topic={storyTopic(lead)}
-            logo={lead.startupLogo} name={lead.startupName || lead.author?.name} priority
-            sizes="(max-width: 640px) 100vw, 480px" className="aspect-[16/9] sm:aspect-auto sm:min-h-[260px] sm:col-span-3" />
-          <div className="flex flex-col p-4 sm:col-span-2 sm:p-5">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-brand font-jakarta">{lead.isFeatured ? 'Featured' : 'Latest'}</span>
-              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400 font-jakarta">{storyTopic(lead)}</span>
-              {isFounderWritten(lead) && <FounderBadge />}
-            </div>
-            <h2 className="font-sora text-xl font-extrabold leading-tight text-gray-900 dark:text-white sm:text-2xl group-hover:text-brand transition-colors line-clamp-3">
-              {lead.title}
-            </h2>
-            {lead.excerpt && <p className="mt-2 text-[15px] leading-relaxed text-gray-600 dark:text-gray-400 font-jakarta line-clamp-3">{lead.excerpt}</p>}
-            <div className="mt-auto pt-4"><Byline story={lead} size="md" /></div>
-          </div>
-        </Link>
-      )}
+      {/* Featured stories: up to three in one place, moving by themselves */}
+      <FeaturedStories stories={leads} />
 
       {/* The rest */}
       <div className="mt-8 mb-1 sm:mb-4 flex items-center justify-between gap-3">
@@ -164,7 +152,7 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
         </h2>
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-500 font-jakarta" aria-live="polite">
-            {rest.length} {rest.length === 1 ? 'story' : 'stories'}
+            {list.loading ? 'Searching…' : `${restCount} ${restCount === 1 ? 'story' : 'stories'}`}
           </span>
           {filtering && (
             <button type="button" onClick={clearAll} className="min-h-[40px] px-2 text-sm font-semibold text-brand hover:underline font-jakarta">
@@ -174,7 +162,16 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
         </div>
       </div>
 
-      {shown.length === 0 ? (
+      {list.loading && shown.length === 0 ? (
+        <div className="flex justify-center py-14"><Loader2 className="h-5 w-5 animate-spin text-brand" aria-label="Loading stories" /></div>
+      ) : list.failed && shown.length === 0 ? (
+        <div className="rounded-[14px] border border-dashed border-gray-300 dark:border-gray-700 px-4 py-14 text-center">
+          <p className="text-[15px] text-gray-600 dark:text-gray-300 font-jakarta">Couldn&apos;t load stories.</p>
+          <button type="button" onClick={list.retry} className="mt-3 min-h-[44px] rounded-[10px] px-4 text-sm font-semibold text-brand hover:bg-brand/5">
+            Try again
+          </button>
+        </div>
+      ) : shown.length === 0 ? (
         <div className="rounded-[14px] border border-dashed border-gray-300 dark:border-gray-700 px-4 py-14 text-center">
           <p className="text-[15px] text-gray-600 dark:text-gray-300 font-jakarta">No stories match these filters.</p>
           <button type="button" onClick={clearAll} className="mt-3 min-h-[44px] rounded-[10px] px-4 text-sm font-semibold text-brand hover:bg-brand/5">
@@ -182,12 +179,23 @@ export default function StoriesListClient({ stories, leadSlug }: { stories: Stor
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 sm:gap-4">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 sm:gap-4 transition-opacity ${list.loading ? 'opacity-50' : ''}`} aria-busy={list.loading}>
           {shown.map((s) => <StoryCard key={s.slug} story={s} sizes="(max-width: 640px) 96px, 400px" />)}
         </div>
       )}
 
-      {hasMore && <StoriesInfiniteScrollTrigger onIntersect={() => setVisible((v) => v + PAGE_SIZE)} />}
+      {list.hasMore && !list.loading && (list.failed ? (
+        <div className="py-6 text-center">
+          <button type="button" onClick={list.retry} className="min-h-[44px] rounded-[10px] px-4 text-sm font-semibold text-brand hover:bg-brand/5">
+            Couldn&apos;t load more. Try again
+          </button>
+        </div>
+      ) : list.loadingMore ? (
+        <div className="flex items-center justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" aria-label="Loading more stories" /></div>
+      ) : (
+        // Remounted after each page, so it fires again if it's still on screen.
+        <StoriesInfiniteScrollTrigger onIntersect={list.loadMore} />
+      ))}
     </div>
   );
 }

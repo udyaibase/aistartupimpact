@@ -2,9 +2,8 @@ import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { ArrowRight, PenLine } from 'lucide-react';
-import { storyTopic } from '@/components/stories/storyMeta';
 import { Metadata } from 'next';
-import { getArticlesDirect } from '@/lib/db';
+import { ARTICLE_PAGE_SIZE, articleFacets, articlesBySlugs, featuredArticles, listArticles } from '@/lib/articles/list';
 import { generateCollectionPageSchema, generateItemListSchema, generateBreadcrumbSchema } from '@/lib/seo';
 import StoriesListClient from '@/components/StoriesListClient';
 import SubscribeForm from '@/components/SubscribeForm';
@@ -34,13 +33,23 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function StoriesPage() {
-  const [editorialStories, founderStories] = await Promise.all([
-    getArticlesDirect({ type: 'STORY', limit: 100 }),
-    getArticlesDirect({ type: 'FOUNDER_STORY', limit: 50 }),
+  // Only the first page goes with the page; the list fetches the rest as the reader scrolls.
+  // On top: the three newest featured stories; with none featured, the newest story.
+  const [featuredSlugs, facets] = await Promise.all([
+    featuredArticles('stories', 3).catch((e) => { console.error('[stories] featured', e); return [] as string[]; }),
+    articleFacets('stories').catch((e) => { console.error('[stories] facets', e); return []; }),
   ]);
-  const articles: any[] = [...(editorialStories || []), ...(founderStories || [])]
-    .sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
-  const featured = articles.filter((a) => a.isFeatured).slice(0, 2);
+  const newest = featuredSlugs.length ? null : await listArticles('stories', {}, { limit: 1 }).catch(() => null);
+  const leadSlugs = featuredSlugs.length ? featuredSlugs : (newest?.items ?? []).map((a) => a.slug as string);
+  const [leads, first] = await Promise.all([
+    articlesBySlugs('stories', leadSlugs).catch(() => []),
+    listArticles('stories', { exclude: leadSlugs }, { limit: ARTICLE_PAGE_SIZE }).catch((e) => {
+      console.error('[stories] list', e);
+      return { items: [], total: 0 };
+    }),
+  ]);
+  const storyCount = facets.reduce((n, f) => n + f.n, 0);
+  const articles: any[] = [...leads, ...first.items];
 
   const siteUrl = 'https://udyaibase.com';
 
@@ -56,7 +65,7 @@ export default async function StoriesPage() {
           name: 'Founder Stories',
           description: 'Profiles and interviews with Indian AI startup founders.',
           url: `${siteUrl}/stories`,
-          items: articles.slice(0, 20).map((a: any, i: number) => ({
+          items: articles.map((a: any, i: number) => ({
             position: i + 1,
             name: a.title,
             url: `${siteUrl}/stories/${a.slug}`,
@@ -70,12 +79,9 @@ export default async function StoriesPage() {
     { name: 'Founder Stories', url: `${siteUrl}/stories` },
   ]);
 
-  // Lead story: the newest featured one, otherwise the newest story.
-  const leadSlug = (featured[0] || articles[0])?.slug || null;
-
   // Topics that actually have stories, as links into the filtered list.
   const topicCounts = new Map<string, number>();
-  articles.forEach((a) => { const t = storyTopic(a); topicCounts.set(t, (topicCounts.get(t) || 0) + 1); });
+  facets.forEach((f) => topicCounts.set(f.topic, (topicCounts.get(f.topic) || 0) + f.n));
   const topics = Array.from(topicCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 10);
 
   return (
@@ -95,15 +101,15 @@ export default async function StoriesPage() {
         </p>
       </header>
 
-      {articles.length === 0 && (
+      {storyCount === 0 && (
         <EmptyState title="No stories yet" description="Check back soon for founder stories and deep-dive interviews." />
       )}
 
       <div className="flex flex-col lg:flex-row gap-8 lg:gap-10">
         <div className="flex-1 min-w-0">
-          {articles.length > 0 && (
+          {storyCount > 0 && (
             <Suspense fallback={<div className="h-40" aria-hidden />}>
-              <StoriesListClient stories={articles} leadSlug={leadSlug} />
+              <StoriesListClient initial={{ items: first.items as any, total: first.total ?? 0 }} leads={leads as any} facets={facets} />
             </Suspense>
           )}
         </div>

@@ -13,7 +13,7 @@ export const SECTIONS = {
   stories: ['/stories'],
   opinions: ['/opinions', '/opinion'],
   authors: ['/authors'],
-  startups: ['/startups'],
+  startups: ['/startups', '/startups/all'],
   tools: ['/tools', '/api/tools/directory'],
   funding: ['/funding'],
   jobs: ['/jobs'],

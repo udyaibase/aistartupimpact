@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'daily',
     priority: 0.8,
   };
+  // The full searchable list, linked from the /startups home.
+  const allPage: MetadataRoute.Sitemap[0] = { url: `${SITE_URL}/startups/all`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.7 };
 
   try {
 
@@ -30,11 +32,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-    return [listingPage, ...startupRoutes];
+    return [listingPage, allPage, ...startupRoutes];
   } catch (error) {
     console.error('Error generating startup sitemap:', error);
     // At runtime keep serving the last good sitemap; only the build falls back.
     if (!isBuildPhase()) throw error;
-    return [listingPage];
+    return [listingPage, allPage];
   }
 }

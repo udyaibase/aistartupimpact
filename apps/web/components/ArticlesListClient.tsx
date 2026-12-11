@@ -1,11 +1,11 @@
 'use client';
 
 import SponsoredTag from '@/components/article/SponsoredTag';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import IntentLink from '@/components/IntentLink';
-import { Clock, ArrowRight, Search, X, ChevronDown } from 'lucide-react';
-
-const PAGE_SIZE = 12;
+import { Clock, ArrowRight, Search, X, ChevronDown, Loader2 } from 'lucide-react';
+import { usePagedArticles } from '@/components/shared/usePagedArticles';
+import type { ArticleFacetRow } from '@/lib/articles/list';
 
 interface Article {
   slug: string;
@@ -29,82 +29,46 @@ function formatDate(d: string) {
     : '';
 }
 
-function isWithinRange(dateStr: string | undefined, range: TimeRange): boolean {
-  if (range === 'all' || !dateStr) return true;
-  const date = new Date(dateStr);
-  const now = new Date();
-  switch (range) {
-    case 'today':
-      return date.toDateString() === now.toDateString();
-    case 'week': {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      return date >= weekAgo;
-    }
-    case 'month': {
-      const monthAgo = new Date();
-      monthAgo.setMonth(monthAgo.getMonth() - 1);
-      return date >= monthAgo;
-    }
-    default:
-      return true;
-  }
-}
-
-export default function ArticlesListClient({ articles }: { articles: Article[] }) {
-  const [visible, setVisible] = useState(PAGE_SIZE);
+/**
+ * The /news list. Articles load 12 at a time from the server, with the category, time and search filters applied
+ * there, so a visit downloads only what's on screen. Chip counts come from `facets`.
+ */
+export default function ArticlesListClient({ initial, facets }: {
+  /** The first page of the unfiltered list. */
+  initial: { items: Article[]; total: number };
+  facets: ArticleFacetRow[];
+}) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [timeRange, setTimeRange] = useState<TimeRange>('all');
 
-  // Extract unique categories from articles
-  const categories = useMemo(() => {
-    const catMap = new Map<string, number>();
-    articles.forEach(a => {
-      const cat = a.category?.name || 'General';
-      catMap.set(cat, (catMap.get(cat) || 0) + 1);
-    });
-    return Array.from(catMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([name, count]) => ({ name, count }));
-  }, [articles]);
+  // The search runs after a short pause, not on every key.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
-  // Filter articles
-  const filteredArticles = useMemo(() => {
-    return articles.filter(article => {
-      // Search filter
-      const matchesSearch = searchQuery === '' ||
-        article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (article.excerpt || '').toLowerCase().includes(searchQuery.toLowerCase());
+  const categories = useMemo(() => facets
+    .map((f) => ({ name: f.topic, count: f.n }))
+    .sort((a, b) => b.count - a.count), [facets]);
+  const allCount = useMemo(() => facets.reduce((n, f) => n + f.n, 0), [facets]);
 
-      // Category filter
-      const articleCat = article.category?.name || 'General';
-      const matchesCategory = selectedCategory === 'all' || articleCat === selectedCategory;
+  const listQuery = useMemo(() => {
+    const p = new URLSearchParams();
+    if (selectedCategory !== 'all') p.set('topic', selectedCategory);
+    if (timeRange !== 'all') p.set('range', timeRange);
+    if (debouncedSearch) p.set('q', debouncedSearch);
+    return p.toString();
+  }, [selectedCategory, timeRange, debouncedSearch]);
+  const list = usePagedArticles<Article>('news', initial, listQuery);
+  const shown = list.items;
+  const filtering = searchQuery !== '' || selectedCategory !== 'all' || timeRange !== 'all';
+  const clearAll = () => { setSearchQuery(''); setDebouncedSearch(''); setSelectedCategory('all'); setTimeRange('all'); };
 
-      // Time range filter
-      const matchesTime = isWithinRange(article.publishedAt, timeRange);
-
-      return matchesSearch && matchesCategory && matchesTime;
-    });
-  }, [articles, searchQuery, selectedCategory, timeRange]);
-
-  const shown = filteredArticles.slice(0, visible);
-  const hasMore = visible < filteredArticles.length;
-
-  const handleCategoryChange = (cat: string) => {
-    setSelectedCategory(cat);
-    setVisible(PAGE_SIZE);
-  };
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setVisible(PAGE_SIZE);
-  };
-
-  const handleTimeChange = (range: TimeRange) => {
-    setTimeRange(range);
-    setVisible(PAGE_SIZE);
-  };
+  const handleCategoryChange = (cat: string) => setSelectedCategory(cat);
+  const handleSearchChange = (value: string) => setSearchQuery(value);
+  const handleTimeChange = (range: TimeRange) => setTimeRange(range);
 
   return (
     <div className="space-y-5">
@@ -119,7 +83,7 @@ export default function ArticlesListClient({ articles }: { articles: Article[] }
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}
           >
-            All ({articles.length})
+            All ({allCount})
           </button>
           {categories.map(cat => (
             <button
@@ -180,12 +144,13 @@ export default function ArticlesListClient({ articles }: { articles: Article[] }
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs text-gray-400 font-jakarta">
-              {filteredArticles.length} articles
+            <span className="inline-flex items-center gap-1.5 text-xs text-gray-400 font-jakarta" aria-live="polite">
+              {list.loading && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
+              {list.total} {list.total === 1 ? 'article' : 'articles'}
             </span>
-            {(searchQuery || selectedCategory !== 'all' || timeRange !== 'all') && (
+            {filtering && (
               <button
-                onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setTimeRange('all'); setVisible(PAGE_SIZE); }}
+                onClick={clearAll}
                 className="text-xs text-brand font-semibold hover:underline font-jakarta"
               >
                 Clear all
@@ -196,18 +161,25 @@ export default function ArticlesListClient({ articles }: { articles: Article[] }
       </div>
 
       {/* ── Article List ── */}
-      {shown.length === 0 ? (
+      {list.loading && shown.length === 0 ? (
+        <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-brand" aria-label="Loading articles" /></div>
+      ) : list.failed && shown.length === 0 ? (
+        <div className="text-center py-16">
+          <p className="text-gray-400 font-jakarta text-sm mb-2">Couldn&apos;t load articles.</p>
+          <button onClick={list.retry} className="text-sm text-brand font-semibold hover:underline">Try again</button>
+        </div>
+      ) : shown.length === 0 ? (
         <div className="text-center py-16">
           <p className="text-gray-400 font-jakarta text-sm mb-2">No articles found matching your criteria.</p>
           <button
-            onClick={() => { setSearchQuery(''); setSelectedCategory('all'); setTimeRange('all'); }}
+            onClick={clearAll}
             className="text-sm text-brand font-semibold hover:underline"
           >
             Clear all filters
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
+        <div className={`divide-y divide-gray-100 dark:divide-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden transition-opacity ${list.loading ? 'opacity-50' : ''}`} aria-busy={list.loading}>
           {shown.map((article, idx) => (
             <IntentLink key={article.slug} href={`/news/${article.slug}`} className="group block">
               <div className="flex gap-4 sm:gap-5 p-4 sm:p-5 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors duration-200 relative">
@@ -293,21 +265,22 @@ export default function ArticlesListClient({ articles }: { articles: Article[] }
       )}
 
       {/* ── Load More ── */}
-      {hasMore && (
+      {list.hasMore && !list.loading && (
         <div className="flex justify-center mt-8">
           <button
-            onClick={() => setVisible(v => v + PAGE_SIZE)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-bold font-jakarta text-gray-700 dark:text-gray-300 hover:border-brand hover:text-brand transition-colors shadow-sm"
+            onClick={list.failed ? () => { list.retry(); list.loadMore(); } : list.loadMore}
+            disabled={list.loadingMore}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-bold font-jakarta text-gray-700 dark:text-gray-300 hover:border-brand hover:text-brand transition-colors shadow-sm disabled:opacity-60"
           >
-            <ChevronDown className="w-4 h-4" />
-            Load more ({filteredArticles.length - visible} remaining)
+            {list.loadingMore ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <ChevronDown className="w-4 h-4" aria-hidden />}
+            {list.failed ? "Couldn't load more. Try again" : `Load more (${list.total - shown.length} remaining)`}
           </button>
         </div>
       )}
 
-      {!hasMore && filteredArticles.length > PAGE_SIZE && (
+      {!list.hasMore && shown.length > 12 && (
         <p className="text-center text-xs text-gray-400 font-jakarta mt-6">
-          All {filteredArticles.length} articles loaded
+          All {list.total} articles loaded
         </p>
       )}
     </div>

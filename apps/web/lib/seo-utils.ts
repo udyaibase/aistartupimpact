@@ -206,91 +206,104 @@ export function generateStartupFAQs(startup: StartupData, totalRaised: number): 
 }
 
 /**
- * Generate tool-specific FAQs with real data injection
- * @param tool - Tool data
- * @returns Array of FAQ objects
+ * The FAQ on a tool page (also sent to search engines as FAQ data). Plain sentences built only from facts the
+ * page has; nothing a reader could catch out, such as a review count that isn't on the page.
  */
 export function generateToolFAQs(tool: ToolData): FAQ[] {
   const faqs: FAQ[] = [];
+  const name = tool.name;
+  const free = tool.pricingModel === 'FREE' || tool.pricingModel === 'OPEN_SOURCE';
 
-  // Q1: What is X?
+  // Q1: What is X? The description, cut at a sentence (or word) boundary.
   if (tool.description) {
+    faqs.push({ question: `What is ${name}?`, answer: trimToSentence(tool.description, 500) });
+  }
+
+  // Q2: Pricing. Only what we know.
+  const pricingLabels: Record<string, string> = {
+    FREE: 'free to use',
+    FREEMIUM: 'free to start, with paid plans for more features',
+    PAID: 'a paid tool',
+    OPEN_SOURCE: 'open source and free to use',
+    ENTERPRISE: 'sold to businesses on custom plans',
+    SUBSCRIPTION: 'sold as a subscription',
+  };
+  const pricingText = pricingLabels[tool.pricingModel];
+  if (pricingText) {
+    const priceDetail = tool.startingPrice && !free
+      ? `, with plans from $${(tool.startingPrice / 100).toFixed(tool.startingPrice % 100 === 0 ? 0 : 2)} a month`
+      : '';
     faqs.push({
-      question: `What is ${tool.name}?`,
-      answer: tool.description.slice(0, 500)
+      question: `How much does ${name} cost?`,
+      answer: `${name} is ${pricingText}${priceDetail}.${free ? '' : ` Prices can change, so check the ${name} website for current plans.`}`,
     });
   }
 
-  // Q2: Pricing
-  const pricingLabels: Record<string, string> = {
-    FREE: 'completely free to use',
-    FREEMIUM: 'free to start with premium features available',
-    PAID: 'a paid tool',
-    OPEN_SOURCE: 'open source and free to use',
-    ENTERPRISE: 'available for enterprise customers',
-    SUBSCRIPTION: 'available on a subscription basis',
-  };
-  
-  const pricingText = pricingLabels[tool.pricingModel] || 'available';
-  const priceDetail = tool.startingPrice 
-    ? ` with plans starting at $${(tool.startingPrice / 100).toFixed(tool.startingPrice % 100 === 0 ? 0 : 2)}/month`
-    : '';
-  
-  faqs.push({
-    question: `How much does ${tool.name} cost?`,
-    answer: `${tool.name} is ${pricingText}${priceDetail}. Visit their pricing page at ${tool.websiteUrl} for detailed pricing information and plan comparisons.`
-  });
-
   // Q3: Use cases (if available)
   if (tool.useCases && tool.useCases.length > 0) {
-    const useCaseList = tool.useCases
-      .slice(0, 3)
-      .map(uc => uc.text.replace(/^[•\-\*]\s*/, ''))
-      .join(', ');
-    
+    const items = tool.useCases.slice(0, 3).map((uc) => uc.text.replace(/^[•*-]\s*/, '').replace(/\.$/, ''));
     faqs.push({
-      question: `What can I use ${tool.name} for?`,
-      answer: `${tool.name} can be used for ${useCaseList}${tool.useCases.length > 3 ? ', and more' : ''}. It's designed to help ${tool.category || 'AI'} professionals and businesses streamline their workflows.`
+      question: `What can I use ${name} for?`,
+      answer: `People use ${name} for ${joinList(items)}${tool.useCases.length > 3 ? ', among other things' : ''}.`,
     });
   }
 
   // Q4: API availability
   if (tool.hasApi) {
     faqs.push({
-      question: `Does ${tool.name} have an API?`,
-      answer: `Yes, ${tool.name} provides an API for developers to integrate its capabilities into their applications. Check their documentation at ${tool.websiteUrl} for API details, authentication, and usage limits.`
+      question: `Does ${name} have an API?`,
+      answer: `Yes. ${name} has an API, so developers can use it inside their own apps. Its documentation covers access and usage limits.`,
     });
   }
 
   // Q5: Mobile app
   if (tool.hasMobileApp) {
-    faqs.push({
-      question: `Is ${tool.name} available on mobile?`,
-      answer: `Yes, ${tool.name} has a mobile app available for iOS and Android devices. You can access ${tool.name} on the go and sync your work across devices.`
-    });
+    faqs.push({ question: `Is ${name} available on mobile?`, answer: `Yes. ${name} has a mobile app.` });
   }
 
-  // Q6: Reviews and ratings
-  if (tool.avgRating && tool.avgRating > 0 && tool.reviewCount && tool.reviewCount > 0) {
+  // Q6: Reviews. Only from published user reviews (the caller passes their count and average), never a stored number.
+  if (tool.reviewCount && tool.reviewCount > 0 && tool.avgRating && tool.avgRating > 0) {
     faqs.push({
-      question: `What do users think of ${tool.name}?`,
-      answer: `${tool.name} has an average rating of ${tool.avgRating} out of 5 stars based on ${tool.reviewCount} user review${tool.reviewCount > 1 ? 's' : ''}. Users appreciate its ${tool.tagline.toLowerCase()}.`
+      question: `What do users think of ${name}?`,
+      answer: `${name} has an average rating of ${Number(tool.avgRating).toFixed(1)} out of 5 from ${tool.reviewCount} user review${tool.reviewCount === 1 ? '' : 's'} on Udyaibase. You can read them on this page.`,
     });
   }
 
   // Q7: Who makes it
   if (tool.founderNames && tool.founderNames.length > 0) {
+    const place = [tool.headquartersCity, tool.headquartersCountry].filter(Boolean).join(', ');
     faqs.push({
-      question: `Who created ${tool.name}?`,
-      answer: `${tool.name} was created by ${tool.founderNames.join(', ')}${tool.headquartersCity || tool.headquartersCountry ? ` and is based in ${[tool.headquartersCity, tool.headquartersCountry].filter(Boolean).join(', ')}` : ''}. The team focuses on ${tool.category || 'AI technology'} innovation.`
+      question: `Who created ${name}?`,
+      answer: `${name} was founded by ${joinList(tool.founderNames)}${place ? ` and is based in ${place}` : ''}.`,
     });
   }
 
-  // Q8: Getting started
+  // Q8: Getting started, matched to how the tool is sold.
   faqs.push({
-    question: `How do I get started with ${tool.name}?`,
-    answer: `To get started with ${tool.name}, visit ${tool.websiteUrl} and sign up for an account. ${tool.pricingModel === 'FREE' || tool.pricingModel === 'FREEMIUM' ? 'You can start using it immediately with the free plan.' : 'Choose a plan that fits your needs and start exploring the features.'} Check their documentation for tutorials and guides.`
+    question: `How do I get started with ${name}?`,
+    answer: tool.pricingModel === 'OPEN_SOURCE'
+      ? `${name} is open source. Visit the ${name} website for the code and setup guide.`
+      : tool.pricingModel === 'FREE' || tool.pricingModel === 'FREEMIUM'
+        ? `Sign up on the ${name} website. You can start on the free plan.`
+        : `Visit the ${name} website to sign up or ask for a demo.`,
   });
 
   return faqs;
+}
+
+/** "a", "a and b", "a, b and c". */
+function joinList(items: string[]): string {
+  if (items.length <= 1) return items[0] || '';
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** Cut text to at most `max` characters: at a sentence end if one fits, otherwise at a word, with an ellipsis. */
+export function trimToSentence(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastStop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  if (lastStop > max * 0.5) return cut.slice(0, lastStop + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${cut.slice(0, lastSpace > 0 ? lastSpace : max).replace(/[,;:-]+$/, '')}…`;
 }

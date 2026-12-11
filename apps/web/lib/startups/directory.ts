@@ -40,7 +40,15 @@ export interface DirectoryQuery extends DirectoryFilters {
   limit: number;
   /** Ignore filters recognised in the search text (set by the client after page 1 came back relaxed). */
   relax?: boolean;
+  /** Also count how many startups each filter option would give (the desktop filter sidebar). Page 1 only. */
+  facets?: boolean;
 }
+
+/** The filters the sidebar counts. */
+export const FACET_KEYS = ['category', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status'] as const;
+export type FacetKey = (typeof FACET_KEYS)[number];
+export type FacetCount = { value: string; count: number };
+export type DirectoryFacets = Record<FacetKey, FacetCount[]>;
 
 export interface SearchUnderstanding {
   chips: SearchChip[];
@@ -80,6 +88,7 @@ export function parseDirectoryQuery(get: (key: string) => string | null | undefi
     funding: oneOf('funding', FUNDING_FILTERS) as FundingFilter | undefined,
     sort: oneOf('sort', SORTS),
     relax: get('relax') === '1',
+    facets: get('facets') === '1',
     page: Math.max(1, int('page', 1)),
     limit: Math.min(MAX_PAGE_SIZE, Math.max(1, int('limit', 30))),
   };
@@ -148,6 +157,55 @@ function textSearch(u: StartupQuery) {
       + ${catBoost}
     )`,
   };
+}
+
+/**
+ * How many startups each option of each sidebar filter would give. Every filter is counted with all the other
+ * filters applied but not its own, so picking "Seed" still shows how many Series A startups there are. One query:
+ * each filter's counts are a branch of a UNION ALL.
+ */
+async function facetCounts(f: DirectoryFilters, text: ReturnType<typeof textSearch>, funding?: FundingFilter): Promise<DirectoryFacets | null> {
+  const without = (key: FacetKey) => sql`${baseWhere({ ...f, [key]: undefined }, text)} ${fundingClause(funding)}`;
+  const team = sql`CASE
+    WHEN s."employeeCount" IS NULL OR s."employeeCount" BETWEEN 1 AND 10 THEN '1-10'
+    WHEN s."employeeCount" BETWEEN 11 AND 50 THEN '11-50'
+    WHEN s."employeeCount" BETWEEN 51 AND 200 THEN '51-200'
+    WHEN s."employeeCount" BETWEEN 201 AND 500 THEN '201-500'
+    WHEN s."employeeCount" > 500 THEN '500+' END`;
+  try {
+    const rows = await sql`
+      (SELECT 'category' AS k, s.category AS v, COUNT(*)::int AS n FROM "Startup" s
+        WHERE ${without('category')} AND COALESCE(s.category, '') <> '' GROUP BY s.category)
+      UNION ALL
+      (SELECT 'stage', s.stage::text, COUNT(*)::int FROM "Startup" s WHERE ${without('stage')} GROUP BY s.stage)
+      UNION ALL
+      (SELECT 'city', MIN(trim(s."headquartersCity")), COUNT(*)::int FROM "Startup" s
+        WHERE ${without('city')} AND COALESCE(trim(s."headquartersCity"), '') <> ''
+        GROUP BY lower(trim(s."headquartersCity")) ORDER BY 3 DESC LIMIT 40)
+      UNION ALL
+      (SELECT 'employeeRange', ${team}, COUNT(*)::int FROM "Startup" s WHERE ${without('employeeRange')} GROUP BY 2)
+      UNION ALL
+      (SELECT 'country', 'India', COUNT(*)::int FROM "Startup" s WHERE ${without('country')} AND ${hqInIndia('s')})
+      UNION ALL
+      (SELECT 'country', 'International', COUNT(*)::int FROM "Startup" s WHERE ${without('country')} AND ${hqOutsideIndia('s')})
+      UNION ALL
+      (SELECT 'businessType', s."businessType", COUNT(*)::int FROM "Startup" s
+        WHERE ${without('businessType')} AND COALESCE(s."businessType", '') <> '' GROUP BY s."businessType")
+      UNION ALL
+      (SELECT 'status', s.status::text, COUNT(*)::int FROM "Startup" s WHERE ${without('status')} GROUP BY s.status)
+    `;
+    const out = Object.fromEntries(FACET_KEYS.map((k) => [k, [] as FacetCount[]])) as DirectoryFacets;
+    for (const r of rows as any[]) {
+      if (!r.v || !Number(r.n)) continue;
+      out[r.k as FacetKey]?.push({ value: String(r.v), count: Number(r.n) });
+    }
+    for (const k of FACET_KEYS) out[k].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+    return out;
+  } catch (e) {
+    // The list still works without counts; the sidebar then shows its options without numbers.
+    console.error('startup facets error:', e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 /** Explicit filters win; filters recognised in the search text fill the gaps (unless relaxed). */
@@ -257,7 +315,8 @@ async function runDirectory(qy: DirectoryQuery, f: DirectoryFilters, text: Retur
       `
     : null;
 
-  const [rows, countRows] = await Promise.all([rowsQuery, countsQuery ?? Promise.resolve(null)]);
+  const facetsQuery = withCounts && qy.facets ? facetCounts(f, text, funding) : null;
+  const [rows, countRows, facets] = await Promise.all([rowsQuery, countsQuery ?? Promise.resolve(null), facetsQuery ?? Promise.resolve(null)]);
 
   let counts: FundingCounts | null = null;
   if (countRows) {
@@ -273,5 +332,6 @@ async function runDirectory(qy: DirectoryQuery, f: DirectoryFilters, text: Retur
     counts,
     /** The funding filter actually applied (from the toggle or the search text). */
     funding: funding ?? null,
+    facets,
   };
 }

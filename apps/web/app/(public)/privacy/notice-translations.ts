@@ -9,6 +9,8 @@
 export interface NoticeText {
   /** The language's own name, as its speakers write it. */
   name: string;
+  /** Right-to-left scripts (Urdu, Sindhi). */
+  dir?: 'rtl';
   title: string;
   note: string;
   sections: { heading: string; body?: string; points?: string[] }[];
@@ -16,9 +18,11 @@ export interface NoticeText {
   englishLink: string;
 }
 
+import { MORE_NOTICES } from './notice-translations-more';
+
 const OFFICER = 'Lahori Venkatesh · privacy@udyaibase.com';
 
-export const NOTICES: Record<string, NoticeText> = {
+const FIRST_NOTICES: Record<string, NoticeText> = {
   te: {
     name: 'తెలుగు',
     title: 'గోప్యతా నోటీసు',
@@ -260,7 +264,17 @@ export const NOTICES: Record<string, NoticeText> = {
 };
 
 /** Every language the notice is offered in, with its own name, in the order shown to readers. */
-export const NOTICE_LANGUAGES: { code: string; name: string }[] = [
+export const NOTICES: Record<string, NoticeText> = { ...FIRST_NOTICES, ...MORE_NOTICES };
+
+/** The English name of each language, shown small under its own name in the language picker. */
+const ENGLISH_NAMES: Record<string, string> = {
+  hi: 'Hindi', te: 'Telugu', ta: 'Tamil', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati',
+  pa: 'Punjabi', or: 'Odia', as: 'Assamese', ur: 'Urdu', ne: 'Nepali', kok: 'Konkani', mai: 'Maithili', doi: 'Dogri',
+  sd: 'Sindhi', sa: 'Sanskrit',
+};
+
+/** Every language the notice is in, other than English (which is the policy itself). */
+export const NOTICE_LANGUAGES: { code: string; name: string; english: string }[] = [
   { code: 'hi', name: 'हिन्दी' },
   ...Object.entries(NOTICES).map(([code, n]) => ({ code, name: n.name })),
-];
+].map((l) => ({ ...l, english: ENGLISH_NAMES[l.code] ?? l.code }));
