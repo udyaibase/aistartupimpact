@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { CookieSettingsLink } from '@/components/CookieConsent';
 import Logo from '@/components/Logo';
 import SubscribeForm from '@/components/SubscribeForm';
@@ -144,7 +143,7 @@ const socials = [
 function DpiitBadge() {
   return (
     <a
-      href="https://recognition-be.startupindia.gov.in/s3/download/document/RECOGNITION_CERTIFICATE/38a95db9-53f1-402f-9902-b80623c7f294.pdf"
+      href={DPIIT_CERTIFICATE_URL}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-2.5 px-3 py-2 rounded-lg border border-white/25 hover:border-white/40 transition-all duration-200 hover:scale-[1.02] h-[42px]"
@@ -223,11 +222,17 @@ function ProductHuntBadge() {
   );
 }
 
-export default function Footer() {
-  const pathname = usePathname();
+/** The DPIIT recognition certificate (also linked from the phone menu). */
+export const DPIIT_CERTIFICATE_URL = 'https://recognition-be.startupindia.gov.in/s3/download/document/RECOGNITION_CERTIFICATE/38a95db9-53f1-402f-9902-b80623c7f294.pdf';
 
+/**
+ * Desktop only. On phones and tablets the bottom bar holds the pages and the top-right menu holds the main
+ * actions and the privacy links. The footer stays in the page (hidden with CSS), so search engines still see
+ * its links.
+ */
+export default function Footer() {
   return (
-    <footer className={`${pathname === '/newsletter' ? 'hidden md:block' : ''} bg-black relative`}>
+    <footer className="hidden lg:block bg-black relative">
       {/* Red top stroke with glow */}
       <div className="h-[2px] bg-brand shadow-[0_4px_20px_rgba(239,68,68,0.5)]" />
       <div className="h-6 bg-gradient-to-b from-[color:color-mix(in_srgb,var(--brand-color)_15%,transparent)] to-transparent" />
@@ -394,3 +399,4 @@ export default function Footer() {
     </footer>
   );
 }
+

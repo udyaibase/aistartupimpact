@@ -4,7 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Users, Star, Briefcase, CalendarDays, Globe, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid } from 'lucide-react';
+import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Briefcase, CalendarDays, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid, PenLine } from 'lucide-react';
+import { CookieSettingsLink } from '@/components/CookieConsent';
+import { DPIIT_CERTIFICATE_URL } from '@/components/layout/Footer';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { useTheme } from '@/components/ThemeProvider';
 import { useUser } from '@/components/UserProvider';
@@ -38,26 +40,40 @@ const mobileMoreNav = [
   { label: 'AI Events', href: '/events', icon: CalendarDays, hint: 'Meetups, conferences and hackathons' },
   { label: 'AI News', href: '/news', icon: Newspaper, hint: 'What happened in Indian AI' },
   { label: 'India AI', href: '/india-ai', icon: Flag, hint: 'Cities, policy and the ecosystem' },
+  { label: 'Opinions', href: '/opinions', icon: PenLine, hint: 'Views from founders and investors' },
   { label: 'Funding', href: '/funding', icon: TrendingUp, hint: 'Latest funding rounds' },
 ];
 
-const mobileMenuNav = [
-  { label: 'Home', href: '/', icon: Home },
-  { label: 'Founder Stories', href: '/stories', icon: BookOpen },
-  { label: 'AI Tools', href: '/tools', icon: Wrench },
-  { label: 'AI Startups', href: '/startups', icon: Building2 },
-  { label: 'AI Jobs', href: '/jobs', icon: Briefcase },
-  { label: 'Events', href: '/events', icon: CalendarDays },
-  { label: 'Funding', href: '/funding', icon: TrendingUp },
-  { label: 'India AI', href: '/india-ai', icon: Globe },
+/**
+ * The top-right menu on phones and tablets: only the main actions. The pages are in the bottom bar and its More
+ * sheet; everything else (partner sign-ins, support, the other policies) is in the website footer.
+ */
+const mobileMenuGroups: { title: string; links: { label: string; href: string; icon: typeof Home }[] }[] = [
+  {
+    title: 'Get listed',
+    links: [
+      { label: 'Submit your startup', href: '/submit-startup', icon: Rocket },
+      { label: 'Submit an AI tool', href: '/submit-tool', icon: Wrench },
+      { label: 'Post a job', href: '/employer/signup', icon: Briefcase },
+      { label: 'Host an event', href: '/organizer/signup', icon: CalendarDays },
+    ],
+  },
+  {
+    title: 'Udyaibase',
+    links: [
+      { label: 'Newsletter', href: '/newsletter', icon: Mail },
+      { label: 'About us', href: '/about', icon: Info },
+      { label: 'Careers', href: '/careers', icon: Briefcase },
+      { label: 'Contact', href: '/contact', icon: Mail },
+    ],
+  },
 ];
 
-const mobileMenuSecondary = [
-  { label: 'Submit Your Startup', href: '/submit-startup', icon: Rocket },
-  { label: 'Submit AI Tool', href: '/submit-tool', icon: Wrench },
-  { label: 'Newsletter', href: '/newsletter', icon: Mail },
-  { label: 'About Us', href: '/about', icon: Info },
-  { label: 'Contact', href: '/contact', icon: Mail },
+/** Kept one tap away on every page: the privacy notice (which holds the grievance officer), terms and cookies. */
+const mobileMenuLegal = [
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
+  { label: 'Cookie policy', href: '/cookie-policy' },
 ];
 
 export default function Navbar() {
@@ -375,46 +391,64 @@ export default function Navbar() {
                 <div className="my-2 mx-4 border-t border-gray-100 dark:border-gray-800" />
               </>
             )}
-            {/* Main Navigation */}
-            <div className="px-2">
-              {mobileMenuNav.map((item) => {
-                const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname?.startsWith(item.href + '/');
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium transition-colors ${isActive
-                      ? 'bg-brand/8 text-brand'
-                      : 'text-gray-700 dark:text-gray-300 active:bg-gray-100 dark:active:bg-gray-800'
-                    }`}
-                  >
-                    <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand' : 'text-gray-400 dark:text-gray-500'}`} />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            {/* The pages themselves are in the bottom bar; this menu holds the rest. */}
+            {mobileMenuGroups.map((group, gi) => (
+              <div key={group.title} className={gi > 0 ? 'mt-1 px-2' : 'px-2'}>
+                <p className="px-3 py-1.5 text-[10px] font-jakarta font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{group.title}</p>
+                {group.links.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium transition-colors ${isActive
+                        ? 'bg-brand/8 text-brand'
+                        : 'text-gray-700 dark:text-gray-300 active:bg-gray-100 dark:active:bg-gray-800'
+                      }`}
+                    >
+                      <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand' : 'text-gray-400 dark:text-gray-500'}`} aria-hidden />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+
+            {/* Privacy, terms and cookie settings stay one tap from every page. */}
+            <div className="mt-2 mx-4 border-t border-gray-100 dark:border-gray-800 pt-2 pb-2">
+              <ul className="flex flex-wrap gap-x-3 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
+                {mobileMenuLegal.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} onClick={() => setMobileOpen(false)} className="inline-flex min-h-[36px] items-center hover:text-brand">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <CookieSettingsLink className="inline-flex min-h-[36px] items-center hover:text-brand" />
+                </li>
+              </ul>
+              {/* Government recognition: DPIIT links to its certificate; MSME has no public certificate URL yet. */}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href={DPIIT_CERTIFICATE_URL} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 dark:border-gray-800 px-2.5 py-1.5 hover:border-gray-300 dark:hover:border-gray-700">
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-[#FF9933] via-white to-[#138808] ring-1 ring-gray-200 dark:ring-gray-700" aria-hidden />
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">DPIIT Recognised</span>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Startup India</span>
+                  </span>
+                </a>
+                <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 dark:border-gray-800 px-2.5 py-1.5">
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-blue-500 to-sky-400" aria-hidden />
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">MSME Registered</span>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Udyam</span>
+                  </span>
+                </div>
+              </div>
             </div>
-
-            {/* Divider */}
-            <div className="my-2 mx-4 border-t border-gray-100 dark:border-gray-800" />
-
-            {/* Secondary links */}
-            <div className="px-2">
-              <p className="px-3 py-1.5 text-[10px] font-jakarta font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">More</p>
-              {mobileMenuSecondary.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium text-gray-600 dark:text-gray-400 active:bg-gray-100 dark:active:bg-gray-800 transition-colors"
-                >
-                  <item.icon className="w-[18px] h-[18px] shrink-0 text-gray-400 dark:text-gray-500" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-
           </nav>
 
           {/* Footer actions — pinned at bottom */}

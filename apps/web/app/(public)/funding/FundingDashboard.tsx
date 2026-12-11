@@ -327,7 +327,7 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
     <div className="space-y-4 sm:space-y-8">
       {/* India / Global switch */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div role="tablist" aria-label="Funding data scope" className="inline-flex self-start rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-1 shadow-sm">
+        <div role="tablist" aria-label="Funding data scope" className="inline-flex self-center sm:self-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-1 shadow-sm">
           {([['india', `India · ${indiaCount}`], ['global', `Global · ${allRounds.length}`]] as const).map(([key, label]) => (
             <button
               key={key}
@@ -340,7 +340,7 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
             </button>
           ))}
         </div>
-        <p className="text-xs text-gray-500 dark:text-gray-400 font-jakarta">
+        <p className="text-center sm:text-left text-xs text-gray-500 dark:text-gray-400 font-jakarta">
           {scope === 'india' ? 'Startups headquartered in India.' : 'All AI startups we track, including Indian-founded startups based abroad.'}
         </p>
       </div>
