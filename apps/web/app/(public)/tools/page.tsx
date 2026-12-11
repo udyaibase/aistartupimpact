@@ -108,7 +108,8 @@ const CATEGORY_LOOKS: { match: RegExp; icon: any }[] = [
   { match: /agent|infra|automat/, icon: Bot },
   { match: /commerce|shop|retail/, icon: ShoppingCart },
   { match: /legal|complian|contract/, icon: Scale },
-  { match: /secur|it$/, icon: Shield },
+  // "Security" or the word "IT" on its own (not "it" inside other words).
+  { match: /secur|\bit\b/, icon: Shield },
 ];
 
 function categoryLook(slug: string, name: string): { icon: any } {
