@@ -135,9 +135,12 @@ describe('remaining DPDP items', () => {
     expect(send).toContain('Stop counting mine');
     expect(src('app/(public)/privacy/page.tsx')).toContain('You can turn this off for your address');
   });
-  it('the notice is offered in eight Indian languages, each complete', async () => {
+  it('the notice is offered in eighteen Indian languages, each complete', async () => {
     const { NOTICES, NOTICE_LANGUAGES } = await import('@/app/(public)/privacy/notice-translations');
-    expect(NOTICE_LANGUAGES.map((l) => l.code)).toEqual(['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']);
+    expect(NOTICE_LANGUAGES.map((l) => l.code)).toEqual(['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur', 'ne', 'kok', 'mai', 'doi', 'sd', 'sa']);
+    expect(NOTICE_LANGUAGES.every((l) => l.english !== l.code)).toBe(true);
+    expect(NOTICES.ur.dir).toBe('rtl');
+    expect(NOTICES.sd.dir).toBe('rtl');
     for (const [code, n] of Object.entries(NOTICES)) {
       expect(n.sections, code).toHaveLength(8);
       expect(n.sections[7].body, code).toContain('privacy@udyaibase.com');

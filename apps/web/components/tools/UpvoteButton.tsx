@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { ThumbsUp } from 'lucide-react';
+import { ThumbsUp, ChevronUp } from 'lucide-react';
 import { useUser } from '../UserProvider';
 import SignInModal from '@/components/auth/SignInModal';
 
 interface UpvoteButtonProps {
   toolSlug: string;
   initialCount?: number;
-  size?: 'sm' | 'md';
+  /** 'stack' is the launch-board button: an arrow over the count, which is always shown. */
+  size?: 'sm' | 'md' | 'stack';
 }
 
 const THRESHOLD = 5; // Don't show count below this
@@ -73,6 +74,28 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
       setLoading(false);
     }
   };
+
+  if (size === 'stack') {
+    return (
+      <>
+        <button
+          onClick={handleUpvote}
+          disabled={loading}
+          aria-pressed={upvoted}
+          aria-label={`${upvoted ? 'Remove your upvote' : 'Upvote'} (${count} so far)`}
+          className={`flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-md border text-xs font-bold font-jakarta leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            upvoted
+              ? 'border-brand bg-brand/5 text-brand'
+              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:border-brand hover:text-brand'
+          } ${loading ? 'opacity-60' : ''}`}
+        >
+          <ChevronUp className="h-4 w-4" aria-hidden />
+          <span className="tabular-nums">{count}</span>
+        </button>
+        <SignInModal isOpen={showSignIn} onClose={() => setShowSignIn(false)} defaultMode="signin" />
+      </>
+    );
+  }
 
   const isSm = size === 'sm';
 

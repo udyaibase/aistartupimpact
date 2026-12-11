@@ -1038,9 +1038,9 @@ export async function getDirectoryToolsDirect(categorySlug?: string) {
       categorySlug: t.categorySlug || 'general',
       parentCategory: t.parentCategoryName || null,
       parentCategorySlug: t.parentCategorySlug || null,
-      rating: parseFloat(t.avgRating || '4.0'),
+      rating: parseFloat(t.avgRating) || 0, // 0 means not rated yet; never a made-up score
       pricing: t.pricingModel || 'Free',
-      verdict: t.description || 'An excellent AI tool optimized for productivity.',
+      verdict: t.description || null,
       hasApi: t.hasApi || false,
       hasMobileApp: t.hasMobileApp || false,
       freeTrialDays: t.freeTrialDays || null,
@@ -1684,6 +1684,59 @@ export async function getEditorPicksDirect(limit = 12) {
   });
 }
 
+
+/**
+ * The launch board on the AI Tools home page: tools that went live recently, most upvoted first. A launch is a
+ * tool approved in the last 7 days (the later of its approval and the day it was added; tools with no approval
+ * date use the day they were added). In a quiet
+ * week with fewer than three, the last 30 days are used instead and `window` says so.
+ */
+export async function getToolLaunchesDirect(limit = 5): Promise<{ window: 'week' | 'month'; tools: any[]; total: number }> {
+  return cached(`tools:launch-board:v2:${limit}`, { ttl: 300, staleTtl: 600 }, async () => {
+    try {
+      const rows = await sql`
+        SELECT t.id, t.name, t.slug, t.tagline, t."logoUrl", t."avgRating", t."pricingModel", t."upvoteCount",
+               c.name AS "categoryName", c.slug AS "categorySlug",
+               (GREATEST(t."approvedAt", t."createdAt") >= NOW() - INTERVAL '7 days') AS "thisWeek"
+        FROM "AiTool" t
+        LEFT JOIN "ToolCategory" c ON c.id = t."categoryId"
+        WHERE t.status = 'APPROVED' AND t."deletedAt" IS NULL
+          AND GREATEST(t."approvedAt", t."createdAt") >= NOW() - INTERVAL '30 days'
+        ORDER BY t."upvoteCount" DESC, GREATEST(t."approvedAt", t."createdAt") DESC
+        LIMIT 200
+      `;
+      const all = rows as any[];
+      const week = all.filter((t) => t.thisWeek);
+      const useWeek = week.length >= 3;
+      const pool = useWeek ? week : all;
+      return { window: useWeek ? 'week' as const : 'month' as const, tools: pool.slice(0, limit), total: pool.length };
+    } catch (e) {
+      console.error('getToolLaunchesDirect error:', e);
+      return { window: 'month' as const, tools: [], total: 0 };
+    }
+  });
+}
+
+/**
+ * Extras for the AI Tools home page: how many published reviews there are, and the first screenshot of the tool
+ * shown as "Tool of the week".
+ */
+export async function getToolsHomeExtrasDirect(spotlightSlug: string | null): Promise<{ reviews: number; screenshot: string | null }> {
+  return cached(`tools:home-extras:${spotlightSlug || ''}`, { ttl: 900, staleTtl: 1800 }, async () => {
+    try {
+      const rows = await sql`
+        SELECT
+          (SELECT COUNT(*)::int FROM "ToolReview" WHERE status = 'APPROVED') AS reviews,
+          (SELECT "screenshotUrls"[1] FROM "AiTool" WHERE slug = ${spotlightSlug || ''} AND "deletedAt" IS NULL LIMIT 1) AS screenshot
+      `;
+      const row = (rows as any[])[0] || {};
+      return { reviews: Number(row.reviews) || 0, screenshot: row.screenshot || null };
+    } catch (e) {
+      console.error('getToolsHomeExtrasDirect error:', e);
+      return { reviews: 0, screenshot: null };
+    }
+  });
+}
 
 /**
  * Get most upvoted tools this month (30-day window for time decay).

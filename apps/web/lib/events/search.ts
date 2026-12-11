@@ -6,8 +6,14 @@ export { EVENT_SEARCH_KEYS } from './search-keys';
 
 export type EventSearchParams = Partial<Record<(typeof EVENT_SEARCH_KEYS)[number], string | null>>;
 
-/** Public events for the /events list (and its search API), at most 100. */
-export async function searchEvents(params: EventSearchParams) {
+/** How many events the /events list shows at a time; "Show more" fetches the next batch. */
+export const EVENTS_PAGE_SIZE = 15;
+
+/**
+ * Public events for the /events list (and its search API), one batch at a time, with how many match in all.
+ * Filtering happens here, so a visitor downloads only the events on screen and every event stays reachable.
+ */
+export async function searchEvents(params: EventSearchParams, { offset = 0, limit = EVENTS_PAGE_SIZE } = {}) {
   const now = new Date().toISOString();
   const filterCategory = params.category && params.category !== 'all' ? params.category : null;
   const filterFormat = params.format && params.format !== 'all' ? params.format : null;
@@ -29,7 +35,8 @@ export async function searchEvents(params: EventSearchParams) {
       o.name AS "organizerName", o.avatar AS "organizerAvatar",
       st.name AS "hostStartupName", st.slug AS "hostStartupSlug",
       (st.id IS NOT NULL OR o."verifiedAt" IS NOT NULL) AS "trustedHost",
-      (e."featuredUntil" IS NOT NULL AND e."featuredUntil" > NOW() AND e."endAt" > NOW()) AS featured
+      (e."featuredUntil" IS NOT NULL AND e."featuredUntil" > NOW() AND e."endAt" > NOW()) AS featured,
+      COUNT(*) OVER()::int AS "totalCount"
     FROM "Event" e
     LEFT JOIN "EventOrganizer" o ON o.id = e."organizerId"
     -- "Hosted by" shows only while the tagged startup is verified.
@@ -54,9 +61,12 @@ export async function searchEvents(params: EventSearchParams) {
             ? sql`e.id DESC`
             // Featured first, then events from verified startups and verified organizers, then the rest.
             : sql`CASE WHEN e."featuredUntil" > NOW() AND e."endAt" > NOW() THEN 0 ELSE 1 END ASC, CASE WHEN st.id IS NOT NULL OR o."verifiedAt" IS NOT NULL THEN 0 ELSE 1 END ASC, CASE WHEN e."startAt" >= ${now}::timestamp THEN 0 ELSE 1 END ASC, e."startAt" ASC`
-      }
-    LIMIT 100
+      },
+      -- A fixed tie-break, so the batches never repeat or skip an event.
+      e.id ASC
+    LIMIT ${Math.min(Math.max(limit, 1), 48)} OFFSET ${Math.max(offset, 0)}
   `) as Record<string, unknown>[];
+  const total = (rows[0]?.totalCount as number | undefined) ?? (offset > 0 ? null : 0);
   // The street address and map position stay private until someone registers: cards show the city.
-  return rows.map(withoutAddress);
+  return { events: rows.map(({ totalCount: _t, ...e }) => withoutAddress(e)), total };
 }

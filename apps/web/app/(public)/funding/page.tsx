@@ -1,9 +1,7 @@
 export const revalidate = 300;
 
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { Metadata } from 'next';
-import { IndianRupee, ArrowRight, Megaphone } from 'lucide-react';
+import { IndianRupee } from 'lucide-react';
 import { jsonLd } from '@/lib/json-ld';
 import { getFundingRounds } from '@/lib/funding/rounds';
 import { byCity, byInvestor, fundingFaq, inScope, monthsWithRounds, moneyLabel, newestFirst, summarize, summaryText } from '@/lib/funding/insights';
@@ -11,8 +9,8 @@ import { breadcrumbSchema, datasetSchema, faqSchema, roundsItemListSchema } from
 import FundingRoundList from './_components/FundingRoundList';
 import FundingFaq from './_components/FundingFaq';
 import FundingExplore from './_components/FundingExplore';
+import FundingDashboardLoader from './FundingDashboardLoader';
 
-const FundingDashboard = dynamic(() => import('./FundingDashboard'));
 
 const PAGE_URL = 'https://udyaibase.com/funding';
 const istDate = (d: string | Date) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -43,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function FundingPage() {
-  const { all, india, summary } = await loadIndia();
+  const { india, summary } = await loadIndia();
   const updated = istDate(summary.latestDate ?? new Date());
   const latest = newestFirst(india).slice(0, 25);
   const faq = fundingFaq(summary, 'india', updated);
@@ -83,22 +81,11 @@ export default async function FundingPage() {
         <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
           Updated <time dateTime={(summary.latestDate ?? new Date().toISOString()).slice(0, 10)}>{updated}</time>
         </p>
-
-        <div className="mt-3 sm:mt-8 flex flex-wrap justify-center gap-2 sm:gap-4">
-          <Link href="/advertise" className="group flex items-center gap-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg sm:rounded-xl px-3 sm:px-5 py-2 sm:py-3 shadow-sm hover:shadow-md transition-all">
-            <div className="flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-md sm:rounded-lg bg-[color:color-mix(in_srgb,var(--brand-color)_10%,transparent)] text-brand group-hover:bg-brand group-hover:text-white transition-colors">
-              <Megaphone className="w-3 h-3 sm:w-4 sm:h-4" aria-hidden />
-            </div>
-            <div className="flex flex-col text-left">
-              <span className="text-xs sm:text-sm font-sora font-bold text-navy dark:text-white leading-none">Announce your round</span>
-              <span className="text-xs text-brand font-semibold mt-0.5 leading-none">Premium PR Service <ArrowRight className="inline w-2.5 h-2.5 sm:w-3 sm:h-3 ml-0.5" aria-hidden /></span>
-            </div>
-          </Link>
-        </div>
       </div>
 
-      {/* Interactive dashboard (India by default, Global switch) */}
-      <FundingDashboard data={all as any} />
+      {/* Interactive dashboard (India by default, Global switch). It needs every round, so it loads them after
+          the page has shown instead of carrying them inside the page. */}
+      <FundingDashboardLoader />
 
       <div className="mt-6 sm:mt-10 space-y-4 sm:space-y-8">
         <FundingRoundList

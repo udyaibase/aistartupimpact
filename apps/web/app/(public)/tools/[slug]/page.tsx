@@ -22,6 +22,7 @@ import { getAiToolBySlugDirect, getSimilarToolsDirect, getToolTagsGroupedDirect,
 import { notFound } from 'next/navigation';
 import { ToolSchema, FAQSchema } from '@/components/seo';
 import { generateToolFAQs } from '@/lib/seo-utils';
+import { PriceChip } from '@/components/tools/ToolMiniCard';
 import FAQSection from '@/components/FAQSection';
 import SimilarToolsCarousel from '@/components/tools/SimilarToolsCarousel';
 import TrackView from '@/components/TrackView';
@@ -183,29 +184,33 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
   const toolPros = (prosConsData.pros as any[]) || [];
   const toolCons = (prosConsData.cons as any[]) || [];
 
+  // Two different scores, never mixed: the score our editors give (AiTool.avgRating) and the average of published
+  // user reviews. Only the second is a user rating, so only it goes into the FAQ and the search-engine rating data.
+  const editorRating = Number(tool.avgRating) > 0 ? Number(tool.avgRating) : null;
+  const reviewCount = userReviews.length;
+  const userRating = reviewCount > 0
+    ? userReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 0), 0) / reviewCount
+    : null;
+  const reviewFacts = { avgRating: userRating, reviewCount };
+
   // Generate FAQs with tool-specific data
-  const faqs = generateToolFAQs(tool);
+  const faqs = generateToolFAQs({ ...tool, ...reviewFacts });
 
   const jsonLd = generateToolSchema({
     name: tool.name,
     description: tool.description || '',
     url: tool.websiteUrl,
-    rating: tool.avgRating || 0,
-    reviewCount: userReviews.length,
+    rating: userRating || 0,
+    reviewCount,
     category: tool.categoryName || tool.category || '',
     pricing: tool.pricingModel || '',
   });
 
   const QUIET_BADGE = 'inline-flex items-center gap-1 h-7 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2.5 rounded-full';
 
-  const pricingLabel: Record<string, string> = {
-    FREE: 'Free', FREEMIUM: 'Freemium', PAID: 'Paid',
-    OPEN_SOURCE: 'Open Source', ENTERPRISE: 'Enterprise', SUBSCRIPTION: 'Subscription',
-  };
-
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 sm:py-10">
-      <ToolSchema tool={tool} />
+      <ToolSchema tool={{ ...tool, ...reviewFacts }} />
       <TrackView entityType="tool" entityId={tool.id} categoryId={tool.categoryId} />
 
       {/* FAQ Schema (separate) */}
@@ -223,8 +228,9 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         <span className="text-gray-600 dark:text-gray-300">{tool.name}</span>
       </nav>
 
-      {/* Header */}
-      <div className="mb-6 sm:mb-8">
+      {/* Header: on a card, the same as the startup page */}
+      <div className="card p-5 sm:p-8 mb-6 sm:mb-8 lg:flex lg:items-center lg:gap-8">
+        <div className="flex-1 min-w-0">
         <div className="flex flex-row items-center gap-3 sm:gap-6">
           <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg bg-white dark:bg-gray-800 shrink-0 overflow-hidden shadow-md ring-2 ring-white dark:ring-gray-700 border border-gray-100 dark:border-gray-700/50">
             {tool.logoUrl ? (
@@ -239,18 +245,23 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-3">
-          {Number(tool.avgRating) > 0 && (
-            <span className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs">
+          {userRating != null ? (
+            <a href="#reviews" className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs hover:ring-1 hover:ring-yellow-300">
               <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
-              <span className="font-bold text-yellow-700 dark:text-yellow-400">{Number(tool.avgRating).toFixed(1)}</span>
-              {userReviews.length > 0 && <span className="text-gray-500 dark:text-gray-400">({userReviews.length})</span>}
+              <span className="font-bold text-yellow-700 dark:text-yellow-400">{userRating.toFixed(1)}</span>
+              <span className="text-gray-500 dark:text-gray-400">{reviewCount} review{reviewCount === 1 ? '' : 's'}</span>
+            </a>
+          ) : editorRating != null && (
+            <span
+              className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs"
+              title="Our editors' score. No user reviews yet."
+            >
+              <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
+              <span className="font-bold text-yellow-700 dark:text-yellow-400">{editorRating.toFixed(1)}</span>
+              <span className="text-gray-500 dark:text-gray-400">Editor rating</span>
             </span>
           )}
-          {tool.pricingModel && (
-            <span className="inline-flex items-center h-7 text-xs font-semibold bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 px-2.5 rounded-full">
-              {pricingLabel[tool.pricingModel] || tool.pricingModel}
-            </span>
-          )}
+          {tool.pricingModel && <span className="inline-flex items-center h-7"><PriceChip pricing={tool.pricingModel} /></span>}
           {tool.categoryName && <span className={QUIET_BADGE}>{tool.categoryName}</span>}
           {tool.freeTrialDays && tool.freeTrialDays > 0 && <span className={QUIET_BADGE}>{tool.freeTrialDays}-day free trial</span>}
           {tool.hasApi && <span className={QUIET_BADGE}><Cpu className="w-3 h-3" aria-hidden /> API</span>}
@@ -412,6 +423,26 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         <div className="sm:hidden mt-3">
           <ReportButton entityType="TOOL" entityId={tool.id} entityName={tool.name} entitySlug={tool.slug} />
         </div>
+        </div>
+        {/* First screenshot beside the header on wide screens; the full gallery is further down */}
+        {tool.screenshotUrls && tool.screenshotUrls.length > 0 && (
+          <a
+            href="#screenshots"
+            aria-label={`See ${tool.name} screenshots`}
+            className="hidden lg:block shrink-0 w-[360px] xl:w-[420px] aspect-[16/10] relative rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 shadow-md hover:border-brand transition-colors"
+          >
+            {/* Plain img, as in the gallery: screenshots can sit on any host */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={tool.screenshotUrls[0]}
+              alt={`${tool.name} screenshot`}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover object-top"
+            />
+          </a>
+        )}
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
@@ -422,22 +453,16 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           <div className="card p-4 sm:p-6">
             <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4">Overview</h2>
             <p className="text-gray-600 dark:text-gray-300 font-jakarta text-[15px] sm:text-base leading-relaxed whitespace-pre-line">{tool.description}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-gray-100 dark:border-gray-800">
-              {(tool.headquartersCity || tool.headquartersCountry) && (
-                <div><span className="text-xs text-gray-400 font-jakarta block">HQ</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{formatPlace(tool.headquartersCity, tool.headquartersCountry)}</span></div>
-              )}
-              {tool.founderNames?.length > 0 && (
-                <div><span className="text-xs text-gray-400 font-jakarta block">Founders</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{tool.founderNames.join(', ')}</span></div>
-              )}
-              {/* Website link hidden — redundant with Visit Site button above */}
-              {startingUsd != null && startingInr != null && (
-                <div>
-                  <span className="text-xs text-gray-400 font-jakarta block">Starting price</span>
-                  <span className="font-sora font-bold text-sm text-navy dark:text-white">≈ ₹{startingInr.toLocaleString('en-IN')}/mo</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400 font-jakarta">${startingUsd.toFixed(Number.isInteger(startingUsd) ? 0 : 2)}/mo, converted at today&apos;s rate</span>
-                </div>
-              )}
-            </div>
+            {((tool.headquartersCity || tool.headquartersCountry) || tool.founderNames?.length > 0) && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-gray-100 dark:border-gray-800">
+                {(tool.headquartersCity || tool.headquartersCountry) && (
+                  <div><span className="text-xs text-gray-400 font-jakarta block">HQ</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{formatPlace(tool.headquartersCity, tool.headquartersCountry)}</span></div>
+                )}
+                {tool.founderNames?.length > 0 && (
+                  <div><span className="text-xs text-gray-400 font-jakarta block">Founders</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{tool.founderNames.join(', ')}</span></div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Demo Video */}
@@ -457,7 +482,9 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
 
           {/* Screenshots */}
           {tool.screenshotUrls && tool.screenshotUrls.length > 0 && (
-            <ScreenshotGallery screenshots={tool.screenshotUrls} toolName={tool.name} />
+            <div id="screenshots" className="scroll-mt-24">
+              <ScreenshotGallery screenshots={tool.screenshotUrls} toolName={tool.name} />
+            </div>
           )}
 
           {/* Key Features, Use Cases, Strengths & Limitations — Tabbed */}
@@ -502,7 +529,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                       {group.tags.map((tag: any) => (
                         <Link
                           key={tag.id}
-                          href={`/tools?tag=${tag.slug}`}
+                          href={`/tools/all?tag=${tag.slug}`}
                           className="inline-flex items-center h-8 sm:h-auto px-2.5 sm:py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md text-[13px] sm:text-xs font-jakarta text-gray-600 dark:text-gray-400 hover:border-brand/30 hover:text-brand hover:bg-brand/5 transition-colors"
                         >
                           {tag.name}
@@ -550,7 +577,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           )}
 
           {/* User Reviews */}
-          <div>
+          <div id="reviews" className="scroll-mt-24">
             <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
               <h2 className="section-title !text-base sm:!text-lg mb-0">User reviews</h2>
               <WriteReviewClient toolSlug={tool.slug} toolName={tool.name} />
@@ -604,7 +631,76 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         </div>
 
         {/* Sidebar */}
-        <aside className="w-full lg:w-72 xl:w-80 shrink-0 space-y-6">
+        <aside className="w-full lg:w-72 xl:w-80 shrink-0 space-y-6 lg:sticky lg:top-32 lg:self-start">
+
+          {/* At a glance: the facts people compare tools on, so this column is never empty */}
+          <div className="card p-5">
+            <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wider font-jakarta mb-3">At a glance</h2>
+            <dl className="divide-y divide-gray-100 dark:divide-gray-800 text-sm font-jakarta">
+              {tool.pricingModel && (
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500 dark:text-gray-400">Pricing</dt>
+                  <dd><PriceChip pricing={tool.pricingModel} /></dd>
+                </div>
+              )}
+              {startingUsd != null && startingInr != null && (
+                <div className="flex items-start justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500 dark:text-gray-400">Starts at</dt>
+                  <dd className="text-right">
+                    <span className="font-semibold text-navy dark:text-white">≈ ₹{startingInr.toLocaleString('en-IN')}/mo</span>
+                    <span className="block text-xs text-gray-400">${startingUsd.toFixed(Number.isInteger(startingUsd) ? 0 : 2)}/mo at today&apos;s rate</span>
+                  </dd>
+                </div>
+              )}
+              {tool.freeTrialDays > 0 && (
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500 dark:text-gray-400">Free trial</dt>
+                  <dd className="font-semibold text-navy dark:text-white">{tool.freeTrialDays} days</dd>
+                </div>
+              )}
+              {tool.categoryName && (
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500 dark:text-gray-400">Category</dt>
+                  <dd>
+                    {tool.categorySlug ? (
+                      <Link href={`/tools/all?category=${tool.categorySlug}`} className="font-semibold text-navy dark:text-white hover:text-brand">{tool.categoryName}</Link>
+                    ) : (
+                      <span className="font-semibold text-navy dark:text-white">{tool.categoryName}</span>
+                    )}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-gray-500 dark:text-gray-400">API</dt>
+                <dd className="font-semibold text-navy dark:text-white">{tool.hasApi ? 'Yes' : 'No'}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-gray-500 dark:text-gray-400">Mobile app</dt>
+                <dd className="font-semibold text-navy dark:text-white">{tool.hasMobileApp ? 'Yes' : 'No'}</dd>
+              </div>
+              {tool.launchYear && (
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-gray-500 dark:text-gray-400">Launched</dt>
+                  <dd className="font-semibold text-navy dark:text-white">{tool.launchYear}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <dt className="text-gray-500 dark:text-gray-400">User reviews</dt>
+                <dd className="font-semibold text-navy dark:text-white">
+                  {reviewCount > 0 ? <a href="#reviews" className="hover:text-brand">{reviewCount}</a> : 'None yet'}
+                </dd>
+              </div>
+            </dl>
+            <ToolCTAButton
+              toolId={tool.id}
+              toolName={tool.name}
+              source="TOOL_DETAIL"
+              variant="primary"
+              className="mt-4 w-full justify-center text-sm"
+            >
+              Visit {tool.name}
+            </ToolCTAButton>
+          </div>
 
           {/* Built by Startup */}
           {tool.startupId && tool.startupName && (

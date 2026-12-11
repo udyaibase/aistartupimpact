@@ -12,7 +12,8 @@ import SmartSearchBox, { type SearchSuggestion } from './search/SmartSearchBox';
 import { removeChipFromQuery } from '@/lib/search/understand';
 import BottomSheet from './ui/BottomSheet';
 import FilterList from './ui/FilterList';
-import type { SearchUnderstanding } from '@/lib/startups/directory';
+import type { DirectoryFacets, FacetKey, SearchUnderstanding } from '@/lib/startups/directory';
+import StartupFilterSidebar, { type SidebarGroup } from './startups/StartupFilterSidebar';
 
 interface Startup {
   id: string; name: string; slug: string; tagline: string;
@@ -163,6 +164,8 @@ interface Props {
   initialCounts: FundingCounts;
   initialUnderstood?: SearchUnderstanding | null;
   initialFunding?: Funding | null;
+  /** Counts for the desktop filter sidebar. */
+  initialFacets?: DirectoryFacets | null;
   cities: string[];
 }
 
@@ -175,7 +178,7 @@ const STARTUP_EXAMPLES = [
   'B2B SaaS companies in Mumbai',
 ];
 
-export default function StartupSearch({ initialStartups, initialTotal, initialCounts, initialUnderstood, initialFunding, cities }: Props) {
+export default function StartupSearch({ initialStartups, initialTotal, initialCounts, initialUnderstood, initialFunding, initialFacets, cities }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   // The page is cached without filters; filters in the URL are applied after mount (see the effect below the search).
@@ -193,6 +196,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
   const loadFromUrl = useRef(false);
   const lastSearchedQuery = useRef('');
   const [counts, setCounts] = useState<FundingCounts>(initialCounts);
+  const [facets, setFacets] = useState<DirectoryFacets | null>(initialFacets ?? null);
   const [appliedFunding, setAppliedFunding] = useState<Funding>(initialFunding ?? '');
 
   const [startups, setStartups] = useState<Startup[]>(initialStartups);
@@ -276,10 +280,11 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     params.set('limit', String(ITEMS_PER_PAGE));
     params.set('page', String(page));
     if (page > 1 && relaxedRef.current) params.set('relax', '1');
+    if (page === 1) params.set('facets', '1');
     const res = await fetch(`/api/startups/search?${params}`, { signal: controller.signal });
     if (!res.ok) throw new Error(`search ${res.status}`);
     return res.json() as Promise<{
-      startups: Startup[]; total?: number; counts?: FundingCounts;
+      startups: Startup[]; total?: number; counts?: FundingCounts; facets?: DirectoryFacets;
       understood?: SearchUnderstanding | null; funding?: Funding | null;
     }>;
   }, [filterParams]);
@@ -317,6 +322,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
         setStartups(data.startups || []);
         setTotal(data.total ?? 0);
         if (data.counts) setCounts(data.counts);
+        setFacets(data.facets ?? null);
         setUnderstood(data.understood ?? null);
         relaxedRef.current = !!data.understood?.relaxed;
         setAppliedFunding(data.funding ?? '');
@@ -435,6 +441,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  useEffect(() => { if (isDesktop) setShowAdvanced(false); }, [isDesktop]);
   const compact = isDesktop && bar.stuck && !bar.scrollingUp && !showAdvanced && !searchOpen;
   const barRef = useRef<HTMLDivElement>(null);
   const pillsRef = useRef<HTMLDivElement>(null);
@@ -451,6 +458,8 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
       const p = pillsRef.current?.getBoundingClientRect();
       const s = searchRowRef.current?.getBoundingClientRect();
       if (!p || !s || !s.height) return;
+      // Sectors live in the sidebar on desktop, so the bar has nothing to fold away.
+      if (!p.height) { setFold(null); return; }
       const b = barEl.getBoundingClientRect();
       setFold({ lift: s.top - p.top, clip: Math.max(0, b.bottom - (p.top + s.height + 12)) });
     };
@@ -460,6 +469,15 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     return () => ro.disconnect();
   }, []);
   const folded = compact && !!fold;
+  // The sidebar sticks just under the search bar, so it is never hidden behind it.
+  const [barHeight, setBarHeight] = useState(140);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBarHeight(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const FOLD = '320ms cubic-bezier(0.4, 0, 0.2, 1)';
 
   // A new search while the bar is stuck: bring the top of the fresh results under the bar instead of leaving the user mid-page.
@@ -596,6 +614,22 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     setCurrentPage(1);
   };
 
+  const noAll = (opts: { value: string; label: string }[]) => opts.filter((o) => o.value !== '');
+  const sidebarGroups: SidebarGroup[] = [
+    { key: 'category', label: 'Sector', value: category, labelFor: categoryShortLabel, initial: 8 },
+    { key: 'stage', label: 'Funding stage', value: stage, options: noAll(STAGES), initial: 7 },
+    { key: 'city', label: 'City', value: city, initial: 6 },
+    { key: 'employeeRange', label: 'Team size', value: employeeRange, options: noAll(EMPLOYEE_RANGES).map((o) => ({ ...o, label: o.label.replace(' employees', '').replace(' - ', ' to ') })) },
+    { key: 'country', label: 'Headquarters', value: country, options: noAll(COUNTRIES) },
+    { key: 'businessType', label: 'Business model', value: businessType, options: noAll(BUSINESS_TYPES), folded: true },
+    { key: 'status', label: 'Company status', value: status, options: noAll(STATUSES), folded: true },
+  ];
+  const sidebarSetters: Record<FacetKey, (v: string) => void> = {
+    category: setCategory, stage: setStage, city: setCity, employeeRange: setEmployeeRange,
+    country: setCountry, businessType: setBusinessType, status: setStatus,
+  };
+  const onSidebarChange = (key: FacetKey, value: string) => setFilter(sidebarSetters[key])(value);
+
   return (
     <div className="space-y-3 sm:space-y-5 touch-manipulation">
       {/* ── Search & filter bar: sticks under the site header, hides while scrolling down, returns on scroll up ── */}
@@ -613,12 +647,12 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
       <div
         aria-hidden
         style={{ clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
-        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-gray-50 dark:bg-gray-950 sm:bg-gray-50/95 sm:dark:bg-gray-950/95 sm:backdrop-blur-md transition-shadow duration-300 ${
+        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
           bar.stuck ? 'shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)] border-b border-gray-200/70 dark:border-gray-800' : ''
         }`}
       />
       {/* ── Category Pills ── */}
-      <div ref={pillsRef} className="order-2 sm:order-1 min-w-0 transition-opacity duration-200 motion-reduce:transition-none" style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
+      <div ref={pillsRef} className="order-2 sm:order-1 min-w-0 lg:hidden transition-opacity duration-200 motion-reduce:transition-none" style={folded ? { opacity: 0 } : undefined} inert={folded ? true : undefined}>
         <div className="relative">
           <div
             ref={categoryScrollerRef}
@@ -724,7 +758,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
             }}
             aria-label={activeFiltersCount > 0 ? `Filters, ${activeFiltersCount} on` : 'Filters'}
             aria-haspopup="dialog"
-            className={`relative flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:px-4 sm:py-2.5 rounded-md border font-jakarta text-sm font-semibold transition-colors duration-200 select-none sm:h-11 active:scale-95 motion-reduce:active:scale-100 ${
+            className={`relative lg:hidden flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:px-4 sm:py-2.5 rounded-md border font-jakarta text-sm font-semibold transition-colors duration-200 select-none sm:h-11 active:scale-95 motion-reduce:active:scale-100 ${
               showAdvanced || activeFiltersCount > 0 || !!sort
                 ? 'border-brand bg-brand/5 text-brand shadow-sm'
                 : 'border-gray-200 dark:border-gray-700 sm:border-transparent bg-white sm:bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 sm:hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -768,7 +802,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
 
         {/* Collapsible Advanced Filters Grid */}
         {showAdvanced && (
-          <div className="bg-gray-50/50 dark:bg-gray-900/30 border border-gray-200/60 dark:border-gray-800 rounded-lg p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 animate-scale-in max-h-[45vh] overflow-y-auto overscroll-contain">
+          <div className="lg:hidden bg-gray-50/50 dark:bg-gray-900/30 border border-gray-200/60 dark:border-gray-800 rounded-lg p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 animate-scale-in max-h-[45vh] overflow-y-auto overscroll-contain">
             {/* Stage Filter */}
             <div className="flex flex-col">
               <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1 font-jakarta">Funding Stage</label>
@@ -889,10 +923,24 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
       </BottomSheet>
 
       <h2 className="sr-only">Startup results</h2>
+      {/* Desktop: filters in a column beside the results. Phones and tablets keep the Filters button and sheet.
+          lg:!mt-1: the sticky bar already ends in padding, so only a small step down to the filters and cards. */}
+      <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-8 lg:!mt-1">
+      {isDesktop && (
+        <StartupFilterSidebar
+          groups={sidebarGroups}
+          facets={facets}
+          onChange={onSidebarChange}
+          onClearAll={clearSearch}
+          activeCount={activeFiltersCount}
+          top={bar.headerOffset + barHeight + 12}
+        />
+      )}
+      <div className="min-w-0 space-y-3 sm:space-y-5">
       {/* ── Grid ── */}
       {loading && startups.length === 0 ? (
         /* Skeleton loading — matches card layout exactly */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3">
           {[1, 2, 3, 4, 5, 6].map(i => (
             <div key={i} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4 sm:p-5 animate-pulse">
               {/* Header: logo + name */}
@@ -952,7 +1000,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
           </div>
         </div>
       ) : (
-        <div className={`${viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3' : 'flex flex-col gap-1.5 sm:gap-2'} transition-opacity duration-150 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
+        <div className={`${viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-3' : 'flex flex-col gap-1.5 sm:gap-2'} transition-opacity duration-150 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
           {startups.map(s => viewMode === 'list' ? (
             /* ── List View Card ── */
             <IntentLink key={s.slug} href={`/startups/${s.slug}`} className="group">
@@ -974,10 +1022,10 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
                     <h3 className="font-sora font-semibold sm:font-bold text-[15px] sm:text-sm text-navy dark:text-white group-hover:text-brand transition-colors truncate">{s.name}</h3>
                     {s.isVerified && <VerifiedBadge size="sm" />}
                     {isNewStartup(s.foundedYear) && (
-                      <span className="shrink-0 text-[9px] font-bold font-jakarta bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded uppercase tracking-wide leading-none">New</span>
+                      <span className="shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-700 dark:text-emerald-400 font-jakarta">New</span>
                     )}
                     {s.isFeatured && (
-                      <span className="shrink-0 text-[8px] font-bold font-jakarta bg-gradient-to-r from-red-500 to-rose-600 text-white px-1.5 py-px rounded uppercase tracking-wide leading-none">Featured</span>
+                      <span className="shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand font-jakarta">Featured</span>
                     )}
                   </div>
                   <p className="text-gray-500 dark:text-gray-400 text-[13px] sm:text-xs font-jakarta line-clamp-1 mt-0.5">{s.tagline}</p>
@@ -1026,9 +1074,9 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
               <div className="relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3.5 sm:p-5 active:bg-gray-50 dark:active:bg-gray-800/60 sm:active:bg-white sm:dark:active:bg-gray-900 hover:shadow-xl hover:border-brand/30 dark:hover:border-brand/30 transition-all duration-300 h-full flex flex-col">
                 {/* Featured ribbon */}
                 {s.isFeatured && (
-                  <div className="absolute -top-px -right-px bg-gradient-to-r from-red-500 to-rose-600 text-white text-[9px] font-bold font-jakarta uppercase tracking-wider px-2 py-px rounded-bl-md rounded-tr-xl">
+                  <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand font-jakarta">
                     Featured
-                  </div>
+                  </span>
                 )}
 
                 {/* Header Section */}
@@ -1043,12 +1091,12 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
                     </div>
                   </div>
 
-                  <div className="flex-1 min-w-0">
+                  <div className={`flex-1 min-w-0 ${s.isFeatured ? 'pr-14' : ''}`}>
                     <div className="flex items-center gap-1.5 mb-0.5">
                       <h3 className="font-sora font-semibold sm:font-extrabold text-[15px] sm:text-base text-navy dark:text-white group-hover:text-brand transition-colors truncate">{s.name}</h3>
                       {s.isVerified && <VerifiedBadge size="sm" />}
                       {isNewStartup(s.foundedYear) && (
-                        <span className="shrink-0 text-[9px] font-bold font-jakarta bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded uppercase tracking-wide leading-none">New</span>
+                        <span className="shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-emerald-700 dark:text-emerald-400 font-jakarta">New</span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 text-xs sm:text-[11px] text-gray-500 dark:text-gray-400 font-jakarta">
@@ -1111,6 +1159,8 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
           <Loader2 className="w-5 h-5 text-brand animate-spin" />
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

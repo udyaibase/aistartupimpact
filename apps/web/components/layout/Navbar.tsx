@@ -4,7 +4,10 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Users, Star, Briefcase, CalendarDays, Globe, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard } from 'lucide-react';
+import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Briefcase, CalendarDays, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid, PenLine } from 'lucide-react';
+import { CookieSettingsLink } from '@/components/CookieConsent';
+import { DPIIT_CERTIFICATE_URL } from '@/components/layout/Footer';
+import BottomSheet from '@/components/ui/BottomSheet';
 import { useTheme } from '@/components/ThemeProvider';
 import { useUser } from '@/components/UserProvider';
 import SearchOverlay from './SearchOverlay';
@@ -29,26 +32,48 @@ const mobileNav = [
   { label: 'Stories', href: '/stories', icon: BookOpen },
   { label: 'Tools', href: '/tools', icon: Wrench },
   { label: 'Startups', href: '/startups', icon: Building2 },
-  { label: 'Funding', href: '/funding', icon: TrendingUp },
 ];
 
-const mobileMenuNav = [
-  { label: 'Home', href: '/', icon: Home },
-  { label: 'Founder Stories', href: '/stories', icon: BookOpen },
-  { label: 'AI Tools', href: '/tools', icon: Wrench },
-  { label: 'AI Startups', href: '/startups', icon: Building2 },
-  { label: 'AI Jobs', href: '/jobs', icon: Briefcase },
-  { label: 'Events', href: '/events', icon: CalendarDays },
-  { label: 'Funding', href: '/funding', icon: TrendingUp },
-  { label: 'India AI', href: '/india-ai', icon: Globe },
+/** Behind "More" at the right end of the phone tab bar. */
+const mobileMoreNav = [
+  { label: 'AI Jobs', href: '/jobs', icon: Briefcase, hint: 'Roles at AI startups' },
+  { label: 'AI Events', href: '/events', icon: CalendarDays, hint: 'Meetups, conferences and hackathons' },
+  { label: 'AI News', href: '/news', icon: Newspaper, hint: 'What happened in Indian AI' },
+  { label: 'India AI', href: '/india-ai', icon: Flag, hint: 'Cities, policy and the ecosystem' },
+  { label: 'Opinions', href: '/opinions', icon: PenLine, hint: 'Views from founders and investors' },
+  { label: 'Funding', href: '/funding', icon: TrendingUp, hint: 'Latest funding rounds' },
 ];
 
-const mobileMenuSecondary = [
-  { label: 'Submit Your Startup', href: '/submit-startup', icon: Rocket },
-  { label: 'Submit AI Tool', href: '/submit-tool', icon: Wrench },
-  { label: 'Newsletter', href: '/newsletter', icon: Mail },
-  { label: 'About Us', href: '/about', icon: Info },
-  { label: 'Contact', href: '/contact', icon: Mail },
+/**
+ * The top-right menu on phones and tablets: only the main actions. The pages are in the bottom bar and its More
+ * sheet; everything else (partner sign-ins, support, the other policies) is in the website footer.
+ */
+const mobileMenuGroups: { title: string; links: { label: string; href: string; icon: typeof Home }[] }[] = [
+  {
+    title: 'Get listed',
+    links: [
+      { label: 'Submit your startup', href: '/submit-startup', icon: Rocket },
+      { label: 'Submit an AI tool', href: '/submit-tool', icon: Wrench },
+      { label: 'Post a job', href: '/employer/signup', icon: Briefcase },
+      { label: 'Host an event', href: '/organizer/signup', icon: CalendarDays },
+    ],
+  },
+  {
+    title: 'Udyaibase',
+    links: [
+      { label: 'Newsletter', href: '/newsletter', icon: Mail },
+      { label: 'About us', href: '/about', icon: Info },
+      { label: 'Careers', href: '/careers', icon: Briefcase },
+      { label: 'Contact', href: '/contact', icon: Mail },
+    ],
+  },
+];
+
+/** Kept one tap away on every page: the privacy notice (which holds the grievance officer), terms and cookies. */
+const mobileMenuLegal = [
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
+  { label: 'Cookie policy', href: '/cookie-policy' },
 ];
 
 export default function Navbar() {
@@ -57,6 +82,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const { user, loading, likelySignedIn, refreshSession } = useUser();
   // Pages are cached for everyone, so sign-in state is only known in the browser: until the session
@@ -128,7 +154,8 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const hideTabBar = tabBarHidden && !mobileOpen && !searchOpen;
+  const hideTabBar = tabBarHidden && !mobileOpen && !searchOpen && !moreOpen;
+  const moreActive = mobileMoreNav.some((item) => pathname?.startsWith(item.href));
 
   // Things that sit just above the tab bar follow it down (see --bottom-nav-h in globals.css).
   useEffect(() => {
@@ -174,14 +201,14 @@ export default function Navbar() {
             </Link>
 
             {/* Desktop Nav — hidden on mobile */}
-            <nav className="hidden lg:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center xl:gap-1">
               {mainNav.map((item) => {
                 const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
                 return (
                   <Link
                     key={item.label}
                     href={item.href}
-                    className={`px-3 py-2 text-sm font-jakarta font-medium rounded-lg transition-colors ${isActive
+                    className={`px-2 xl:px-3 py-2 whitespace-nowrap text-sm font-jakarta font-medium rounded-lg transition-colors ${isActive
                       ? 'text-brand'
                       : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'
                       }`}
@@ -250,7 +277,7 @@ export default function Navbar() {
               ) : showSignIn ? (
                 <button
                   onClick={() => setSignInModalOpen(true)}
-                  className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-md"
+                  className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2 whitespace-nowrap rounded-lg font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-md"
                 >
                   Sign In
                 </button>
@@ -364,46 +391,64 @@ export default function Navbar() {
                 <div className="my-2 mx-4 border-t border-gray-100 dark:border-gray-800" />
               </>
             )}
-            {/* Main Navigation */}
-            <div className="px-2">
-              {mobileMenuNav.map((item) => {
-                const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname?.startsWith(item.href + '/');
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium transition-colors ${isActive
-                      ? 'bg-brand/8 text-brand'
-                      : 'text-gray-700 dark:text-gray-300 active:bg-gray-100 dark:active:bg-gray-800'
-                    }`}
-                  >
-                    <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand' : 'text-gray-400 dark:text-gray-500'}`} />
-                    {item.label}
-                  </Link>
-                );
-              })}
+            {/* The pages themselves are in the bottom bar; this menu holds the rest. */}
+            {mobileMenuGroups.map((group, gi) => (
+              <div key={group.title} className={gi > 0 ? 'mt-1 px-2' : 'px-2'}>
+                <p className="px-3 py-1.5 text-[10px] font-jakarta font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{group.title}</p>
+                {group.links.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium transition-colors ${isActive
+                        ? 'bg-brand/8 text-brand'
+                        : 'text-gray-700 dark:text-gray-300 active:bg-gray-100 dark:active:bg-gray-800'
+                      }`}
+                    >
+                      <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand' : 'text-gray-400 dark:text-gray-500'}`} aria-hidden />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+
+            {/* Privacy, terms and cookie settings stay one tap from every page. */}
+            <div className="mt-2 mx-4 border-t border-gray-100 dark:border-gray-800 pt-2 pb-2">
+              <ul className="flex flex-wrap gap-x-3 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
+                {mobileMenuLegal.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} onClick={() => setMobileOpen(false)} className="inline-flex min-h-[36px] items-center hover:text-brand">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+                <li>
+                  <CookieSettingsLink className="inline-flex min-h-[36px] items-center hover:text-brand" />
+                </li>
+              </ul>
+              {/* Government recognition: DPIIT links to its certificate; MSME has no public certificate URL yet. */}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href={DPIIT_CERTIFICATE_URL} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-md border border-gray-200 dark:border-gray-800 px-2.5 py-1.5 hover:border-gray-300 dark:hover:border-gray-700">
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-[#FF9933] via-white to-[#138808] ring-1 ring-gray-200 dark:ring-gray-700" aria-hidden />
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">DPIIT Recognised</span>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Startup India</span>
+                  </span>
+                </a>
+                <div className="inline-flex items-center gap-2 rounded-md border border-gray-200 dark:border-gray-800 px-2.5 py-1.5">
+                  <span className="h-2 w-2 rounded-full bg-gradient-to-br from-blue-500 to-sky-400" aria-hidden />
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">MSME Registered</span>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Udyam</span>
+                  </span>
+                </div>
+              </div>
             </div>
-
-            {/* Divider */}
-            <div className="my-2 mx-4 border-t border-gray-100 dark:border-gray-800" />
-
-            {/* Secondary links */}
-            <div className="px-2">
-              <p className="px-3 py-1.5 text-[10px] font-jakarta font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">More</p>
-              {mobileMenuSecondary.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-jakarta font-medium text-gray-600 dark:text-gray-400 active:bg-gray-100 dark:active:bg-gray-800 transition-colors"
-                >
-                  <item.icon className="w-[18px] h-[18px] shrink-0 text-gray-400 dark:text-gray-500" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-
           </nav>
 
           {/* Footer actions — pinned at bottom */}
@@ -454,8 +499,51 @@ export default function Navbar() {
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            className={`relative flex flex-col items-center justify-center gap-1 px-4 min-w-[60px] min-h-[44px] active:scale-90 transition-transform ${moreActive || moreOpen
+              ? 'text-brand'
+              : 'text-gray-400 dark:text-gray-500'
+            }`}
+          >
+            {moreActive && (
+              <span className="absolute top-0 left-0 right-0 h-[4px] bg-brand rounded-b-sm" />
+            )}
+            <LayoutGrid className={`w-5 h-5 ${moreActive ? 'stroke-[2.5]' : ''}`} aria-hidden />
+            <span className="text-xs font-semibold font-jakarta">More</span>
+          </button>
         </div>
       </nav>
+
+      <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          {mobileMoreNav.map((item) => {
+            const isActive = pathname?.startsWith(item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="flex min-h-[56px] items-center gap-3 py-2.5"
+                >
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isActive ? 'bg-brand/10 text-brand' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'}`}>
+                    <item.icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[15px] font-semibold font-jakarta ${isActive ? 'text-brand' : 'text-navy dark:text-white'}`}>{item.label}</span>
+                    <span className="block truncate text-xs text-gray-500 dark:text-gray-400 font-jakarta">{item.hint}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </BottomSheet>
     </>
   );
 }

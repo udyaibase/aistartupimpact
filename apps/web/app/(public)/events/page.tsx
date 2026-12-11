@@ -46,10 +46,10 @@ async function getEventCount() {
 
 // Rendered without the URL's filters so the page can be cached; EventsBrowser applies them after load.
 export default async function EventsPage() {
-  const [events, totalUpcoming] = await Promise.all([
+  const [{ events, total: listTotal }, totalUpcoming] = await Promise.all([
     searchEvents({}).catch((e) => {
       console.error("events list error:", e);
-      return [];
+      return { events: [] as Record<string, unknown>[], total: 0 as number | null };
     }),
     getEventCount(),
   ]);
@@ -116,7 +116,7 @@ export default async function EventsPage() {
       </StickySearchBar>
 
       {/* Main layout: sidebar + events */}
-      <EventsBrowser initialEvents={events as any}>
+      <EventsBrowser initialEvents={events as any} initialTotal={listTotal ?? events.length}>
         {/* Event Alert CTA */}
         <div id="event-alert" className="mt-10 rounded-xl bg-gray-900 dark:bg-gray-800 px-6 py-4 sm:px-8 sm:py-5 scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

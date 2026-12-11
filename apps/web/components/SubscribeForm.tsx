@@ -147,7 +147,7 @@ export default function SubscribeForm({ buttonText = 'Subscribe', source = 'webs
           onFocus={human.arm}
           required
           disabled={loading}
-          className={`flex-1 px-4 rounded-lg font-jakarta text-sm disabled:opacity-50 focus:outline-none ${onDark ? 'min-w-0 px-1 py-2.5 bg-transparent border-0 text-white placeholder:text-white/40' : source === 'jobs-alert' || source === 'events-alert' ? 'py-2.5 bg-gray-800 dark:bg-gray-800 border border-gray-700 text-white placeholder:text-gray-400 focus:border-gray-500' :'py-3 min-h-[44px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-navy dark:text-white placeholder:text-gray-400 focus:border-brand'}`}
+          className={`flex-1 px-4 ${source === 'sidebar' ? 'rounded-md' : 'rounded-lg'} font-jakarta text-sm disabled:opacity-50 focus:outline-none ${onDark ? 'min-w-0 px-1 py-2.5 bg-transparent border-0 text-white placeholder:text-white/40' : source === 'jobs-alert' || source === 'events-alert' ? 'py-2.5 bg-gray-800 dark:bg-gray-800 border border-gray-700 text-white placeholder:text-gray-400 focus:border-gray-500' :'py-3 min-h-[44px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-navy dark:text-white placeholder:text-gray-400 focus:border-brand'}`}
         />
         <button
           type="submit"
@@ -156,7 +156,7 @@ export default function SubscribeForm({ buttonText = 'Subscribe', source = 'webs
             ? `group !rounded-lg whitespace-nowrap text-sm font-semibold flex items-center justify-center gap-1.5 sm:min-w-[118px] px-4 sm:px-5 py-2.5 transition-all duration-300 motion-reduce:transition-none ${isValid
               ? 'btn-brand shadow-[0_6px_20px_-6px_rgba(239,68,68,0.6)]'
               : 'bg-[color:color-mix(in_srgb,var(--brand-color)_28%,transparent)] text-white/60 cursor-not-allowed'}`
-            : `${source === 'sidebar' ? 'btn-brand-outline' : 'btn-brand'} whitespace-nowrap text-sm flex items-center justify-center gap-2 min-w-[120px] disabled:opacity-50`}
+            : `${source === 'sidebar' ? 'btn-brand-outline !rounded-md' : 'btn-brand'} whitespace-nowrap text-sm flex items-center justify-center gap-2 min-w-[120px] disabled:opacity-50`}
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
             <>

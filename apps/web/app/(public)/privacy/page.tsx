@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { NOTICE_LANGUAGES } from './notice-translations';
+import LanguagePicker from './LanguagePicker';
 export default function PrivacyPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -7,13 +7,8 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <div className="prose prose-sm dark:prose-invert prose-blue max-w-none">
-        <p className="text-sm text-gray-500 mb-2"><strong>Last updated:</strong> December 10, 2026 · <Link href="/privacy/request">Make a data request</Link></p>
-        <p className="text-sm text-gray-500 mb-8">
-          Read a summary in your language:{' '}
-          {NOTICE_LANGUAGES.map((l, i) => (
-            <span key={l.code}>{i > 0 && ' · '}<a href={`/privacy/${l.code}`} lang={l.code}>{l.name}</a></span>
-          ))}
-        </p>
+        <p className="text-sm text-gray-500 mb-4"><strong>Last updated:</strong> December 10, 2026 · <Link href="/privacy/request">Make a data request</Link></p>
+        <LanguagePicker current="en" />
 
         <p>
           Welcome to Udyaibase. This Privacy Policy explains how <strong>Udyaibase</strong> (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;) collects, uses, stores, and protects the personal data of users (&quot;you&quot;, &quot;your&quot;) when you use our website, newsletters, directories, event platform, job board, and related services (collectively, the &quot;Services&quot;).

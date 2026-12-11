@@ -5,7 +5,7 @@ import { cleanTimeZone, eventInstant } from '@/lib/events/zoned-time';
 import BookmarkButton from '@/components/BookmarkButton';
 import { useState, useMemo, useEffect } from 'react';
 import IntentLink from '@/components/IntentLink';
-import { Calendar, MapPin, Video, Users, Clock, ExternalLink, BadgeCheck } from 'lucide-react';
+import { Calendar, MapPin, Video, Users, Clock, ExternalLink, BadgeCheck, Loader2 } from 'lucide-react';
 
 const PAGE_SIZE = 15;
 
@@ -266,20 +266,25 @@ function EventCard({ event, now }: { event: Event; now: Date | null }) {
 }
 
 interface EventListClientProps {
+  /** The events loaded so far. */
   events: Event[];
+  /** How many match in all. */
   total: number;
+  /** Fetches the next batch. */
+  onLoadMore: () => void;
+  loadingMore?: boolean;
+  /** The last "Show more" failed. */
+  failed?: boolean;
 }
 
-export default function EventListClient({ events, total }: EventListClientProps) {
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+export default function EventListClient({ events, total, onLoadMore, loadingMore = false, failed = false }: EventListClientProps) {
   const now = useNow();
-  const visibleEvents = useMemo(() => events.slice(0, visibleCount), [events, visibleCount]);
-  const hasMore = visibleCount < events.length;
+  const hasMore = events.length < total;
 
   return (
     <>
       <div className="space-y-3">
-        {visibleEvents.map((event) => (
+        {events.map((event) => (
           <EventCard key={event.id} event={event} now={now} />
         ))}
       </div>
@@ -287,13 +292,15 @@ export default function EventListClient({ events, total }: EventListClientProps)
       {hasMore && (
         <div className="text-center mt-6">
           <button
-            onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
-            className="px-8 py-3 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-semibold font-jakarta text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            onClick={onLoadMore}
+            disabled={loadingMore}
+            className="inline-flex items-center gap-2 px-8 py-3 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-semibold font-jakarta text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-60"
           >
-            Show more events
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
+            {failed ? "Couldn't load more. Try again" : 'Show more events'}
           </button>
           <p className="text-xs text-gray-400 font-jakarta mt-2">
-            Showing {visibleEvents.length} of {total} events
+            Showing {events.length} of {total} events
           </p>
         </div>
       )}

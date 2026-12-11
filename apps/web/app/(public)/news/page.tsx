@@ -2,8 +2,9 @@ import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { ArrowUpRight } from 'lucide-react';
-import { getArticlesDirect, getActiveCreativeForZone, getArticleCategoriesDirect } from '@/lib/db';
-import { generateCollectionPageSchema, generateItemListSchema, generateBreadcrumbSchema, NEWS_EDITORIAL_TYPES } from '@/lib/seo';
+import { getActiveCreativeForZone, getArticleCategoriesDirect } from '@/lib/db';
+import { ARTICLE_PAGE_SIZE, articleFacets, listArticles } from '@/lib/articles/list';
+import { generateCollectionPageSchema, generateItemListSchema, generateBreadcrumbSchema } from '@/lib/seo';
 import ArticlesListClient from '@/components/ArticlesListClient';
 import SubscribeForm from '@/components/SubscribeForm';
 import EmptyState from '@/components/ui/EmptyState';
@@ -36,13 +37,17 @@ const formatDate = (d: string) =>
 export const revalidate = 300;
 
 export default async function NewsPage() {
-  const [articles, inArticleAd, categories] = await Promise.all([
-    getArticlesDirect({ types: NEWS_EDITORIAL_TYPES, limit: 100 }) as Promise<any[]>,
+  // Only the first page goes with the page; "Load more" and the filters fetch the rest.
+  const [first, facets, inArticleAd, categories] = await Promise.all([
+    listArticles('news', {}, { limit: ARTICLE_PAGE_SIZE }).catch((e) => {
+      console.error('[news] list', e);
+      return { items: [] as Record<string, any>[], total: 0 };
+    }),
+    articleFacets('news').catch((e) => { console.error('[news] facets', e); return []; }),
     getActiveCreativeForZone('A1_IN_ARTICLE'),
     getArticleCategoriesDirect(),
   ]);
-  const allArticles = articles || [];
-  const featured = allArticles.filter((a) => a.isFeatured).slice(0, 2);
+  const allArticles = first.items;
 
   const siteUrl = 'https://udyaibase.com';
 
@@ -59,7 +64,7 @@ export default async function NewsPage() {
           name: 'Latest AI News Articles',
           description: 'Most recent AI startup news from India and around the world.',
           url: `${siteUrl}/news`,
-          items: allArticles.slice(0, 20).map((a: any, i: number) => ({
+          items: allArticles.map((a: any, i: number) => ({
             position: i + 1,
             name: a.title,
             url: `${siteUrl}/news/${a.slug}`,
@@ -101,7 +106,7 @@ export default async function NewsPage() {
         <div className="flex-1 min-w-0">
           {/* All Articles with filters at top */}
           {allArticles.length > 0 && (
-            <ArticlesListClient articles={allArticles} />
+            <ArticlesListClient initial={{ items: allArticles as any, total: first.total ?? 0 }} facets={facets} />
           )}
         </div>
 

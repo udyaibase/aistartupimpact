@@ -340,7 +340,7 @@ export default async function CityPage(props: CityPageProps) {
 
           <div className="text-center mt-6">
             <Link
-              href={`/startups?city=${city.cityName}`}
+              href={`/startups/all?city=${encodeURIComponent(city.cityName)}`}
               className="inline-flex items-center gap-2 text-brand font-semibold hover:underline"
             >
               View All {city.cityName} Startups
