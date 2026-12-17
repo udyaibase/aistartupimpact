@@ -1,0 +1,1254 @@
+{
+ "about": "Second tool-by-tool check, 17 December 2026: tools that belong in the subcategories added with the standard structure. Read by tool-category-moves.mjs (./scripts/tool-categories.sh second).",
+ "newCategories": [],
+ "moves": [
+  {
+   "slug": "deepmotion",
+   "name": "DeepMotion",
+   "from": "3D, Games & Immersive > 3D Animation",
+   "to": "3D, Games & Immersive > Motion Capture",
+   "sure": true,
+   "why": "Video-to-animation markerless motion capture"
+  },
+  {
+   "slug": "move-ai",
+   "name": "Move AI",
+   "from": "3D, Games & Immersive > 3D Animation",
+   "to": "3D, Games & Immersive > Motion Capture",
+   "sure": true,
+   "why": "Suit-free AI motion capture"
+  },
+  {
+   "slug": "quickmagic",
+   "name": "QuickMagic",
+   "from": "3D, Games & Immersive > 3D Animation",
+   "to": "3D, Games & Immersive > Motion Capture",
+   "sure": true,
+   "why": "Markerless AI mocap from video"
+  },
+  {
+   "slug": "rokoko",
+   "name": "Rokoko",
+   "from": "3D, Games & Immersive > 3D Animation",
+   "to": "3D, Games & Immersive > Motion Capture",
+   "sure": true,
+   "why": "Motion capture suits and AI video mocap"
+  },
+  {
+   "slug": "bitpart-ai",
+   "name": "Bitpart AI",
+   "from": "3D, Games & Immersive > Game Development",
+   "to": "3D, Games & Immersive > Virtual Characters & NPCs",
+   "sure": true,
+   "why": "Authoring tool for AI-driven game NPCs"
+  },
+  {
+   "slug": "convai",
+   "name": "Convai",
+   "from": "3D, Games & Immersive > Game Development",
+   "to": "3D, Games & Immersive > Virtual Characters & NPCs",
+   "sure": true,
+   "why": "Conversational AI characters for games and 3D worlds"
+  },
+  {
+   "slug": "ascn",
+   "name": "Ascn",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "No-code platform to build and schedule agents"
+  },
+  {
+   "slug": "creao-ai",
+   "name": "CREAO AI",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": false,
+   "why": "Describe a task, get your own agent built"
+  },
+  {
+   "slug": "gooey-ai",
+   "name": "Gooey.AI",
+   "from": "AI Infrastructure & Models > LLM Orchestration & RAG",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": false,
+   "why": "Low-code platform to build and deploy agents"
+  },
+  {
+   "slug": "haiva",
+   "name": "Haiva",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "Platform to build governed AI agents"
+  },
+  {
+   "slug": "humbot",
+   "name": "HumBot",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "Platform to build, run, govern AI agents"
+  },
+  {
+   "slug": "ondemand",
+   "name": "OnDemand",
+   "from": "AI Agents & Automation > Multi-Agent Frameworks",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": false,
+   "why": "Platform to build, chain, deploy agents"
+  },
+  {
+   "slug": "relevance-ai",
+   "name": "Relevance AI",
+   "from": "AI Agents & Automation > Multi-Agent Frameworks",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "No-code platform for building AI agent teams"
+  },
+  {
+   "slug": "textcortex",
+   "name": "TextCortex",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "No-code platform to build and deploy agents"
+  },
+  {
+   "slug": "timbal-ai",
+   "name": "Timbal AI",
+   "from": "AI Infrastructure & Models > LLM Orchestration & RAG",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "Stack to build, govern, ship AI agents"
+  },
+  {
+   "slug": "vapi",
+   "name": "Vapi",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "Developer platform for building voice agents"
+  },
+  {
+   "slug": "zbrain",
+   "name": "ZBrain",
+   "from": "AI Infrastructure & Models > AI Safety & Guardrails",
+   "to": "AI Agents & Automation > Agent Builders & Platforms",
+   "sure": true,
+   "why": "Enterprise platform to build and govern agents"
+  },
+  {
+   "slug": "adept",
+   "name": "Adept",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Browser & Computer-Use Agents",
+   "sure": true,
+   "why": "Agents that read the screen and use web software"
+  },
+  {
+   "slug": "incredible",
+   "name": "Incredible",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Browser & Computer-Use Agents",
+   "sure": true,
+   "why": "Desktop agents that operate apps and browser"
+  },
+  {
+   "slug": "minion-ai",
+   "name": "Minion AI",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "AI Agents & Automation > Browser & Computer-Use Agents",
+   "sure": false,
+   "why": "Agent that operated a web browser"
+  },
+  {
+   "slug": "customgpt-ai",
+   "name": "CustomGPT.Ai",
+   "from": "Customer Support > Customer Support Chatbots",
+   "to": "AI Assistants & Chat > Custom Assistant & GPT Builders",
+   "sure": true,
+   "why": "No-code builder of assistants answering from your own content"
+  },
+  {
+   "slug": "pmfm-ai",
+   "name": "Pmfm.ai",
+   "from": "Code & Development > No-Code App Builders",
+   "to": "AI Assistants & Chat > Custom Assistant & GPT Builders",
+   "sure": true,
+   "why": "Build and sell your own AI assistants without code"
+  },
+  {
+   "slug": "raggenie",
+   "name": "RAGGENIE",
+   "from": "AI Infrastructure & Models > LLM Orchestration & RAG",
+   "to": "AI Assistants & Chat > Custom Assistant & GPT Builders",
+   "sure": false,
+   "why": "Low-code builder for chatbots on your data"
+  },
+  {
+   "slug": "flot-ai",
+   "name": "Flot AI",
+   "from": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "to": "AI Assistants & Chat > Desktop & Mobile AI Apps",
+   "sure": false,
+   "why": "Desktop AI copilot working in any app"
+  },
+  {
+   "slug": "helper",
+   "name": "Helper",
+   "from": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "to": "AI Assistants & Chat > Desktop & Mobile AI Apps",
+   "sure": false,
+   "why": "Desktop hotkey AI assistant inside any app"
+  },
+  {
+   "slug": "aicogni",
+   "name": "AiCogni",
+   "from": "AI Assistants & Chat > General AI Assistants",
+   "to": "AI Assistants & Chat > Voice Assistants",
+   "sure": true,
+   "why": "Voice-first assistant for Android and WearOS"
+  },
+  {
+   "slug": "krutrim",
+   "name": "Krutrim AI",
+   "from": "AI Infrastructure & Models > AI Deployment & Serving",
+   "to": "AI Infrastructure & Models > GPU & Compute",
+   "sure": true,
+   "why": "AI cloud offering GPU compute"
+  },
+  {
+   "slug": "lambda",
+   "name": "Lambda",
+   "from": "AI Infrastructure & Models > AI Deployment & Serving",
+   "to": "AI Infrastructure & Models > GPU & Compute",
+   "sure": true,
+   "why": "GPU cloud for AI training and inference"
+  },
+  {
+   "slug": "mimicpc",
+   "name": "MimicPC",
+   "from": "AI Infrastructure & Models > AI Deployment & Serving",
+   "to": "AI Infrastructure & Models > GPU & Compute",
+   "sure": false,
+   "why": "Cloud GPUs for running open-source AI apps"
+  },
+  {
+   "slug": "novita-ai",
+   "name": "Novita AI",
+   "from": "AI Infrastructure & Models > AI Deployment & Serving",
+   "to": "AI Infrastructure & Models > GPU & Compute",
+   "sure": false,
+   "why": "Cloud for GPU compute and open-model inference"
+  },
+  {
+   "slug": "base-compute",
+   "name": "Base Compute",
+   "from": "AI Infrastructure & Models > AI Deployment & Serving",
+   "to": "AI Infrastructure & Models > On-Device & Local AI",
+   "sure": false,
+   "why": "Runs agents and LLMs on hardware you own"
+  },
+  {
+   "slug": "liquid-ai",
+   "name": "Liquid AI",
+   "from": "AI Infrastructure & Models > AI Models & APIs",
+   "to": "AI Infrastructure & Models > On-Device & Local AI",
+   "sure": true,
+   "why": "Compact models built to run on-device"
+  },
+  {
+   "slug": "lm-studio",
+   "name": "LM Studio",
+   "from": "AI Infrastructure & Models > AI Models & APIs",
+   "to": "AI Infrastructure & Models > On-Device & Local AI",
+   "sure": true,
+   "why": "Runs open-weight models on your own computer"
+  },
+  {
+   "slug": "lancedb",
+   "name": "LanceDB",
+   "from": "Code & Development > Database & Backend Tools",
+   "to": "AI Infrastructure & Models > Vector Databases & Retrieval",
+   "sure": true,
+   "why": "Open-source vector database"
+  },
+  {
+   "slug": "pinecone",
+   "name": "Pinecone",
+   "from": "Code & Development > Database & Backend Tools",
+   "to": "AI Infrastructure & Models > Vector Databases & Retrieval",
+   "sure": true,
+   "why": "Managed vector database"
+  },
+  {
+   "slug": "aqua-voice",
+   "name": "Aqua Voice",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Hold-key voice typing into any app"
+  },
+  {
+   "slug": "novavoice",
+   "name": "NovaVoice",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": false,
+   "why": "Desktop voice dictation layer with extras"
+  },
+  {
+   "slug": "openwhispr",
+   "name": "OpenWhispr",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Open-source dictation typing into any app"
+  },
+  {
+   "slug": "solo-voice",
+   "name": "Solo Voice",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "On-device voice dictation for Apple devices"
+  },
+  {
+   "slug": "superwhisper",
+   "name": "Superwhisper",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "System-wide AI dictation app"
+  },
+  {
+   "slug": "typeless",
+   "name": "Typeless",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Voice typing in any app"
+  },
+  {
+   "slug": "willow-voice",
+   "name": "Willow Voice",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Speak instead of type in any app"
+  },
+  {
+   "slug": "wispr-flow",
+   "name": "Wispr Flow",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Voice dictation into any app"
+  },
+  {
+   "slug": "zavi-ai",
+   "name": "Zavi AI",
+   "from": "Audio, Voice & Music > Speech-to-Text & Transcription",
+   "to": "Audio, Voice & Music > Dictation & Voice Typing",
+   "sure": true,
+   "why": "Speak in any app to get typed text"
+  },
+  {
+   "slug": "agent-space",
+   "name": "Agent.Space",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Shared workspace for running coding agents"
+  },
+  {
+   "slug": "buddylist",
+   "name": "buddylist",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Manager for multiple coding agents"
+  },
+  {
+   "slug": "claude-code",
+   "name": "Claude Code",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Agentic coding tool editing the repo itself"
+  },
+  {
+   "slug": "cline",
+   "name": "Cline",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Open-source autonomous coding agent"
+  },
+  {
+   "slug": "codegen",
+   "name": "Codegen",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Coding agent turning tasks into code changes"
+  },
+  {
+   "slug": "codex",
+   "name": "Codex",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "OpenAI's coding agent"
+  },
+  {
+   "slug": "cursor",
+   "name": "Cursor",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Agentic code editor working across the repo"
+  },
+  {
+   "slug": "devin",
+   "name": "Devin",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Autonomous AI software engineer"
+  },
+  {
+   "slug": "ellipsis",
+   "name": "Ellipsis",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Managed cloud for running coding agents"
+  },
+  {
+   "slug": "factory",
+   "name": "Factory",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Autonomous coding agents that ship software"
+  },
+  {
+   "slug": "kiro",
+   "name": "Kiro",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "AWS agentic coding system"
+  },
+  {
+   "slug": "nimbalyst",
+   "name": "Nimbalyst",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Workspace to steer Claude Code and Codex sessions"
+  },
+  {
+   "slug": "opentaskai",
+   "name": "OpenTaskAI",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Cloud home for running coding agents"
+  },
+  {
+   "slug": "orca",
+   "name": "Orca",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Workspace for running many coding agents"
+  },
+  {
+   "slug": "parallel-code",
+   "name": "Parallel Code",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Runs several coding agents in git worktrees"
+  },
+  {
+   "slug": "reason",
+   "name": "Reason",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Coding agent that ships pull requests"
+  },
+  {
+   "slug": "stagewise",
+   "name": "stagewise",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Agentic IDE where agents see the running app"
+  },
+  {
+   "slug": "traeai",
+   "name": "TraeAI",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "AI-native IDE with coding agents"
+  },
+  {
+   "slug": "traycer",
+   "name": "Traycer",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": false,
+   "why": "Workspace to run multiple coding agents"
+  },
+  {
+   "slug": "verdent",
+   "name": "Verdent",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Agentic coding suite with parallel sub-agents"
+  },
+  {
+   "slug": "zencoder",
+   "name": "Zencoder",
+   "from": "Code & Development > Code Generation & Completion",
+   "to": "Code & Development > AI Coding Agents",
+   "sure": true,
+   "why": "Agents that plan, write, test, review code"
+  },
+  {
+   "slug": "antworks",
+   "name": "AntWorks",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "IDP for handwritten and unstructured documents"
+  },
+  {
+   "slug": "base64-ai",
+   "name": "Base64.ai",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Document-to-JSON extraction API"
+  },
+  {
+   "slug": "bluesheets",
+   "name": "Bluesheets",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Turns messy business files into validated data"
+  },
+  {
+   "slug": "mike-sadofyev",
+   "name": "Datatera.ai",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Documents into validated structured data"
+  },
+  {
+   "slug": "evolution-ai",
+   "name": "Evolution AI",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Extracts data from PDFs, invoices, bank statements"
+  },
+  {
+   "slug": "greta",
+   "name": "Greta",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": false,
+   "why": "Turns business documents into structured, audit-ready data"
+  },
+  {
+   "slug": "hyperscience",
+   "name": "Hyperscience",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Enterprise IDP platform"
+  },
+  {
+   "slug": "Lido",
+   "name": "Lido",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Invoices and scans into spreadsheet data"
+  },
+  {
+   "slug": "nanonets",
+   "name": "Nanonets",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Document data extraction into ERPs and CRMs"
+  },
+  {
+   "slug": "parseur",
+   "name": "Parseur",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Email and PDF data extraction"
+  },
+  {
+   "slug": "parsio",
+   "name": "Parsio",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Extracts structured data from emails, PDFs, scans"
+  },
+  {
+   "slug": "procys",
+   "name": "Procys",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "OCR extraction from invoices, receipts, IDs"
+  },
+  {
+   "slug": "rossum-ai",
+   "name": "Rossum.ai",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Transactional document extraction into ERP"
+  },
+  {
+   "slug": "sensible-so",
+   "name": "Sensible.so",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "PDFs and scans into validated JSON"
+  },
+  {
+   "slug": "super-ai",
+   "name": "super.AI",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": true,
+   "why": "Document processing and data extraction workflows"
+  },
+  {
+   "slug": "upstage",
+   "name": "Upstage",
+   "from": "AI Infrastructure & Models > AI Models & APIs",
+   "to": "Data & Analytics > Document Data Extraction",
+   "sure": false,
+   "why": "Document parsing and data extraction lead the offering"
+  },
+  {
+   "slug": "ai2sql",
+   "name": "AI2SQL",
+   "from": "Code & Development > Database & Backend Tools",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "Plain English to SQL"
+  },
+  {
+   "slug": "askyourdatabase",
+   "name": "AskYourDatabase",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "Plain-English questions turned into SQL on your database"
+  },
+  {
+   "slug": "chat2db",
+   "name": "Chat2DB",
+   "from": "Code & Development > Database & Backend Tools",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "AI SQL client writing queries from questions"
+  },
+  {
+   "slug": "queryfast",
+   "name": "Queryfast",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "Ask your database in plain English"
+  },
+  {
+   "slug": "sqlai-ai",
+   "name": "SQLAI.ai",
+   "from": "Code & Development > Database & Backend Tools",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "AI that writes and explains SQL queries"
+  },
+  {
+   "slug": "vanna-ai",
+   "name": "Vanna AI",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "Open-source text-to-SQL agent"
+  },
+  {
+   "slug": "wren-ai",
+   "name": "Wren AI",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Data & Analytics > SQL & Database Querying",
+   "sure": true,
+   "why": "Text-to-SQL over business data"
+  },
+  {
+   "slug": "addy-ai",
+   "name": "Addy AI",
+   "from": "Finance & Accounting > Financial Analysis & Modeling",
+   "to": "Finance & Accounting > Banking & Lending",
+   "sure": true,
+   "why": "Mortgage file review for lenders"
+  },
+  {
+   "slug": "cascading-ai",
+   "name": "Cascading AI",
+   "from": "Finance & Accounting > Financial Analysis & Modeling",
+   "to": "Finance & Accounting > Banking & Lending",
+   "sure": true,
+   "why": "Loan origination system for banks"
+  },
+  {
+   "slug": "personetics",
+   "name": "Personetics",
+   "from": "Finance & Accounting > Financial Planning & Advisory",
+   "to": "Finance & Accounting > Banking & Lending",
+   "sure": true,
+   "why": "Customer engagement layer built for banks"
+  },
+  {
+   "slug": "aichangehair",
+   "name": "AIChangeHair",
+   "from": "Image Generation & Editing > Image Editing & Enhancement",
+   "to": "Image Generation & Editing > Virtual Try-On",
+   "sure": false,
+   "why": "Previews haircuts and colours on your own photo"
+  },
+  {
+   "slug": "hairstyleai",
+   "name": "HairstyleAI",
+   "from": "Image Generation & Editing > Photo & Avatar Creation",
+   "to": "Image Generation & Editing > Virtual Try-On",
+   "sure": false,
+   "why": "Tries haircuts on your own face before the salon"
+  },
+  {
+   "slug": "pulpoar",
+   "name": "PulpoAR",
+   "from": "E-Commerce & Retail > Personalization & Recommendations",
+   "to": "Image Generation & Editing > Virtual Try-On",
+   "sure": true,
+   "why": "Virtual makeup, nail and hair try-on"
+  },
+  {
+   "slug": "dairytech-ai",
+   "name": "Dairytech.ai",
+   "from": "E-Commerce & Retail > Inventory & Supply Chain",
+   "to": "Industry Solutions > Agriculture & Farming",
+   "sure": false,
+   "why": "ERP built only for dairies and milk collection"
+  },
+  {
+   "slug": "kissanai",
+   "name": "KissanAI",
+   "from": "AI Agents & Automation > Autonomous AI Agents",
+   "to": "Industry Solutions > Agriculture & Farming",
+   "sure": true,
+   "why": "Agriculture-specific AI models and crop advice"
+  },
+  {
+   "slug": "attentive",
+   "name": "Attentive",
+   "from": "Design & Creative > CAD & Engineering Design",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Takeoffs and estimates for contractors"
+  },
+  {
+   "slug": "briq",
+   "name": "Briq",
+   "from": "AI Agents & Automation > RPA & Process Automation",
+   "to": "Industry Solutions > Construction",
+   "sure": false,
+   "why": "Automation platform built only for construction firms"
+  },
+  {
+   "slug": "buildprompt",
+   "name": "BuildPrompt",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Industry Solutions > Construction",
+   "sure": false,
+   "why": "Project intelligence built only for construction"
+  },
+  {
+   "slug": "civils-ai",
+   "name": "Civils.ai",
+   "from": "Design & Creative > CAD & Engineering Design",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Takeoffs and drawing checks for civil contractors"
+  },
+  {
+   "slug": "mastt",
+   "name": "Mastt",
+   "from": "Productivity & Collaboration > Task & Project Management",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Cost and risk control built for capital construction projects"
+  },
+  {
+   "slug": "openspace",
+   "name": "OpenSpace",
+   "from": "Data & Analytics > Geospatial & Location Analytics",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Jobsite capture and records built for construction"
+  },
+  {
+   "slug": "pelles-ai",
+   "name": "Pelles.ai",
+   "from": "Productivity & Collaboration > File & Document Management",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Construction-only AI reading drawings and specs for trade contractors"
+  },
+  {
+   "slug": "revent",
+   "name": "Revent",
+   "from": "Sales & CRM > Proposal & Quote Generation",
+   "to": "Industry Solutions > Construction",
+   "sure": true,
+   "why": "Roofing blueprint reading and material takeoffs; construction estimating, not sales proposals"
+  },
+  {
+   "slug": "akela-hub",
+   "name": "Halcyon",
+   "from": "Data & Analytics > Market Research & Analysis",
+   "to": "Industry Solutions > Energy & Climate",
+   "sure": false,
+   "why": "Research on energy regulatory filings for energy sector"
+  },
+  {
+   "slug": "jua-ai",
+   "name": "Jua AI",
+   "from": "Data & Analytics > Predictive Analytics",
+   "to": "Industry Solutions > Energy & Climate",
+   "sure": true,
+   "why": "Weather forecasting built for energy markets"
+  },
+  {
+   "slug": "cityswift",
+   "name": "CitySwift",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Industry Solutions > Logistics & Transportation",
+   "sure": true,
+   "why": "Platform built for bus network operations"
+  },
+  {
+   "slug": "gather-ai",
+   "name": "Gather AI",
+   "from": "E-Commerce & Retail > Inventory & Supply Chain",
+   "to": "Industry Solutions > Logistics & Transportation",
+   "sure": false,
+   "why": "Warehouse inventory drones, logistics not retail"
+  },
+  {
+   "slug": "motive",
+   "name": "Motive",
+   "from": "Data & Analytics > Geospatial & Location Analytics",
+   "to": "Industry Solutions > Logistics & Transportation",
+   "sure": true,
+   "why": "Fleet management, dashcams, ELD for trucking fleets"
+  },
+  {
+   "slug": "rekor",
+   "name": "Rekor",
+   "from": "Data & Analytics > Geospatial & Location Analytics",
+   "to": "Industry Solutions > Logistics & Transportation",
+   "sure": false,
+   "why": "Roadway and traffic intelligence for transport agencies"
+  },
+  {
+   "slug": "assemblio",
+   "name": "Assemblio",
+   "from": "Design & Creative > CAD & Engineering Design",
+   "to": "Industry Solutions > Manufacturing & Industrial",
+   "sure": false,
+   "why": "Assembly work instructions for manufacturing"
+  },
+  {
+   "slug": "axion-ray",
+   "name": "Axion Ray",
+   "from": "Data & Analytics > Predictive Analytics",
+   "to": "Industry Solutions > Manufacturing & Industrial",
+   "sure": true,
+   "why": "Quality and defect intelligence for manufacturers"
+  },
+  {
+   "slug": "geminus",
+   "name": "Geminus",
+   "from": "Data & Analytics > Predictive Analytics",
+   "to": "Industry Solutions > Manufacturing & Industrial",
+   "sure": false,
+   "why": "Optimizes industrial assets like refineries"
+  },
+  {
+   "slug": "sorted",
+   "name": "Sorted",
+   "from": "Image Generation & Editing > Image Recognition & OCR",
+   "to": "Industry Solutions > Manufacturing & Industrial",
+   "sure": false,
+   "why": "Sorting robots and audits for recycling plants, not image OCR"
+  },
+  {
+   "slug": "asseti",
+   "name": "Asseti",
+   "from": "Data & Analytics > Geospatial & Location Analytics",
+   "to": "Industry Solutions > Real Estate",
+   "sure": false,
+   "why": "Condition reports for property asset portfolios"
+  },
+  {
+   "slug": "corelogic",
+   "name": "CoreLogic",
+   "from": "Data & Analytics > Geospatial & Location Analytics",
+   "to": "Industry Solutions > Real Estate",
+   "sure": true,
+   "why": "Property data and valuation for real estate"
+  },
+  {
+   "slug": "housecanary",
+   "name": "HouseCanary",
+   "from": "Data & Analytics > Predictive Analytics",
+   "to": "Industry Solutions > Real Estate",
+   "sure": true,
+   "why": "Home valuations and property data"
+  },
+  {
+   "slug": "open-house-ai",
+   "name": "Open House.ai",
+   "from": "Data & Analytics > Predictive Analytics",
+   "to": "Industry Solutions > Real Estate",
+   "sure": false,
+   "why": "Housing demand and pricing for homebuilders"
+  },
+  {
+   "slug": "menuforma",
+   "name": "MenuForma",
+   "from": "E-Commerce & Retail > Storefront & Shop Builders",
+   "to": "Industry Solutions > Restaurants & Food Service",
+   "sure": true,
+   "why": "QR menus and ordering for restaurants"
+  },
+  {
+   "slug": "presto",
+   "name": "Presto",
+   "from": "Customer Support > AI Voice & Phone Agents",
+   "to": "Industry Solutions > Restaurants & Food Service",
+   "sure": false,
+   "why": "Drive-thru order taking built only for restaurant chains"
+  },
+  {
+   "slug": "restogpt-ai",
+   "name": "RestoGPT AI",
+   "from": "E-Commerce & Retail > Storefront & Shop Builders",
+   "to": "Industry Solutions > Restaurants & Food Service",
+   "sure": true,
+   "why": "Online ordering storefront built for restaurants"
+  },
+  {
+   "slug": "subex",
+   "name": "Subex",
+   "from": "Finance & Accounting > Fraud Detection & AML",
+   "to": "Industry Solutions > Telecommunications",
+   "sure": false,
+   "why": "Revenue assurance and fraud software only for telecom operators"
+  },
+  {
+   "slug": "ggpredict",
+   "name": "GGPredict",
+   "from": "3D, Games & Immersive > Game Development",
+   "to": "Lifestyle & Entertainment > Sports",
+   "sure": false,
+   "why": "Esports coaching from match data, not game development"
+  },
+  {
+   "slug": "trophi-ai",
+   "name": "trophi.ai",
+   "from": "Education & Learning > Coaching & Mentoring",
+   "to": "Lifestyle & Entertainment > Sports",
+   "sure": false,
+   "why": "Racing coaching from telemetry; sim racing"
+  },
+  {
+   "slug": "airops",
+   "name": "AirOps",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": false,
+   "why": "Positioned around winning AI search visibility with content agents"
+  },
+  {
+   "slug": "chatbeat",
+   "name": "chatbeat",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Measures how often AI chatbots recommend your brand"
+  },
+  {
+   "slug": "chatrank",
+   "name": "ChatRank",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Tracks and grows brand recommendations in ChatGPT and AI answers"
+  },
+  {
+   "slug": "creaitor-ai",
+   "name": "Creaitor AI",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Tracks and grows brand recommendations across AI assistants"
+  },
+  {
+   "slug": "hubspot-aeo",
+   "name": "HubSpot AEO",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": false,
+   "why": "Named answer-engine optimisation product, though tagline describes the CRM"
+  },
+  {
+   "slug": "lucid-engine",
+   "name": "Lucid Engine",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Measures and grows brand recommendations by AI engines"
+  },
+  {
+   "slug": "optimly",
+   "name": "Optimly",
+   "from": "Marketing & Advertising > Brand Strategy & Positioning",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Checks and fixes how AI models describe your company"
+  },
+  {
+   "slug": "scalenut",
+   "name": "Scalenut",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": false,
+   "why": "Tagline leads with AI search visibility tracking; was SEO writer"
+  },
+  {
+   "slug": "semai",
+   "name": "SEMAI",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Finds where AI assistants skip your brand, gets it cited"
+  },
+  {
+   "slug": "wellows",
+   "name": "Wellows",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Tracks and grows brand citations in ChatGPT, Gemini, Perplexity"
+  },
+  {
+   "slug": "writesonic",
+   "name": "Writesonic",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > AI Search Visibility (GEO)",
+   "sure": true,
+   "why": "Now tracks and fixes brand presence in AI search answers"
+  },
+  {
+   "slug": "atom",
+   "name": "Atom",
+   "from": "Marketing & Advertising > Brand Strategy & Positioning",
+   "to": "Marketing & Advertising > Business Naming & Domains",
+   "sure": true,
+   "why": "Brand name and matching domain marketplace"
+  },
+  {
+   "slug": "brandscreen",
+   "name": "BrandScreen",
+   "from": "Legal & Compliance > IP & Patent",
+   "to": "Marketing & Advertising > Business Naming & Domains",
+   "sure": true,
+   "why": "Vets startup names for trademark, domain and handle conflicts"
+  },
+  {
+   "slug": "exoname",
+   "name": "Exoname",
+   "from": "Design & Creative > Brand Identity Design",
+   "to": "Marketing & Advertising > Business Naming & Domains",
+   "sure": true,
+   "why": "AI domain name finder"
+  },
+  {
+   "slug": "namelix",
+   "name": "Namelix",
+   "from": "Design & Creative > Brand Identity Design",
+   "to": "Marketing & Advertising > Business Naming & Domains",
+   "sure": true,
+   "why": "AI business name generator with domain check"
+  },
+  {
+   "slug": "nametastic",
+   "name": "Nametastic",
+   "from": "Marketing & Advertising > Brand Strategy & Positioning",
+   "to": "Marketing & Advertising > Business Naming & Domains",
+   "sure": true,
+   "why": "AI naming tool showing only registrable domains"
+  },
+  {
+   "slug": "chatdoc",
+   "name": "ChatDOC",
+   "from": "Productivity & Collaboration > File & Document Management",
+   "to": "Search & Research > Document Chat & PDF Tools",
+   "sure": true,
+   "why": "Chat with files, answers cited to exact passage"
+  },
+  {
+   "slug": "dokko",
+   "name": "Dokko",
+   "from": "Customer Support > Knowledge Base & FAQ Builders",
+   "to": "Search & Research > Document Chat & PDF Tools",
+   "sure": false,
+   "why": "Reads documents and gives cited answers"
+  },
+  {
+   "slug": "genei",
+   "name": "Genei",
+   "from": "Writing & Content > Summarization",
+   "to": "Search & Research > Document Chat & PDF Tools",
+   "sure": false,
+   "why": "Summarises PDFs and answers questions across your documents"
+  },
+  {
+   "slug": "knowbase-ai",
+   "name": "Knowbase.ai",
+   "from": "Productivity & Collaboration > File & Document Management",
+   "to": "Search & Research > Document Chat & PDF Tools",
+   "sure": false,
+   "why": "Ask questions over your files and recordings with citations"
+  },
+  {
+   "slug": "onlydoc",
+   "name": "OnlyDoc",
+   "from": "Productivity & Collaboration > File & Document Management",
+   "to": "Search & Research > Document Chat & PDF Tools",
+   "sure": false,
+   "why": "PDF toolkit: convert, edit, OCR, translate, summarise"
+  },
+  {
+   "slug": "ayfie",
+   "name": "Ayfie",
+   "from": "AI Infrastructure & Models > LLM Orchestration & RAG",
+   "to": "Search & Research > Enterprise Search",
+   "sure": false,
+   "why": "Enterprise search and answers over company data"
+  },
+  {
+   "slug": "dashworks",
+   "name": "Dashworks",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": true,
+   "why": "Answers internal company questions by searching work apps"
+  },
+  {
+   "slug": "glean",
+   "name": "Glean",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": true,
+   "why": "The best-known enterprise search product over company data"
+  },
+  {
+   "slug": "knowz",
+   "name": "Knowz",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": false,
+   "why": "Searches company knowledge across 100+ connected work apps"
+  },
+  {
+   "slug": "medullar",
+   "name": "Medullar",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": false,
+   "why": "Queries all your work apps at once"
+  },
+  {
+   "slug": "onyx",
+   "name": "Onyx",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": true,
+   "why": "Open-source search and chat over a company's internal knowledge"
+  },
+  {
+   "slug": "searchunify",
+   "name": "SearchUnify",
+   "from": "Search & Research > AI Search Engines",
+   "to": "Search & Research > Enterprise Search",
+   "sure": true,
+   "why": "Unified enterprise search over scattered company knowledge"
+  },
+  {
+   "slug": "insummary",
+   "name": "InSummary",
+   "from": "Writing & Content > Grammar & Editing",
+   "to": "Search & Research > Fact-Checking & Verification",
+   "sure": true,
+   "why": "Verifies document claims against source files; not grammar editing"
+  },
+  {
+   "slug": "resemble-ai",
+   "name": "Resemble AI",
+   "from": "Writing & Content > AI Content Detection",
+   "to": "Security & IT > Deepfake & Fraud Detection",
+   "sure": false,
+   "why": "Listed as deepfake detection for audio, video and images"
+  },
+  {
+   "slug": "deepshot-ai",
+   "name": "Deepshot AI",
+   "from": "Video > Video Translation & Dubbing",
+   "to": "Video > Lip Sync & Face Animation",
+   "sure": true,
+   "why": "Rewrites dialogue and re-syncs lips; not translation or dubbing"
+  },
+  {
+   "slug": "sync",
+   "name": "sync.",
+   "from": "Video > Video Translation & Dubbing",
+   "to": "Video > Lip Sync & Face Animation",
+   "sure": true,
+   "why": "Dedicated lip sync model for existing footage"
+  }
+ ]
+}

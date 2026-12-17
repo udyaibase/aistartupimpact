@@ -34,7 +34,7 @@ function takeIntent(slug: string, kind: string): boolean {
 /** 128, 1.2K, 34K. */
 const compact = (n: number) => (n < 1000 ? String(n) : n < 10_000 ? `${(Math.floor(n / 100) / 10).toString()}K` : `${Math.floor(n / 1000)}K`);
 
-export default function FollowButton({ slug, name, className = '', kind = 'startup' }: { slug: string; name: string; className?: string; /** What is being followed: a startup (the default) or an AI tool. */ kind?: 'startup' | 'tool' }) {
+export default function FollowButton({ slug, name, className = '', kind = 'startup', fill = false }: { slug: string; name: string; className?: string; /** Fill the width it is given, with the squarer corners of the buttons in a card (the tool page's side card). */ fill?: boolean; /** What is being followed: a startup (the default) or an AI tool. */ kind?: 'startup' | 'tool' }) {
   // What the weekly email is about, in the words used on the button's notes.
   const when = kind === 'tool' ? 'there’s news about it' : 'they post, hire or raise';
   const { user, signIn } = useUser();
@@ -136,7 +136,7 @@ export default function FollowButton({ slug, name, className = '', kind = 'start
     <div ref={wrap} className={`relative ${className}`}>
       <button type="button" onClick={press} disabled={busy} aria-pressed={following} aria-expanded={!!panel}
         title={following ? `You follow ${name}` : `Follow ${name}: a weekly email when ${when}`}
-        className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 md:h-10 md:min-w-[124px] md:px-5 text-sm font-semibold font-jakarta transition-colors disabled:opacity-60 ${
+        className={`inline-flex h-10 items-center justify-center gap-1.5 ${fill ? 'w-full rounded-lg px-3' : 'rounded-full px-4 md:min-w-[124px] md:px-5'} md:h-10 text-sm font-semibold font-jakarta transition-colors disabled:opacity-60 ${
           following
             ? 'border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
             : 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100'

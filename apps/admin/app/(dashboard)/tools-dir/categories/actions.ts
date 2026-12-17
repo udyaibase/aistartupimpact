@@ -6,6 +6,7 @@ import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
 import { logAuditEvent } from '@/lib/audit-log';
+import { mergeSubcategory, splitSubcategory, promoteSubcategory, type GrowthResult } from '@/lib/tool-category-growth';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -285,4 +286,59 @@ export async function refreshCategoryCountsAction() {
     console.error('refreshCategoryCountsAction error:', error);
     return { success: false, error: publicError(error) || 'Failed to refresh counts' };
   }
+}
+
+// ─── Growing the structure: merge, split, promote ───────────────────────────
+// The work itself is in lib/tool-category-growth.ts (so it can be tested against a database without a signed-in
+// admin). These wrappers add what belongs to the admin panel: the sign-in check, the audit entry and the refresh
+// of the public pages.
+
+/** The tools filed under one subcategory, for choosing which ones move in a split. */
+export async function getCategoryToolsAction(categoryId: string) {
+  const { error: authError } = await requireActionAuth();
+  if (authError) return { success: false as const, error: authError };
+  try {
+    const tools = await sql`
+      SELECT id, name, slug, tagline, status FROM "AiTool"
+      WHERE "categoryId" = ${categoryId} AND "deletedAt" IS NULL
+      ORDER BY name ASC
+    `;
+    return { success: true as const, tools: tools as { id: string; name: string; slug: string; tagline: string | null; status: string }[] };
+  } catch (error: any) {
+    console.error('getCategoryToolsAction error:', error);
+    return { success: false as const, error: publicError(error) || 'Could not load the tools' };
+  }
+}
+
+/** Runs one change, then the audit entry and the public refresh. The caller has already checked the sign-in. */
+async function grow(name: string, action: 'CREATE' | 'UPDATE', run: () => Promise<GrowthResult>) {
+  try {
+    const res = await run();
+    if (!res.success) return { success: false, error: res.error };
+    revalidatePath('/tools-dir/categories');
+    await logAuditEvent({ action, resourceType: 'TOOL_TAXONOMY', resourceId: res.resourceId, resourceName: name, after: res.details });
+    await refreshPublic(['tools', 'home'], res.links.map((l) => `/tools/category/${l}`));
+    return { success: true, moved: res.moved };
+  } catch (error: any) {
+    console.error(`${name} error:`, error);
+    return { success: false, error: publicError(error) || 'That did not work' };
+  }
+}
+
+export async function mergeSubcategoryAction(fromId: string, intoId: string) {
+  const { error: authError } = await requireActionAuth();
+  if (authError) return { success: false, error: authError };
+  return grow('mergeSubcategoryAction', 'UPDATE', () => mergeSubcategory(sql, fromId, intoId));
+}
+
+export async function splitSubcategoryAction(sourceId: string, data: { name: string; description?: string; toolIds: string[] }) {
+  const { error: authError } = await requireActionAuth();
+  if (authError) return { success: false, error: authError };
+  return grow('splitSubcategoryAction', 'CREATE', () => splitSubcategory(sql, sourceId, data));
+}
+
+export async function promoteSubcategoryAction(subId: string, data: { firstSubName: string }) {
+  const { error: authError } = await requireActionAuth();
+  if (authError) return { success: false, error: authError };
+  return grow('promoteSubcategoryAction', 'CREATE', () => promoteSubcategory(sql, subId, data));
 }

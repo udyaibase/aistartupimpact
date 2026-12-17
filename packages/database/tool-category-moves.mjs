@@ -128,7 +128,7 @@ try {
       }, { timeout: 120_000, maxWait: 20_000 });
     }
     console.log(mode === 'apply'
-      ? `\n${done} tools moved, ${skipped} skipped. To put them back: ./scripts/tool-categories.sh undo`
+      ? `\n${done} tools moved, ${skipped} skipped. To put them back: ./scripts/tool-categories.sh ${process.env.PLAN_FILE ? 'second ' : ''}undo`
       : `\n${done} tools would move, ${skipped} skipped. Nothing was changed.`);
   }
 } finally {
