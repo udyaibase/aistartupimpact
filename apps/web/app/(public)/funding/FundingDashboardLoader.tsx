@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import FundingDashboardSkeleton from './_components/FundingDashboardSkeleton';
 
-const FundingDashboard = dynamic(() => import('./FundingDashboard'), { ssr: false, loading: () => <DashboardSkeleton /> });
+const FundingDashboard = dynamic(() => import('./FundingDashboard'), { ssr: false, loading: () => <FundingDashboardSkeleton /> });
 
 type Rounds = React.ComponentProps<typeof FundingDashboard>['data'];
 
@@ -36,22 +37,6 @@ export default function FundingDashboardLoader() {
       </div>
     );
   }
-  if (!rounds) return <DashboardSkeleton />;
+  if (!rounds) return <FundingDashboardSkeleton />;
   return <FundingDashboard data={rounds} />;
-}
-
-/** Holds the dashboard's first screen of space, so the page doesn't jump when it arrives. */
-function DashboardSkeleton() {
-  return (
-    <div className="space-y-4 sm:space-y-8 min-h-[900px] sm:min-h-[1100px]" aria-busy="true" aria-label="Loading the funding dashboard">
-      <div className="h-10 w-56 rounded-lg bg-gray-200/70 dark:bg-gray-800 animate-pulse" />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 sm:h-32 rounded-xl bg-gray-200/70 dark:bg-gray-800 animate-pulse" />)}
-      </div>
-      <div className="grid lg:grid-cols-2 gap-4">
-        <div className="h-72 rounded-xl bg-gray-200/70 dark:bg-gray-800 animate-pulse" />
-        <div className="h-72 rounded-xl bg-gray-200/70 dark:bg-gray-800 animate-pulse" />
-      </div>
-    </div>
-  );
 }

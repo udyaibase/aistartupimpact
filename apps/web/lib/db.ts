@@ -47,6 +47,9 @@ export async function getArticleBySlugDirect(slug: string) {
         CASE WHEN COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = fu.id), true) THEN fu.role END AS "founderRole",
         CASE WHEN COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = fu.id), true) THEN fu.bio END AS "founderBio",
         CASE WHEN COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = fu.id), true) THEN fu.linkedin END AS "founderLinkedin",
+        -- Their public page (/founders/<handle>): only while the account is live and shown publicly.
+        CASE WHEN COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = fu.id), true)
+                  AND fu."deactivatedAt" IS NULL AND fu.status <> 'SUSPENDED' AND fu."profileHiddenAt" IS NULL THEN fu.handle END AS "founderHandle",
         u.avatar AS "authorAvatar", u.bio AS "authorBio"
       FROM "Article" a
       LEFT JOIN "User" u ON u.id = a."authorId"
@@ -101,7 +104,7 @@ export async function getArticleBySlugDirect(slug: string) {
     return {
       ...a,
       author: byline
-        ? { name: byline, slug: null, avatar: a.founderAuthorName ? a.founderAvatar : linkedStartup?.logoUrl ?? null, role: a.founderAuthorName ? a.founderRole : null, bio: a.founderAuthorName ? a.founderBio : null, linkedin: a.founderAuthorName ? a.founderLinkedin : null }
+        ? { name: byline, slug: null, avatar: a.founderAuthorName ? a.founderAvatar : linkedStartup?.logoUrl ?? null, role: a.founderAuthorName ? a.founderRole : null, bio: a.founderAuthorName ? a.founderBio : null, linkedin: a.founderAuthorName ? a.founderLinkedin : null, handle: a.founderAuthorName ? (a.founderHandle ?? null) : null }
         : { name: a.authorName, slug: a.authorSlug, avatar: a.authorAvatar, role: null, bio: a.authorBio, linkedin: null },
       category: { name: a.categoryName, slug: a.categorySlug },
       linkedTool,
@@ -973,6 +976,13 @@ export async function getToolTagsGroupedDirect(toolId: string) {
   });
 }
 
+/**
+ * The directory is read whole by the server (short fields only, cached for a minute): the tools home counts and
+ * groups it, and tools search runs over it on the server (lib/tools/server-search.ts). The browser only ever gets
+ * one page. This ceiling keeps the server's copy bounded; a directory near it needs a search engine of its own.
+ */
+export const DIRECTORY_TOOLS_MAX = 50_000;
+
 export async function getDirectoryToolsDirect(categorySlug?: string) {
   return cached(CK.toolDirectory(categorySlug || ''), { ttl: 60, staleTtl: 120 }, async () => {
   try {
@@ -1003,6 +1013,7 @@ export async function getDirectoryToolsDirect(categorySlug?: string) {
                WHEN t."listingTier" = 'PRIORITY' THEN 2
                ELSE 3 END ASC,
           t."createdAt" DESC
+        LIMIT ${DIRECTORY_TOOLS_MAX}
       `;
     } else {
       rows = await sql`
@@ -1025,6 +1036,7 @@ export async function getDirectoryToolsDirect(categorySlug?: string) {
                WHEN t."listingTier" = 'PRIORITY' THEN 2
                ELSE 3 END ASC,
           t."createdAt" DESC
+        LIMIT ${DIRECTORY_TOOLS_MAX}
       `;
     }
 

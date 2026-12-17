@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { ThumbsUp, ChevronUp } from 'lucide-react';
 import { useUser } from '../UserProvider';
 import SignInModal from '@/components/auth/SignInModal';
+import { loadUpvoteState } from '@/lib/tools/upvote-batch';
 
 interface UpvoteButtonProps {
   toolSlug: string;
@@ -20,17 +21,29 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
   const [count, setCount] = useState(initialCount);
   const [loading, setLoading] = useState(false);
   const [showSignIn, setShowSignIn] = useState(false);
-
-  // Check initial upvote state
+  // Why an upvote didn't count (new account, daily limit, or a failure), shown under the button for a few seconds.
+  // Without it the button just flipped back and looked broken.
+  const [notice, setNotice] = useState('');
   useEffect(() => {
-    fetch(`/api/tools/${toolSlug}/upvote`)
-      .then(res => res.json())
-      .then(data => {
-        setUpvoted(data.upvoted || false);
-        if (data.count !== undefined) setCount(data.count);
-      })
-      .catch(() => {});
-  }, [toolSlug]);
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // Whether this person upvoted it, and the latest count. Only a signed-in person can have upvoted, so visitors who
+  // are not signed in ask nothing (the page already has the count). All the buttons on a page share one request
+  // (lib/tools/upvote-batch.ts).
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) { setUpvoted(false); return; }
+    let stale = false;
+    loadUpvoteState(toolSlug).then((state) => {
+      if (stale || !state) return;
+      setUpvoted(state.upvoted);
+      setCount(state.count);
+    });
+    return () => { stale = true; };
+  }, [toolSlug, userId]);
 
   const handleUpvote = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -43,6 +56,7 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
 
     if (loading) return;
     setLoading(true);
+    setNotice('');
 
     // Optimistic update
     const wasUpvoted = upvoted;
@@ -58,9 +72,11 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
         setUpvoted(wasUpvoted);
         setCount(prev => wasUpvoted ? prev + 1 : Math.max(prev - 1, 0));
 
-        if (res.status === 401) {
-          setShowSignIn(true);
-        }
+        if (res.status === 401) setShowSignIn(true);
+        else if (res.status === 403) setNotice('New accounts can upvote after 24 hours. Please try again tomorrow.');
+        else if (res.status === 429) setNotice('You’ve reached today’s limit of 20 upvotes. Try again tomorrow.');
+        else if (res.status === 404) setNotice('This tool can’t be upvoted right now.');
+        else setNotice('Couldn’t upvote. Please try again.');
         return;
       }
 
@@ -70,14 +86,22 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
       // Revert
       setUpvoted(wasUpvoted);
       setCount(prev => wasUpvoted ? prev + 1 : Math.max(prev - 1, 0));
+      setNotice('Check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const note = notice ? (
+    <span role="status" className="absolute left-1/2 top-full z-dropdown mt-2 w-56 -translate-x-1/2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-left text-xs font-medium font-jakarta leading-snug text-gray-800 dark:text-gray-200 shadow-xl">
+      {notice}
+    </span>
+  ) : null;
+
   if (size === 'stack') {
     return (
       <>
+        <span className="relative inline-flex shrink-0">
         <button
           onClick={handleUpvote}
           disabled={loading}
@@ -92,6 +116,8 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
           <ChevronUp className="h-4 w-4" aria-hidden />
           <span className="tabular-nums">{count}</span>
         </button>
+        {note}
+        </span>
         <SignInModal isOpen={showSignIn} onClose={() => setShowSignIn(false)} defaultMode="signin" />
       </>
     );
@@ -102,9 +128,11 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
   if (!isSm) {
     return (
       <>
+        <span className="relative inline-flex">
         <button
           onClick={handleUpvote}
           disabled={loading}
+          aria-pressed={upvoted}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ${
             upvoted
               ? 'bg-brand/10 border border-brand/30 text-brand hover:bg-brand/20'
@@ -114,6 +142,8 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
           <ThumbsUp className={`w-4 h-4 ${upvoted ? 'fill-current' : ''}`} />
           <span>{upvoted ? 'Upvoted' : 'Upvote'}{count >= THRESHOLD ? ` (${count})` : ''}</span>
         </button>
+        {note}
+        </span>
         <SignInModal isOpen={showSignIn} onClose={() => setShowSignIn(false)} defaultMode="signin" />
       </>
     );
@@ -131,7 +161,8 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
         >
           <ThumbsUp className={`w-4 h-4 ${upvoted ? 'fill-current' : ''}`} />
         </button>
-        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 hidden group-hover/upvote:flex flex-col items-center z-dropdown">
+        {note}
+        <div className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 hidden ${notice ? '' : 'group-hover/upvote:flex'} flex-col items-center z-dropdown`}>
           <div className="w-2.5 h-2.5 bg-black dark:bg-gray-800 rotate-45 -mb-1.5" />
           <div className="bg-black dark:bg-gray-800 text-white text-xs px-3 py-1.5 rounded-lg whitespace-nowrap shadow-lg font-jakarta">
             {upvoted ? 'Upvoted' : 'Upvote'}

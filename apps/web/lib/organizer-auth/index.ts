@@ -166,11 +166,11 @@ export async function getOrganizerSessionFromUserToken(): Promise<OrganizerSessi
 
     // The site session behind this cookie must still exist. Signing out (here or "everywhere") deletes it; without
     // this check a copy of the cookie kept opening the workspace, attendee lists included, until it expired.
-    const sessionId = typeof payload.sessionId === "string" ? payload.sessionId : null;
-    if (sessionId) {
-      const live = await prisma.webUserSession.findFirst({ where: { id: sessionId, expiresAt: { gt: new Date() } }, select: { id: true } });
-      if (!live) return null;
-    }
+    // A cookie with no session id has no record to end it by, so it is refused.
+    const sessionId = typeof payload.sessionId === "string" && payload.sessionId ? payload.sessionId : null;
+    if (!sessionId) return null;
+    const live = await prisma.webUserSession.findFirst({ where: { id: sessionId, expiresAt: { gt: new Date() } }, select: { id: true } });
+    if (!live) return null;
 
     const organizer = await prisma.eventOrganizer.findFirst({
       where: { email: { equals: email, mode: "insensitive" } },

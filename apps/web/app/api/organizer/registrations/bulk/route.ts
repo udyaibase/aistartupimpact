@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiRateLimit, checkRateLimit, rateLimitMessage, retryAfterHeaders } from "@/lib/rate-limit";
 import { refundTicket } from "@/lib/events/tickets";
+import { effectiveHostPlan, registrationLimit } from "@/lib/events/plans";
 import { prisma } from "@udyaibase/database";
 import { requirePermission, canAccessEvent } from "@/lib/organizer-auth/require-permission";
 import { registrationRejectedHtml } from "@udyaibase/utils";
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     where: { id: { in: registrationIds }, deletedAt: null },
     include: {
       event: {
-        select: { id: true, organizerId: true, title: true, slug: true, startAt: true, timezone: true, capacity: true },
+        select: { id: true, organizerId: true, title: true, slug: true, startAt: true, timezone: true, capacity: true, boostedAt: true, organizer: { select: { plan: true, planExpiresAt: true, email: true } } },
       },
     },
   });
@@ -56,10 +57,11 @@ export async function POST(request: NextRequest) {
   let refunded = 0;
   const errors: string[] = [];
 
-  // Seats already taken per event, so approving or promoting can't go past the capacity the host set.
+  // Seats already taken per event, so approving or promoting can't go past the event's limit: the host's own
+  // capacity and the plan's limit, the same number sign-ups are held to. (Capacity alone let a free-plan host
+  // confirm everyone the plan had waitlisted.)
   const seatsTaken = new Map<string, number>();
-  const hasSeat = async (eventId: string, capacity: number | null) => {
-    if (!capacity) return true;
+  const hasSeat = async (eventId: string, capacity: number) => {
     if (!seatsTaken.has(eventId)) {
       seatsTaken.set(eventId, await prisma.eventRegistration.count({ where: { eventId, deletedAt: null, status: { in: ["CONFIRMED", "CHECKED_IN"] } } }));
     }
@@ -78,8 +80,9 @@ export async function POST(request: NextRequest) {
 
     try {
       if ((action === "approve" && reg.status === "PENDING_APPROVAL") || (action === "promote" && reg.status === "WAITLISTED")) {
-        if (!(await hasSeat(reg.eventId, reg.event.capacity))) {
-          errors.push(`${reg.guestEmail ?? reg.id}: the event is full. Raise the capacity first.`);
+        const limit = reg.event.organizer ? registrationLimit(effectiveHostPlan(reg.event.organizer), reg.event) : (reg.event.capacity ?? 0);
+        if (!(await hasSeat(reg.eventId, limit))) {
+          errors.push(`${reg.guestEmail ?? reg.id}: the event is full. Raise the capacity or the plan's limit first.`);
           continue;
         }
         takeSeat(reg.eventId);

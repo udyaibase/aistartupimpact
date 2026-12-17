@@ -7,21 +7,20 @@ import ContactForm from './ContactForm';
 export const metadata: Metadata = {
   title: 'Contact Udyaibase — Partnerships, Press & Support',
   description:
-    'Reach the Udyaibase team for startup listings, partnerships, advertising, press inquiries, bug reports, or general feedback. Based in Vijayawada, Andhra Pradesh.',
+    'Reach the Udyaibase team for startup listings, partnerships, press inquiries, bug reports, or general feedback. Based in Vijayawada, Andhra Pradesh.',
   alternates: { canonical: '/contact' },
   keywords: [
     'contact udyaibase',
     'udyaibase support',
     'AI startup listing contact',
     'udyaibase partnership',
-    'advertise on udyaibase',
     'AI tools directory contact',
   ],
   openGraph: {
     images: [{ url: '/og-image.webp', width: 2250, height: 1181 }],
     title: 'Contact Udyaibase — Partnerships, Press & Support',
     description:
-      'Reach the Udyaibase team for startup listings, partnerships, advertising, press inquiries, or feedback. Based in Vijayawada, India.',
+      'Reach the Udyaibase team for startup listings, partnerships, press inquiries, or feedback. Based in Vijayawada, India.',
     url: 'https://udyaibase.com/contact',
   },
 };
@@ -64,8 +63,8 @@ const quickLinks = [
   {
     icon: Handshake,
     title: 'Partner With Us',
-    description: 'Sponsorships, media partnerships, co-promotions, or advertising opportunities.',
-    href: 'mailto:hello@udyaibase.com?subject=Partnership Inquiry',
+    description: 'Sponsorships, media partnerships or co-promotions.',
+    href: '/partner',
     cta: 'Get in Touch',
   },
   {

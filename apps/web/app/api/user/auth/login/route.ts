@@ -1,3 +1,4 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
@@ -371,6 +372,8 @@ async function createWebUserSession(user: any, request: NextRequest) {
     // Where to land when the sign-in page wasn't asked for a particular page.
     home: isFounder ? '/founder/dashboard' : '/',
   });
+
+  response.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
 
   response.cookies.set('user-token', token, {
     httpOnly: true,

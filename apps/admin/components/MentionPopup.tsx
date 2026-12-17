@@ -91,7 +91,7 @@ export default function MentionPopup({ query, position, onSelect, onClose }: Men
           <span className="text-xs text-gray-400 font-jakarta">@{query || '...'}</span>
         </div>
         <div className="px-3 py-4 text-center">
-          <span className="text-xs text-gray-400 font-jakarta">Type a startup or AI tool name</span>
+          <span className="text-xs text-gray-400 font-jakarta">Type a startup, AI tool or founder name</span>
         </div>
       </div>
     );
@@ -116,7 +116,7 @@ export default function MentionPopup({ query, position, onSelect, onClose }: Men
 
       {!loading && results.length === 0 && query.length >= 2 && (
         <div className="px-3 py-4 text-center">
-          <span className="text-xs text-gray-400 font-jakarta">No approved startups or tools match. Add it to the directory first.</span>
+          <span className="text-xs text-gray-400 font-jakarta">No startup, tool or founder with a public page matches.</span>
         </div>
       )}
 

@@ -5,6 +5,7 @@ import { MOVABLE, moveApplications } from '@/lib/employer/pipeline';
 import { parseExitInput } from '@/lib/employer/exit-reasons';
 import { writeLimited } from '@/lib/employer/write-limit';
 import { employerApi } from '@/lib/employer/api-session';
+import { needsDecisionOwner } from '@/lib/employer/decisions';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -29,6 +30,8 @@ export async function POST(request: NextRequest) {
   if (!batchKey) return NextResponse.json({ error: 'Missing batch key.' }, { status: 400 });
   const exit = parseExitInput(toStatus, b);
   if (!exit.ok) return NextResponse.json({ error: exit.error, field: exit.field }, { status: 400 });
+  const blocked = await needsDecisionOwner(session, ids, toStatus);
+  if (blocked) return NextResponse.json({ error: `${blocked} of these ${blocked === 1 ? 'is' : 'are'} at the final decision. Only the job’s decision owner (or their delegate) can move ${blocked === 1 ? 'that one' : 'those'}.`, code: 'decision_owner' }, { status: 403 });
 
   const ctx = await employerContext(session.id);
   const bookingUrl = await saveBookingUrl(session.id, b.bookingUrl, ctx.bookingUrl);

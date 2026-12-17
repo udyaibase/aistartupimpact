@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -32,6 +33,8 @@ interface UserProfile {
 
 const TABS = [
   { key: 'overview', label: 'Profile' },
+  // Founder portal only: shown when the page passes `publicPage`.
+  { key: 'public', label: 'Public page' },
   { key: 'saved', label: 'Saved' },
   { key: 'preferences', label: 'Preferences' },
   { key: 'security', label: 'Security' },
@@ -41,16 +44,18 @@ type Tab = (typeof TABS)[number]['key'];
 const isTab = (v: string | null | undefined): v is Tab => TABS.some((t) => t.key === v);
 
 /** The tab named in the address: ?tab=security, or the older #security links. */
-function tabFromLocation(): Tab {
+function tabFromLocation(home: Tab): Tab {
   const fromQuery = new URLSearchParams(window.location.search).get('tab');
   if (isTab(fromQuery)) return fromQuery;
   const fromHash = window.location.hash.replace('#', '');
-  return isTab(fromHash) ? fromHash : 'overview';
+  return isTab(fromHash) ? fromHash : home;
 }
 
 interface ProfileContentProps {
   /** Show back button */
   showBack?: boolean;
+  /** Founder portal: the editor for the founder's public page, shown as its own tab. */
+  publicPage?: React.ReactNode;
 }
 
 /** Reads the open tab from the address, which needs a Suspense boundary on pages that can be prerendered. */
@@ -58,17 +63,24 @@ export default function ProfileContent(props: ProfileContentProps) {
   return <Suspense fallback={<div className="flex items-center justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-brand" /></div>}><ProfileContentInner {...props} /></Suspense>;
 }
 
-function ProfileContentInner({ showBack = true }: ProfileContentProps) {
+function ProfileContentInner({ showBack = true, publicPage }: ProfileContentProps) {
+  // Founder portal: the founder page is what people see, so it comes first and opens by default. The site account
+  // (its own bio and links, used around the site) is a separate thing and is named so.
+  const home: Tab = publicPage ? 'public' : 'overview';
+  const tabs = publicPage
+    ? [{ key: 'public' as Tab, label: 'Founder page' }, { key: 'overview' as Tab, label: 'Account' }, ...TABS.filter((t) => t.key !== 'public' && t.key !== 'overview')]
+    : TABS.filter((t) => t.key !== 'public');
+  const [photoNote, setPhotoNote] = useState('');
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(home);
 
   useEffect(() => {
     fetchProfile();
     // The open tab lives in the address, so it can be linked, bookmarked and survives a refresh; Back and Forward
     // (and menu links to another tab while this page is open) move between tabs.
-    const sync = () => setTab(tabFromLocation());
+    const sync = () => setTab(tabFromLocation(home));
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
@@ -81,7 +93,7 @@ function ProfileContentInner({ showBack = true }: ProfileContentProps) {
   const openTab = (next: Tab) => {
     setTab(next);
     const url = new URL(window.location.href);
-    if (next === 'overview') url.searchParams.delete('tab'); else url.searchParams.set('tab', next);
+    if (next === home) url.searchParams.delete('tab'); else url.searchParams.set('tab', next);
     url.hash = '';
     window.history.pushState(null, '', url);
   };
@@ -104,20 +116,14 @@ function ProfileContentInner({ showBack = true }: ProfileContentProps) {
   return (
     // showBack means it's inside a portal, which sets the page width; the public page has no sidebar, so stays narrow.
     <div className={showBack ? undefined : 'max-w-3xl mx-auto'}>
-      {showBack && (
-        <button type="button" onClick={() => router.back()} className="flex items-center gap-1.5 min-h-[40px] -ml-1 px-1 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 mb-2 transition-colors">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
-          Back
-        </button>
-      )}
 
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white">My account</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">Your profile, saved items, preferences and security.</p>
+        <h1 className={showBack ? 'portal-title' : 'text-xl font-bold text-gray-900 dark:text-white'}>{showBack ? 'Profile' : 'My account'}</h1>
+        <p className={showBack ? 'portal-subtitle' : 'text-sm text-gray-600 dark:text-gray-400 mt-0.5'}>{publicPage ? 'Your founder page, account, preferences and security.' : 'Your profile, saved items, preferences and security.'}</p>
       </div>
 
       <div role="tablist" aria-label="Account sections" className="flex gap-1 border-b border-gray-200 dark:border-gray-800 mb-6 overflow-x-auto">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => openTab(t.key)} className={`shrink-0 px-4 py-2.5 text-sm font-medium transition-colors relative ${tab === t.key ? 'text-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}>
             {t.label}
             {tab === t.key && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand rounded-t" />}
@@ -125,7 +131,27 @@ function ProfileContentInner({ showBack = true }: ProfileContentProps) {
         ))}
       </div>
 
-      {tab === 'overview' && <OverviewTab profile={profile} setProfile={setProfile} />}
+      {(tab === 'overview' || (tab === 'public' && !publicPage)) && (
+        <>
+          {publicPage && (
+            <p className="mb-5 text-sm text-gray-600 dark:text-gray-400">
+              Your Udyaibase account. The bio and links here are not shown on your founder page.{' '}
+              <button type="button" onClick={() => openTab('public')} className="font-semibold text-brand hover:underline">Edit your founder page</button>
+            </p>
+          )}
+          <OverviewTab profile={profile} setProfile={setProfile} />
+        </>
+      )}
+      {tab === 'public' && publicPage && (
+        <div className="space-y-5">
+          <div className="max-w-3xl rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5">
+            <PhotoPicker profile={profile} setProfile={setProfile} onError={setPhotoNote} onDone={setPhotoNote}
+              note={<>Your photo and name on your founder page. <button type="button" onClick={() => openTab('overview')} className="font-semibold text-brand hover:underline">Change name</button></>} />
+            {photoNote && <p role="status" className="mt-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{photoNote}</p>}
+          </div>
+          {publicPage}
+        </div>
+      )}
       {tab === 'saved' && <Section title="Saved items"><SavedItems /></Section>}
       {tab === 'security' && <SecurityTab />}
       {tab === 'workspaces' && <WorkspacesTab profile={profile} />}
@@ -158,12 +184,47 @@ function PreferencesTab() {
 
 // ─── Overview Tab ─────────────────────────────────
 
+/** The profile photo with its upload button. One photo for the account and the founder page. */
+function PhotoPicker({ profile, setProfile, onError, onDone, note }: { profile: UserProfile; setProfile: (p: UserProfile) => void; onError: (m: string) => void; onDone: (m: string) => void; note?: React.ReactNode }) {
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const setError = onError;
+  const setSuccess = onDone;
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { setError('Max 2MB'); return; }
+    setUploadingAvatar(true); setError('');
+    try {
+      const fd = new FormData(); fd.append('file', file); fd.append('type', 'avatar');
+      const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) throw new Error(uploadData.error || 'Upload failed');
+      const res = await fetch('/api/user/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ avatar: uploadData.url }) });
+      if (res.ok) { const d = await res.json(); setProfile({ ...profile, avatar: uploadData.url, ...d.user }); setSuccess('Photo updated'); }
+    } catch (err: any) { setError(err.message); } finally { setUploadingAvatar(false); }
+  };
+
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative group">
+        <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden border-2 border-gray-200 dark:border-gray-700">
+          {profile.avatar ? <Image src={profile.avatar} referrerPolicy="no-referrer" alt="" className="w-full h-full object-cover" width={64} height={64} sizes="64px" /> : <span className="text-xl font-bold text-gray-400"><PersonMark /></span>}
+        </div>
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploadingAvatar} aria-label="Change profile photo" className="absolute inset-0 rounded-full bg-black/40 max-sm:bg-black/25 opacity-0 max-sm:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 flex items-center justify-center transition-opacity">
+          {uploadingAvatar ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Camera className="w-4 h-4 text-white" />}
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+      </div>
+      <div><p className="text-sm font-medium text-gray-900 dark:text-white">{profile.name}</p><p className="text-xs text-gray-500">{note ?? maskEmail(profile.email)}</p></div>
+    </div>
+  );
+}
+
 function OverviewTab({ profile, setProfile }: { profile: UserProfile; setProfile: (p: UserProfile) => void }) {
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: profile.name || '', bio: profile.bio || '', twitter: profile.twitter || '', linkedin: profile.linkedin || '',
     instagram: (profile as any).instagram || '', facebook: (profile as any).facebook || '', github: (profile as any).github || '',
@@ -179,37 +240,11 @@ function OverviewTab({ profile, setProfile }: { profile: UserProfile; setProfile
     } catch { setError('Failed to save'); } finally { setSaving(false); }
   };
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { setError('Max 2MB'); return; }
-    setUploadingAvatar(true); setError('');
-    try {
-      const fd = new FormData(); fd.append('file', file); fd.append('type', 'avatar');
-      const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadData.error || 'Upload failed');
-      const res = await fetch('/api/user/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ avatar: uploadData.url }) });
-      if (res.ok) { const d = await res.json(); setProfile({ ...profile, avatar: uploadData.url, ...d.user }); setSuccess('Avatar updated'); setTimeout(() => setSuccess(''), 2000); }
-    } catch (err: any) { setError(err.message); } finally { setUploadingAvatar(false); }
-  };
-
   return (
     <div className="space-y-6">
       {error && <Msg type="error">{error}</Msg>}
       {success && <Msg type="success">{success}</Msg>}
-      <div className="flex items-center gap-4">
-        <div className="relative group">
-          <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden border-2 border-gray-200 dark:border-gray-700">
-            {profile.avatar ? <Image src={profile.avatar} alt="" className="w-full h-full object-cover" width={64} height={64} sizes="64px" /> : <span className="text-xl font-bold text-gray-400">{(profile.name || 'U').charAt(0)}</span>}
-          </div>
-          <button type="button" onClick={() => fileRef.current?.click()} disabled={uploadingAvatar} aria-label="Change profile photo" className="absolute inset-0 rounded-full bg-black/40 max-sm:bg-black/25 opacity-0 max-sm:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 flex items-center justify-center transition-opacity">
-            {uploadingAvatar ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Camera className="w-4 h-4 text-white" />}
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
-        </div>
-        <div><p className="text-sm font-medium text-gray-900 dark:text-white">{profile.name}</p><p className="text-xs text-gray-500">{maskEmail(profile.email)}</p></div>
-      </div>
+      <PhotoPicker profile={profile} setProfile={setProfile} onError={setError} onDone={(m) => { setSuccess(m); setTimeout(() => setSuccess(''), 2000); }} />
       <Section title="Personal">
         <Field label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} maxLength={100} />
         <Field label="Bio" value={form.bio} onChange={(v) => setForm({ ...form, bio: v })} multiline placeholder="Tell us about yourself" maxLength={500} />
@@ -505,7 +540,7 @@ function WorkspacesTab({ profile }: { profile: UserProfile }) {
 // ─── Shared ───────────────────────────────────────
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<div className="portal-edge border border-gray-200 dark:border-gray-800 rounded-xl"><div className="px-4 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 rounded-t-xl"><h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{title}</h2></div><div className="p-4 space-y-4 bg-white dark:bg-gray-950 rounded-b-xl">{children}</div></div>);
+  return (<div className="portal-edge border border-gray-200 dark:border-gray-800 rounded-xl"><div className="px-4 py-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 rounded-t-xl"><h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2></div><div className="p-4 space-y-4 bg-white dark:bg-gray-950 rounded-b-xl">{children}</div></div>);
 }
 function Field({ label, value, onChange, placeholder, multiline, maxLength }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; maxLength?: number }) {
   return (<div><label className="block text-[13px] font-medium text-gray-700 dark:text-gray-300 mb-1.5">{label}{maxLength ? <span className="text-xs text-gray-400 ml-2">{value.length}/{maxLength}</span> : null}</label>{multiline ? <textarea aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={3} maxLength={maxLength} className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-brand/30 focus:border-brand resize-none" /> : <input aria-label={label} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-brand/30 focus:border-brand" />}</div>);

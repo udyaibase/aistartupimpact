@@ -48,6 +48,8 @@ function infoBox(label: string, content: string): string {
 }
 
 export function startupApprovalHtml(name: string, founderName: string, slug: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); founderName = esc(founderName); slug = esc(slug);
   const siteUrl = getSiteUrl();
   const liveUrl = `${siteUrl}/startups/${slug}`;
   const dashboardUrl = `${siteUrl}/founder/dashboard`;
@@ -79,6 +81,8 @@ export function startupApprovalHtml(name: string, founderName: string, slug: str
 }
 
 export function toolApprovalHtml(name: string, founderName: string, slug: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); founderName = esc(founderName); slug = esc(slug);
   const siteUrl = getSiteUrl();
   const liveUrl = `${siteUrl}/tools/${slug}`;
   const dashboardUrl = `${siteUrl}/founder/dashboard`;
@@ -101,6 +105,9 @@ export function toolApprovalHtml(name: string, founderName: string, slug: string
     To increase visibility, we recommend sharing your listing on LinkedIn and with your network.
   </p>`);
 }
+
+/** Shows text typed by a person as plain text inside an HTML email. */
+export function escapeEmailHtml(s: string): string { return esc(String(s ?? '')); }
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -157,6 +164,15 @@ export function startupRejectionHtml(
   reason: string,
   details: { tagline?: string; description?: string; stage?: string; websiteUrl?: string }
 ): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); founderName = esc(founderName); reason = esc(reason);
+  details = {
+    tagline: details.tagline ? esc(details.tagline) : undefined,
+    description: details.description ? esc(details.description) : undefined,
+    stage: details.stage ? esc(details.stage) : undefined,
+    // A link only when it is a plain web address; anything else is left out.
+    websiteUrl: details.websiteUrl && /^https?:\/\/[^\s"'<>]+$/i.test(details.websiteUrl) ? esc(details.websiteUrl) : undefined,
+  };
   const siteUrl = getSiteUrl();
   const dashboardUrl = `${siteUrl}/founder/dashboard`;
 
@@ -201,6 +217,8 @@ export function startupRejectionHtml(
 }
 
 export function userInvitationHtml(name: string, role: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); role = esc(role);
   const adminUrl = process.env.NODE_ENV === 'production'
     ? (process.env.ADMIN_NEXTAUTH_URL || 'https://admin.udyaibase.com')
     : (process.env.ADMIN_NEXTAUTH_URL || 'http://localhost:3001');
@@ -222,6 +240,8 @@ export function userInvitationHtml(name: string, role: string): string {
 }
 
 export function submissionReceivedHtml(name: string, entityType: 'startup' | 'tool', entityName: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); entityName = esc(entityName);
   const siteUrl = getSiteUrl();
 
   return emailWrapper(`
@@ -237,6 +257,8 @@ export function submissionReceivedHtml(name: string, entityType: 'startup' | 'to
 }
 
 export function verificationEmailHtml(name: string, verifyUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   return emailWrapper(`
   <h2 style="color: #1f2937;">Welcome to Udyaibase, ${name}!</h2>
   <p style="color: #4b5563; line-height: 1.6;">Please verify your email address by clicking the button below:</p>
@@ -249,6 +271,8 @@ export function verificationEmailHtml(name: string, verifyUrl: string): string {
 }
 
 export function passwordResetHtml(name: string, resetUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   return emailWrapper(`
   <h2 style="color: #1f2937;">Password Reset Request</h2>
   <p style="color: #4b5563; line-height: 1.6;">Hi ${name},</p>
@@ -262,6 +286,8 @@ export function passwordResetHtml(name: string, resetUrl: string): string {
 }
 
 export function jobApplicationHtml(name: string, role: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); role = esc(role);
   return emailWrapper(`
   <h2 style="color: #1f2937;">Application Received</h2>
   <p style="color: #4b5563; line-height: 1.6;">Hi ${name},</p>
@@ -271,6 +297,8 @@ export function jobApplicationHtml(name: string, role: string): string {
 }
 
 export function paymentSuccessHtml(toolName: string, founderName: string, tier: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  toolName = esc(toolName); founderName = esc(founderName); tier = esc(tier);
   const siteUrl = getSiteUrl();
   const dashboardUrl = `${siteUrl}/founder/dashboard`;
 
@@ -330,6 +358,8 @@ export function newsletterWelcomeHtml(isResubscribe = false): string {
 // ── Organizer: Verification ──────────────────────────────────────────────
 
 export function organizerVerificationHtml(name: string, verifyUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi ${name},</p>
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Welcome! Please verify your email to start organizing AI events.</p>
@@ -344,6 +374,8 @@ export function organizerVerificationHtml(name: string, verifyUrl: string): stri
 // ── Organizer: Password Reset ────────────────────────────────────────────
 
 export function organizerPasswordResetHtml(name: string, resetUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi ${name},</p>
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">We received a request to reset your password. Click below to set a new one:</p>
@@ -357,6 +389,8 @@ export function organizerPasswordResetHtml(name: string, resetUrl: string): stri
 // ── Organizer: Team Invitation ───────────────────────────────────────────
 
 export function teamInviteHtml(inviterName: string, role: string, acceptUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  inviterName = esc(inviterName); role = esc(role);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi,</p>
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">
@@ -369,6 +403,8 @@ export function teamInviteHtml(inviterName: string, role: string, acceptUrl: str
 }
 
 export function founderTeamInviteHtml(inviterName: string, role: string, acceptUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  inviterName = esc(inviterName); role = esc(role);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi,</p>
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">
@@ -381,6 +417,8 @@ export function founderTeamInviteHtml(inviterName: string, role: string, acceptU
 }
 
 export function founderTeamOtpHtml(action: string, code: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  action = esc(action);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Security Verification</p>
   <p style="color: #374151; font-size: 14px; line-height: 1.6;">
@@ -394,6 +432,8 @@ export function founderTeamOtpHtml(action: string, code: string): string {
 
 /** Code to confirm an account action (deactivate, delete) for someone who signs in without a password. */
 export function accountActionOtpHtml(action: string, code: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  action = esc(action);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Security code</p>
   <p style="color: #374151; font-size: 14px; line-height: 1.6;">
@@ -403,6 +443,21 @@ export function accountActionOtpHtml(action: string, code: string): string {
     <div style="display: inline-block; padding: 16px 32px; background: #f3f4f6; border-radius: 12px; letter-spacing: 8px; font-size: 32px; font-weight: 700; color: #111827;">${code}</div>
   </div>
   <p style="color: #6b7280; font-size: 13px;">This code expires in 10 minutes. If this wasn't you, don't share the code: change how you sign in and contact support.</p>`);
+}
+
+/** Sent when two-step sign-in is turned on, so the owner hears about it even if someone else did it. */
+export function twoStepTurnedOnHtml(supportEmail = 'support@udyaibase.com'): string {
+  return eventsWrapper(`
+  <p style="color: #374151; font-size: 16px; line-height: 1.6;">Two-step sign-in is now on</p>
+  <p style="color: #374151; font-size: 14px; line-height: 1.6;">
+    From now on, signing in to your Udyaibase account needs a 6-digit code from your authenticator app as well.
+  </p>
+  <p style="color: #374151; font-size: 14px; line-height: 1.6;">
+    Keep your backup codes somewhere safe: each one works once if you lose your phone.
+  </p>
+  <p style="color: #6b7280; font-size: 13px;">
+    If you did not turn this on, someone else may be using your account. Write to ${esc(supportEmail)} straight away.
+  </p>`);
 }
 
 // ── Event: Registration Confirmation ─────────────────────────────────────
@@ -478,6 +533,8 @@ export function eventRegistrationHtml(name: string, data: EventEmailData): strin
 // ── Event: Newsletter Welcome ────────────────────────────────────────────
 
 export function eventNewsletterWelcomeHtml(name: string, unsubUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   const siteUrl = getSiteUrl();
 
   return eventsWrapper(`
@@ -507,6 +564,8 @@ export function eventNewsletterWelcomeHtml(name: string, unsubUrl: string): stri
 // ── Event: Registration Approved ─────────────────────────────────────────
 
 export function registrationApprovedHtml(name: string, eventTitle: string, eventDate: string, eventSlug: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); eventTitle = esc(eventTitle); eventDate = esc(eventDate); eventSlug = esc(eventSlug);
   const siteUrl = getSiteUrl();
 
   return eventsWrapper(`
@@ -530,6 +589,9 @@ export function registrationApprovedHtml(name: string, eventTitle: string, event
 // ── Event: Registration Rejected ─────────────────────────────────────────
 
 export function registrationRejectedHtml(name: string, eventTitle: string, eventDate: string, reason?: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); eventTitle = esc(eventTitle); eventDate = esc(eventDate);
+  if (reason) reason = esc(reason);
   return eventsWrapper(`
   <p style="color: #374151; font-size: 16px; line-height: 1.6;">Hi ${name},</p>
   <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 24px;">
@@ -547,6 +609,8 @@ export function registrationRejectedHtml(name: string, eventTitle: string, event
 // ── Event: Waitlist Promoted ─────────────────────────────────────────────
 
 export function waitlistPromotedHtml(name: string, eventTitle: string, eventDate: string, eventSlug: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); eventTitle = esc(eventTitle); eventDate = esc(eventDate); eventSlug = esc(eventSlug);
   const siteUrl = getSiteUrl();
 
   return eventsWrapper(`
@@ -570,6 +634,8 @@ export function waitlistPromotedHtml(name: string, eventTitle: string, eventDate
 // ── Event: Cancellation Notice ───────────────────────────────────────────
 
 export function eventCancellationHtml(name: string, eventTitle: string, eventDate: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name); eventTitle = esc(eventTitle); eventDate = esc(eventDate);
   const siteUrl = getSiteUrl();
 
   return eventsWrapper(`
@@ -611,6 +677,8 @@ export function otpEmailHtml(code: string, context: 'default' | 'employer' = 'de
 // ── Company Email Verification OTP ──────────────────────────────────────
 
 export function companyEmailOtpHtml(name: string, code: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  name = esc(name);
   return emailWrapper(`
   <h2 style="color: #1f2937; font-size: 20px; margin-bottom: 8px;">Verify your company email</h2>
   <p style="color: #6b7280; font-size: 15px; line-height: 1.5; margin-bottom: 24px;">
@@ -625,6 +693,8 @@ export function companyEmailOtpHtml(name: string, code: string): string {
 // ── Employer: Password Reset ─────────────────────────────────────────────
 
 export function employerPasswordResetHtml(companyName: string, resetUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  companyName = esc(companyName);
   return emailWrapper(`
   <h2 style="color: #1f2937; font-size: 20px; margin-bottom: 8px;">Reset your password</h2>
   <p style="color: #4b5563; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
@@ -688,6 +758,8 @@ export function accountLockoutHtml(opts: { name: string; reason: 'password' | 't
 }
 
 export function securityAlertHtml(companyName: string, attempts: number, lockoutMinutes: number, resetUrl: string): string {
+  // Everything typed by a person is shown as plain text: no HTML or links of their own in our emails.
+  companyName = esc(companyName);
   return emailWrapper(`
   <h2 style="color: #dc2626; font-size: 20px; margin-bottom: 8px;">Security Alert</h2>
   <p style="color: #4b5563; font-size: 15px; line-height: 1.6;">
@@ -741,15 +813,15 @@ export function dailyDigestHtml(data: DigestData): string {
   const changeColor = data.pageViewsChange >= 0 ? '#16a34a' : '#dc2626';
 
   const topPagesHtml = data.topPages.map(p =>
-    `<tr><td style="padding:4px 0;color:#475569;font-size:14px">${p.path}</td><td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;text-align:right">${p.views}</td></tr>`
+    `<tr><td style="padding:4px 0;color:#475569;font-size:14px">${esc(String(p.path))}</td><td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;text-align:right">${p.views}</td></tr>`
   ).join('');
 
   const topToolsHtml = data.topTools.map(t =>
-    `<tr><td style="padding:4px 0;color:#475569;font-size:14px">${t.name}</td><td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;text-align:right">${t.clicks}</td></tr>`
+    `<tr><td style="padding:4px 0;color:#475569;font-size:14px">${esc(String(t.name))}</td><td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;text-align:right">${t.clicks}</td></tr>`
   ).join('');
 
   const sourcesHtml = data.clickSources.map(s =>
-    `<span style="display:inline-block;background:#f1f5f9;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;color:#475569;margin:2px 4px 2px 0">${s.source} (${s.count})</span>`
+    `<span style="display:inline-block;background:#f1f5f9;padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;color:#475569;margin:2px 4px 2px 0">${esc(String(s.source))} (${s.count})</span>`
   ).join('');
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>

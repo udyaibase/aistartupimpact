@@ -69,7 +69,8 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="font-jakarta antialiased bg-white dark:bg-gray-950 text-charcoal dark:text-gray-100 transition-colors duration-300">
+      {/* Browser extensions (Grammarly and the like) add their own attributes to body before React loads. */}
+      <body className="font-jakarta antialiased bg-white dark:bg-gray-950 text-charcoal dark:text-gray-100 transition-colors duration-300" suppressHydrationWarning>
         <NextAuthProvider>
           <ThemeProvider>
             <ToastProvider>

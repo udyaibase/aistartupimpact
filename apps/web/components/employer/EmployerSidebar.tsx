@@ -1,8 +1,9 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import Image from 'next/image';
 import Link from 'next/link';
-import { UserCheck, CreditCard, Home, Briefcase, Users, Globe, BarChart3, Building2, Settings, HelpCircle, Plus, BadgeCheck, AlertTriangle, UserPlus, History, LayoutTemplate } from 'lucide-react';
+import { UserCheck, CreditCard, Home, Briefcase, Users, Globe, BarChart3, Building2, Settings, HelpCircle, Plus, BadgeCheck, AlertTriangle, UserPlus, History, LayoutTemplate, MessageSquarePlus } from 'lucide-react';
 import { can, WORKSPACE_WIDE_PAGES, type Permission } from '@/lib/employer/roles';
 import type { EmployerRole } from '@/lib/employer-auth';
 import CollapsibleSidebar from '@/components/ui/CollapsibleSidebar';
@@ -27,6 +28,7 @@ export function employerNav(newCandidates: number, role: EmployerRole = 'OWNER',
     { label: 'Settings', href: '/employer/settings', icon: Settings, perm: 'account.manage' },
     { label: 'Activity log', href: '/employer/activity', icon: History, perm: 'account.manage' },
     { label: 'Help & support', href: '/employer/help', icon: HelpCircle, alsoActive: ['/employer/support'] },
+    { label: 'Feedback', href: '/employer/feedback', icon: MessageSquarePlus },
   ];
   return items
     .filter((i) => (!i.perm || can(role, i.perm)) && !(jobScoped && 'href' in i && WORKSPACE_WIDE_PAGES.includes(i.href as string)))
@@ -42,7 +44,7 @@ export function CompanyAvatar({ shell, size = 36 }: { shell: EmployerShell; size
     >
       {shell.logoUrl
         ? <Image src={shell.logoUrl} alt="" width={size} height={size} sizes={`${size}px`} className="w-full h-full object-cover" />
-        : shell.companyName.charAt(0).toUpperCase()}
+        : <CompanyMark />}
     </span>
   );
 }

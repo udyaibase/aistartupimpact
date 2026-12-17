@@ -1,5 +1,5 @@
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import Image from 'next/image';
-import { initials } from './storyMeta';
 
 /**
  * A story's picture. When a story has none, a designed cover takes its place (dark, a soft brand glow, the topic
@@ -43,7 +43,7 @@ export default function StoryCover({
         <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white/10 ring-1 ring-inset ring-white/15 font-sora font-bold ${compact ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm'}`}>
           {logo
             ? <Image src={logo} alt="" width={40} height={40} sizes="40px" className="h-full w-full object-cover" />
-            : initials(name)}
+            : <CompanyMark />}
         </span>
         {!compact && name && <span className={`max-w-[12rem] truncate text-[13px] font-semibold text-white/80 font-jakarta ${t ? 'hidden sm:inline' : ''}`}>{name}</span>}
       </span>}

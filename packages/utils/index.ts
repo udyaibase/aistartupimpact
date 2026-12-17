@@ -25,6 +25,7 @@ export {
   founderTeamInviteHtml,
   founderTeamOtpHtml,
   accountActionOtpHtml,
+  twoStepTurnedOnHtml,
   eventRegistrationHtml,
   eventNewsletterWelcomeHtml,
   eventCancellationHtml,
@@ -40,6 +41,7 @@ export {
   listingEditDecisionHtml,
   eventPromotionHtml,
   dailyDigestHtml,
+  escapeEmailHtml,
 } from './src/email-templates';
 export type { EventEmailData, DigestData } from './src/email-templates';
 

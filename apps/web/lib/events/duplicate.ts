@@ -66,6 +66,7 @@ export async function duplicateEvent(sourceId: string, organizerId: string, date
         venueName: src.venueName, address: src.address, venueMapUrl: src.venueMapUrl, latitude: src.latitude, longitude: src.longitude,
         meetingLink: src.meetingLink, revealLinkAfterRegistration: src.revealLinkAfterRegistration,
         coverImageUrl: src.coverImageUrl, description: src.description ?? undefined, capacity: src.capacity,
+        highlights: src.highlights, audience: src.audience, faqs: src.faqs ?? undefined,
         visibility: src.visibility, registrationDeadline: move(src.registrationDeadline), approvalRequired: src.approvalRequired,
         metaTitle: src.metaTitle, metaDescription: src.metaDescription, socialImageUrl: src.socialImageUrl,
         certificateSettings: src.certificateSettings ?? undefined, followUpSettings: src.followUpSettings ?? undefined,

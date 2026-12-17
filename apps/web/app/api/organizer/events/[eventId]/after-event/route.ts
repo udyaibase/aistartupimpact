@@ -1,4 +1,5 @@
 import { sanitizeCustomSvg } from '@/lib/events/certificate-custom-server';
+import { wakeJobs } from '@/lib/ops/job-rest';
 import { checkCustomSvg } from '@/lib/events/certificate-custom';
 import { isOwnMediaUrl } from '@/lib/events/urls';
 import { eventDateText, eventPlaceText } from '@/lib/events/certificates';
@@ -125,6 +126,8 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ event
   }
   if (!Object.keys(data).length) return NextResponse.json({ success: false, error: 'Nothing to save.' }, { status: 400 });
   await prisma.event.update({ where: { id: event.id }, data });
+  // The after-event job may be resting until the next known item; these settings can create one sooner.
+  if (data.certificateSettings || data.followUpSettings) await wakeJobs('event-follow-ups');
   if (body.recap !== undefined) refreshPaths([`/events/${event.slug}`]); // recap shows on the public page
   await logOrganizerActivity(session.organizerId, 'event_updated', { actor: organizerActor(session), request, metadata: { title: event.title, what: 'after-event settings' } }).catch(() => {});
   return NextResponse.json({ success: true });

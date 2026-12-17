@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Share2, Check, Link2, Linkedin, Mail } from 'lucide-react';
 
 interface ShareMenuProps {
@@ -11,9 +11,13 @@ interface ShareMenuProps {
   utmCampaign?: string;
   variant?: 'icon' | 'button';
   buttonLabel?: string;
+  /** Button variant only: replaces the default look, so the button can match the ones beside it. */
+  buttonClassName?: string;
   className?: string;
   /** Icon variant only: 'lg' is the 44px icon button used beside the save and website buttons on profile pages. */
   size?: 'md' | 'lg';
+  /** With size 'lg': a round 40px button, to sit beside round link icons (startup page header). */
+  round?: boolean;
   entityType?: string;
   entityId?: string;
 }
@@ -31,12 +35,21 @@ export default function ShareMenu({
   utmCampaign = 'share',
   variant = 'icon',
   buttonLabel = 'Share',
+  buttonClassName,
   className = '',
   size = 'md',
+  round = false,
   entityType,
   entityId,
 }: ShareMenuProps) {
   const [open, setOpen] = useState(false);
+  // Escape closes the menu, like every other menu and sheet on the site.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   const [copied, setCopied] = useState(false);
 
   const twitterUrl = buildUtmUrl(url, utmSource, 'twitter', utmCampaign);
@@ -82,7 +95,7 @@ export default function ShareMenu({
         <button
           onClick={handleClick}
           className={size === 'lg'
-            ? 'btn-icon w-11 h-11'
+            ? (round ? 'btn-icon w-10 h-10 !rounded-full' : 'btn-icon w-11 h-11')
             : 'p-2 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 hover:text-brand hover:border-brand/30 transition-colors'}
           title="Share"
           aria-label="Share"
@@ -92,7 +105,7 @@ export default function ShareMenu({
       ) : (
         <button
           onClick={handleClick}
-          className="w-full flex items-center justify-center gap-2 py-2 min-h-11 md:min-h-0 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-jakarta text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+          className={buttonClassName ?? "w-full flex items-center justify-center gap-2 py-2 min-h-11 md:min-h-0 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-jakarta text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"}
         >
           {copied ? (
             <><Check className="w-3.5 h-3.5 text-green-500" />Copied!</>

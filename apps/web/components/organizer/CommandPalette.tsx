@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CreditCard,
   Search, LayoutDashboard, CalendarDays, Users, BarChart3,
   Settings, Send, QrCode, HelpCircle, Plus, X, ArrowRight,
-  Clock, Zap,
+  Clock, Zap, MessageSquarePlus
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -41,6 +41,7 @@ export const ORGANIZER_PAGES: SearchResult[] = [
   { id: "billing", label: "Plans & billing", description: "Plan, Event Boosts and payments", href: "/organizer/billing", icon: <CreditCard className="w-4 h-4" />, category: "page" },
   { id: "settings", label: "Settings", description: "Account settings", href: "/organizer/settings", icon: <Settings className="w-4 h-4" />, category: "page" },
   { id: "support", label: "Help & support", description: "Get help", href: "/organizer/support", icon: <HelpCircle className="w-4 h-4" />, category: "page" },
+  { id: "feedback", label: "Feedback", description: "Ideas and feature requests", href: "/organizer/feedback", icon: <MessageSquarePlus className="w-4 h-4" />, category: "page" },
 ];
 
 export const ORGANIZER_ACTIONS: SearchResult[] = [
@@ -153,7 +154,7 @@ export default function CommandPalette({
   let globalIndex = 0;
 
   return (
-    <div className="fixed inset-0 z-[100]" onClick={onClose}>
+    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label="Search" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div className="relative flex items-start justify-center pt-[15vh]">
         <div

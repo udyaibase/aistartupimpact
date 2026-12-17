@@ -1,5 +1,6 @@
 import { prisma } from '@udyaibase/database';
-import { sendEmail } from '@/lib/email/send';
+import { sendEmailBatch } from '@/lib/email/send';
+import { batchKey } from '@/lib/email/bulk';
 import { eventPeople, fillTemplate, followUpSettings, followUpsLeft, hostOptOutToken, seriesJoinToken } from './after-event';
 import { certificatePageUrl } from './certificates';
 import { feedbackSettings, feedbackUrl } from './feedback';
@@ -103,12 +104,12 @@ export async function sendFollowUp(eventId: string, opts: { auto?: boolean } = {
     ? new Set((await prisma.eventSeriesFollower.findMany({ where: { seriesId: event.seriesId, confirmedAt: { not: null }, unsubscribedAt: null }, select: { email: true }, take: 20000 })).map((f) => f.email.toLowerCase()))
     : null;
   let sent = 0;
-  const sendOne = async (p: (typeof people)[number], group: 'attended' | 'missed') => {
+  const mailFor = (p: (typeof people)[number], group: 'attended' | 'missed') => {
     const vars = { name: p.name.split(' ')[0] || 'there', event: event.title };
     const subject = fillTemplate(group === 'attended' ? settings.attendedSubject : settings.missedSubject, vars);
     const message = fillTemplate(group === 'attended' ? settings.attendedBody : settings.missedBody, vars);
     const optOutUrl = `${SITE}/events/stop-emails?t=${encodeURIComponent(hostOptOutToken(p.id))}`;
-    const r = await sendEmail({
+    return {
       to: p.email,
       subject,
       type: 'event_follow_up',
@@ -123,14 +124,16 @@ export async function sendFollowUp(eventId: string, opts: { auto?: boolean } = {
         ratingHtml: group === 'attended' && askFeedback ? ratingRowHtml((n) => feedbackUrl(p.id, n)) : undefined,
         seriesHtml: event.series && following && !following.has(p.email) ? seriesFollowHtml(event.series.name, `${SITE}/series/join?t=${encodeURIComponent(seriesJoinToken(p.id))}`) : undefined,
       }),
-    });
-    if (r.success) sent++;
+    };
   };
 
-  // Small batches: kind to the email provider's rate limit, still quick for a few hundred people.
+  // 100 emails per call to the email service (its limit for one call): a few calls even for thousands of people,
+  // where one call each ran into its rate limit and the time limit. The key makes a repeated call harmless.
   const queue: [(typeof people)[number], 'attended' | 'missed'][] = [...attended.map((p) => [p, 'attended'] as [typeof p, 'attended']), ...missed.map((p) => [p, 'missed'] as [typeof p, 'missed'])];
-  for (let i = 0; i < queue.length; i += 8) {
-    await Promise.all(queue.slice(i, i + 8).map(([p, g]) => sendOne(p, g)));
+  for (let i = 0; i < queue.length; i += 100) {
+    const batch = queue.slice(i, i + 100);
+    const results = await sendEmailBatch(batch.map(([p, g]) => mailFor(p, g)), { idempotencyKey: batchKey(`follow-up:${campaign.id}`, batch.map(([p]) => p.id)) });
+    sent += results.filter((r) => r.success).length;
   }
 
   await prisma.eventEmailCampaign.update({
@@ -161,4 +164,26 @@ export async function runAutoFollowUps(now = new Date()): Promise<{ sent: number
     if (r?.ok) sent += r.sent;
   }
   return { sent, events: due.length };
+}
+
+/**
+ * For the job's rest: is there after-event work right now, and if not, when does the next item come due?
+ * busy = an event with "certificates when it ends" finished in the last 6 hours (late check-ins still get theirs on
+ * each run), or an automatic follow-up is already due.
+ */
+export async function nextAfterEventWork(now = new Date()): Promise<{ busy: boolean; next: Date | null }> {
+  const live = { deletedAt: null, status: { in: ['PUBLISHED', 'COMPLETED'] as ('PUBLISHED' | 'COMPLETED')[] } };
+  const certificates = { ...live, certificateSettings: { path: ['issueWhenEnded'], equals: true } };
+  const [issuing, nextCertificate, nextFollowUp] = await Promise.all([
+    prisma.event.findFirst({ where: { ...certificates, endAt: { lte: now, gte: new Date(now.getTime() - 6 * 3_600_000) } }, select: { id: true } }),
+    prisma.event.findFirst({ where: { ...certificates, endAt: { gt: now } }, orderBy: { endAt: 'asc' }, select: { endAt: true } }),
+    prisma.event.findFirst({
+      where: { ...live, followUpAutoSentAt: null, endAt: { gte: new Date(now.getTime() - 3 * 86_400_000) }, followUpSettings: { path: ['auto'], equals: true } },
+      orderBy: { endAt: 'asc' }, select: { endAt: true },
+    }),
+  ]);
+  const followUpAt = nextFollowUp?.endAt ? new Date(new Date(nextFollowUp.endAt).getTime() + 2 * 3_600_000) : null;
+  if (issuing || (followUpAt && followUpAt <= now)) return { busy: true, next: null };
+  const times = [nextCertificate?.endAt ? new Date(nextCertificate.endAt) : null, followUpAt].filter((v): v is Date => !!v).map((v) => v.getTime());
+  return { busy: false, next: times.length ? new Date(Math.min(...times)) : null };
 }

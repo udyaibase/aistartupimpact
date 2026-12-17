@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 const findUnique = vi.fn();
 vi.mock('@udyaibase/database', () => ({ prisma: { founderUser: { findUnique: (...a: unknown[]) => findUnique(...a) } } }));
 const getFounderSession = vi.fn();
-vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => getFounderSession() }));
+vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => getFounderSession(), getFounderSessionAnyAccess: async () => { const s = await (getFounderSession()); return s ? { ...s, accessProven: true } : s; } }));
 const sendDomainCode = vi.fn();
 const checkDomainCode = vi.fn();
 vi.mock('@/lib/startups/domain-otp', () => ({

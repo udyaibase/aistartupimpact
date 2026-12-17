@@ -1,4 +1,6 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { jwtSecret } from '@/lib/jwt-secret';
+import { personNameOr, nameFromEmail } from '@/lib/security/person-name';
 import { logWebUserActivity } from '@/lib/user-activity';
 import { siteOnboarding, skipSiteOnboardingForPortal } from '@/lib/auth/site-onboarding';
 import { NextRequest, NextResponse } from 'next/server';
@@ -75,6 +77,8 @@ export async function GET(request: NextRequest) {
     });
 
     const googleUser = await userInfoResponse.json();
+    // The name comes from the Google profile, which its owner types: the one name rule applies to it too.
+    if (googleUser.email) googleUser.name = personNameOr(googleUser.name, nameFromEmail(googleUser.email));
 
     if (!googleUser.email) {
       return NextResponse.redirect(new URL('/?error=oauth_no_email', request.url));
@@ -190,6 +194,7 @@ export async function GET(request: NextRequest) {
     await logFounderSignIn(googleUser.email, request, 'google');
     await logWebUserActivity({ id: user.id, email: googleUser.email }, 'signed_in', { request, metadata: { method: 'google' } });
     const response = NextResponse.redirect(new URL(redirectPath, request.url));
+    response.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
     response.cookies.set('user-token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

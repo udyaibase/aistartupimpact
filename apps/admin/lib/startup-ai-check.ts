@@ -3,6 +3,7 @@ import {
   AI_CHECK_DEFAULT_MODEL, AI_CHECK_FEATURE, AI_CHECK_SCHEMA, aiCheckHasText, aiCheckMessages, parseAiCheck, type AiCheckResult,
 } from '@udyaibase/utils/startup-ai-check';
 import { monitoredOpenAI } from '@/lib/ops-ai';
+import { wakeWebJobs } from '@/lib/cache-invalidate';
 
 /**
  * The automatic first look, run from the admin: for submissions from before the check existed, or to check again
@@ -30,6 +31,7 @@ export async function checkStartupForAi(startupId: string): Promise<{ ok: true; 
     data: { aiCheckLabel: result.label, aiCheckReason: result.reason, aiCheckedAt: new Date(), aiCheckModel: model },
     select: { id: true },
   });
+  await wakeWebJobs('fast-approval'); // the new label may make it ready for fast approval
   return { ok: true, result };
 }
 
@@ -58,5 +60,6 @@ export async function checkToolForAi(toolId: string): Promise<{ ok: true; result
     data: { aiCheckLabel: result.label, aiCheckReason: result.reason, aiCheckedAt: new Date(), aiCheckModel: model },
     select: { id: true },
   });
+  await wakeWebJobs('fast-approval'); // the new label may make it ready for fast approval
   return { ok: true, result };
 }

@@ -1,3 +1,4 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { siteOnboarding } from '@/lib/auth/site-onboarding';
 import { NextRequest, NextResponse } from 'next/server';
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest) {
     `;
 
     const response = NextResponse.json({ success: true });
+    response.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
     response.cookies.set('user-token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

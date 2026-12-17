@@ -11,6 +11,7 @@ import { createHmac } from 'crypto';
 import { sectionRoles } from '@/lib/section-access';
 import { publicError } from '@/lib/public-error';
 import { tooManyShared } from '@/lib/rate-limit';
+import { newsletterStore, runNewsletterSend, type BatchResult, type ClaimedCampaign, type PendingCopy } from '@/lib/newsletter-send';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -174,42 +175,85 @@ export async function deleteCampaignAction(id: string) {
 
 // ── Send ─────────────────────────────────────────────────────────────────────
 
+/** One run may send for this long; then the page asks for the next run, until everyone has their copy. */
+const RUN_MS = 240_000;
+
+/**
+ * Send a campaign, or carry on with one that stopped. Each run sends for up to four minutes and reports how many
+ * people are left; the page calls again until nobody is. Who has their copy is recorded per person
+ * (lib/newsletter-send.ts), so a second press, a second admin or a run that died can never email anyone twice.
+ */
 export async function sendCampaignAction(id: string) {
   const session: any = await getServerSession(authOptions);
   if (!session?.user || !sectionRoles('/newsletter-admin').includes(session.user.role))
     return { success: false, error: "Unauthorized" };
-  const paused = await tooManyShared(session.user.id, 'bulkEmail');
-  if (paused) return { success: false, error: paused };
 
   try {
-    const campaigns = await prisma.$queryRaw<any[]>`
-      SELECT id, subject, "previewText", "contentJson" FROM "NewsletterCampaign"
-      WHERE id = ${id} AND status IN ('DRAFT', 'SCHEDULED')
+    const before = await prisma.$queryRaw<{ status: string; started: boolean }[]>`
+      SELECT status::text AS status, ("sendStartedAt" IS NOT NULL) AS started FROM "NewsletterCampaign" WHERE id = ${id} LIMIT 1
     `;
-    if (!campaigns.length) return { success: false, error: "Campaign not found or already sent" };
-
-    const campaign = campaigns[0];
-    const htmlBody = (campaign.contentJson as any)?.html || "";
-    const templateId = (campaign.contentJson as any)?.templateId || "modern";
-
-    // Mark as SENDING
-    await prisma.$executeRaw`
-      UPDATE "NewsletterCampaign" SET status = 'SENDING', "updatedAt" = NOW() WHERE id = ${id}
-    `;
-
-    // Fetch active subscribers
-    const subscribers = await prisma.$queryRaw<any[]>`
-      SELECT id, email, name, "trackingOptOut" FROM "NewsletterSubscriber" WHERE "isActive" = true AND "emailVerified" = true
-    `;
-
-    if (subscribers.length === 0) {
-      await prisma.$executeRaw`
-        UPDATE "NewsletterCampaign"
-        SET status = 'SENT', "sentAt" = NOW(), "totalSent" = 0, "updatedAt" = NOW()
-        WHERE id = ${id}
-      `;
-      return { success: true, sent: 0 };
+    if (!before.length) return { success: false, error: "Campaign not found" };
+    if (before[0].status === 'SENT') return { success: false, error: "This campaign was already sent" };
+    const starting = before[0].status === 'DRAFT' || before[0].status === 'SCHEDULED';
+    if (!starting && !before[0].started)
+      return { success: false, error: "This campaign began sending before sends were recorded per person, so we can't tell who already has it. Save it as a new campaign to send again." };
+    // The bulk-email limit counts campaigns started, not the runs that finish one.
+    if (starting) {
+      const paused = await tooManyShared(session.user.id, 'bulkEmail');
+      if (paused) return { success: false, error: paused };
     }
+
+    const deadline = Date.now() + RUN_MS;
+    const outcome = await runNewsletterSend(id, {
+      store: newsletterStore,
+      overTime: () => Date.now() >= deadline,
+      build: (campaign, copy) => buildCopy(campaign, copy),
+      send: sendNewsletterBatch,
+    });
+    if (!outcome.ok) return { success: false, error: "This campaign is being sent right now. Wait a minute and check again." };
+
+    if (outcome.status === 'SENT') {
+      await logAuditEvent({
+        action: 'PUBLISH',
+        resourceType: 'NEWSLETTER',
+        resourceId: id,
+        after: { totalSent: outcome.sent },
+      });
+    }
+    if (outcome.status === 'FAILED')
+      return { success: false, sent: outcome.sent, left: outcome.left, status: outcome.status, error: `Sent to ${outcome.sent}. ${outcome.left} still to go: the email service refused them. Press Continue to try those again.` };
+    return { success: true, sent: outcome.sent, left: outcome.left, status: outcome.status };
+  } catch (e: any) {
+    return { success: false, error: publicError(e) };
+  }
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** One batch to the email service. A repeat of a batch it already accepted counts as sent; a rate limit is waited out. */
+async function sendNewsletterBatch(batch: ReturnType<typeof buildCopy>[], idempotencyKey: string): Promise<BatchResult> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { error } = await resend.batch.send(batch, { idempotencyKey });
+      if (!error) return { ok: true };
+      const name = String((error as { name?: string }).name ?? '');
+      // Same key, already accepted earlier (the run died before it could note that): these people have their copy.
+      if (name === 'invalid_idempotent_request') return { ok: true };
+      const retry = name === 'rate_limit_exceeded' || name === 'concurrent_idempotent_requests';
+      if (!retry || attempt >= 3) return { ok: false, error: publicError(error) };
+    } catch (err) {
+      if (attempt >= 3) return { ok: false, error: publicError(err) };
+    }
+    await wait(1000 * (attempt + 1));
+  }
+}
+
+/** One subscriber's copy. Its links are signed from the time sending started, so a repeated batch is identical. */
+function buildCopy(campaign: ClaimedCampaign, sub: PendingCopy) {
+  const id = campaign.id;
+  const htmlBody = (campaign.contentJson as any)?.html || "";
+  const templateId = (campaign.contentJson as any)?.templateId || "modern";
+  const unsubToken = signEventUnsubscribeToken(sub.subscriberId, sub.email, Math.floor(new Date(campaign.sendStartedAt).getTime() / 1000));
 
     // Wrap links with tracking
     const wrapLinksWithTracking = (html: string, email: string, campaignId: string) => {
@@ -261,47 +305,17 @@ export async function sendCampaignAction(id: string) {
         .replace(/\{\{unsubToken\}\}/g, encodeURIComponent(unsubToken));
     };
 
-    // Send in batches of 100 (Resend limit)
-    let totalSent = 0;
-    const CHUNK = 100;
-    for (let i = 0; i < subscribers.length; i += CHUNK) {
-      const chunk = subscribers.slice(i, i + CHUNK);
-      const batch = chunk.map((sub: any) => ({
-        from: `${FROM_NAME} <${FROM_EMAIL}>`,
-        replyTo: REPLY_TO,
-        to: [sub.email],
-        subject: campaign.subject,
-        html: buildHtml(sub.email, id, signEventUnsubscribeToken(sub.id, sub.email), sub.trackingOptOut === true),
-        headers: {
-          'List-Unsubscribe': `<${SITE_URL}/api/newsletter/unsubscribe?token=${signEventUnsubscribeToken(sub.id, sub.email)}>`,
-          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-        },
-      }));
-      await resend.batch.send(batch);
-      totalSent += chunk.length;
-    }
-
-    await prisma.$executeRaw`
-      UPDATE "NewsletterCampaign"
-      SET status = 'SENT', "sentAt" = NOW(), "totalSent" = ${totalSent}, "updatedAt" = NOW()
-      WHERE id = ${id}
-    `;
-
-    // Audit log for newsletter send
-    await logAuditEvent({
-      action: 'PUBLISH',
-      resourceType: 'NEWSLETTER',
-      resourceId: id,
-      after: { subject: campaign.subject, totalSent },
-    });
-
-    return { success: true, sent: totalSent };
-  } catch (e: any) {
-    await prisma.$executeRaw`
-      UPDATE "NewsletterCampaign" SET status = 'FAILED', "updatedAt" = NOW() WHERE id = ${id}
-    `;
-    return { success: false, error: publicError(e) };
-  }
+    return {
+      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      replyTo: REPLY_TO,
+      to: [sub.email],
+      subject: campaign.subject,
+      html: buildHtml(sub.email, id, unsubToken, sub.trackingOptOut === true),
+      headers: {
+        'List-Unsubscribe': `<${SITE_URL}/api/newsletter/unsubscribe?token=${unsubToken}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    };
 }
 
 export async function sendTestEmailAction(id: string, testEmail: string) {

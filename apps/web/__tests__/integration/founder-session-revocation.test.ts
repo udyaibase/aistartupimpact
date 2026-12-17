@@ -36,7 +36,7 @@ import { SignJWT, decodeJwt } from 'jose';
 import { clearFounderSession, createFounderToken, getFounderSession, setFounderSession } from '@/lib/founder-auth';
 import { endAccountSessions, signOutEverywhere, signOutThisDevice } from '@/lib/auth/sessions';
 
-const FOUNDER = { id: 'f1', email: 'meera@startup.test', name: 'Meera', onboardingCompleted: true, status: 'ACTIVE', deactivatedAt: null, deletedAt: null, sessionsValidAfter: null };
+const FOUNDER = { id: 'f1', email: 'meera@startup.test', name: 'Meera', onboardingCompleted: true, status: 'ACTIVE', deactivatedAt: null, deletedAt: null, sessionsValidAfter: null, accessVerifiedAt: new Date() };
 const sid = () => decodeJwt(jar.get('founder-token')!).sid as string;
 
 async function userToken(claims: Record<string, unknown>) {
@@ -66,7 +66,7 @@ describe('founder sessions can be ended on the server', () => {
     it('works while its session row exists', async () => {
       await setFounderSession('f1', FOUNDER.email, 'Meera', true);
       db.founderSession.findFirst.mockResolvedValue({ id: sid() });
-      expect(await getFounderSession()).toEqual({ userId: 'f1', email: FOUNDER.email, name: 'Meera', onboardingCompleted: true });
+      expect(await getFounderSession()).toEqual({ userId: 'f1', email: FOUNDER.email, name: 'Meera', onboardingCompleted: true, accessProven: true });
       expect(db.founderSession.findFirst.mock.calls[0][0].where).toMatchObject({ id: sid(), userId: 'f1' });
     });
 

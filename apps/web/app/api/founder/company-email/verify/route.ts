@@ -1,3 +1,4 @@
+import { forgetPublicFounder } from '@/lib/founder/public-profile';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, getClientIdentifier, strictRateLimit } from '@/lib/rate-limit';
 import { prisma } from '@udyaibase/database';
@@ -43,6 +44,10 @@ export async function POST(request: NextRequest) {
         companyDomain: extractEmailDomain(founder.companyEmail),
       },
     });
+
+    // The Verified founder tick shows on their public page: drop its cached copy so it appears now.
+    const me = await prisma.founderUser.findUnique({ where: { id: session.userId }, select: { handle: true } });
+    await forgetPublicFounder(me?.handle);
 
     return NextResponse.json({ success: true, message: 'Company email verified! You now have a Verified badge.' });
   } catch (err: any) {

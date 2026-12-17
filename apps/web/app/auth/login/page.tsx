@@ -8,7 +8,7 @@ import { Rocket, Loader2, TrendingUp, Users, BarChart3, FileText, Globe, Zap, Us
 const benefits = [
   { icon: Rocket, title: 'Startup Showcase', desc: 'List your startup and get discovered by investors & talent' },
   { icon: TrendingUp, title: 'Funding Insights', desc: 'Access real-time AI funding data across India' },
-  { icon: Users, title: 'Community Access', desc: 'Connect with 10,000+ AI founders, builders & investors' },
+  { icon: Users, title: 'Community Access', desc: 'Connect with AI founders, builders & investors' },
   { icon: BarChart3, title: 'Impact Analytics', desc: 'Track your startup\'s visibility and engagement metrics' },
   { icon: FileText, title: 'Content Platform', desc: 'Publish articles, case studies & thought leadership' },
   { icon: Globe, title: 'Industry Network', desc: 'Join India\'s fastest-growing AI ecosystem' },
@@ -66,7 +66,7 @@ function LoginContent() {
                 ))}
               </div>
               <p className="text-white/75 text-[11px] lg:text-xs font-jakarta">
-                Trusted by <span className="text-white font-semibold">5,000+</span> founders & professionals
+                Built for <span className="text-white font-semibold">founders</span> & AI professionals
               </p>
             </div>
           </div>

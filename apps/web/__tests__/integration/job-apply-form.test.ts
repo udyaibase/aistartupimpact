@@ -14,7 +14,7 @@ vi.mock('@udyaibase/database', () => ({
     jobBoardResumeUpload: db.upload,
     $transaction: (fn: (t: unknown) => unknown) => fn({
       jobBoardApplication: { create: db.create },
-      jobBoardResumeUpload: { update: vi.fn() },
+      jobBoardResumeUpload: { update: vi.fn(), updateMany: vi.fn(async () => ({ count: 1 })) },
       jobBoardListing: { update: vi.fn() },
     }),
   },

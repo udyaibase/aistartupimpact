@@ -34,7 +34,7 @@ interface SupportTicketDetailProps {
   ticketId: string;
 }
 
-const STATUS_LABELS: Record<string, string> = { OPEN: 'Open', IN_PROGRESS: 'In Progress', AWAITING_USER: 'Awaiting Your Reply', RESOLVED: 'Resolved', CLOSED: 'Closed' };
+const STATUS_LABELS: Record<string, string> = { OPEN: 'Open', IN_PROGRESS: 'In progress', AWAITING_USER: 'Awaiting your reply', RESOLVED: 'Resolved', CLOSED: 'Closed' };
 const STATUS_COLORS: Record<string, string> = {
   OPEN: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
   IN_PROGRESS: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',

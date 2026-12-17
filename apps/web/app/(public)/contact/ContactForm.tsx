@@ -14,7 +14,7 @@ const CATEGORIES = [
   { value: 'BUG_REPORT', label: 'Bug Report' },
   { value: 'FEATURE_REQUEST', label: 'Feature Request' },
   { value: 'ACCOUNT', label: 'Account Issue' },
-  { value: 'BILLING', label: 'Advertising & Billing' },
+  { value: 'BILLING', label: 'Billing & payments' },
 ];
 
 interface FormErrors {

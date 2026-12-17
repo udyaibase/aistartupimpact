@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '@udyaibase/database';
 import { sendEmailBatch, sendEmailFireAndForget } from '@/lib/email/send';
+import { JOB_BUDGET_MS, batchKey, deadlineIn, inGroups } from '@/lib/email/bulk';
 import { button, esc, shell } from '@/lib/jobs/apply-emails';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { careersConfirmPerEmailRateLimit } from '@/lib/event-rate-limit';
@@ -117,14 +118,14 @@ export async function jobsForAlert(a: { category: string | null; city: string | 
     orderBy: { publishedAt: 'desc' },
     take: JOBS_PER_EMAIL + 1,
     select: {
-      title: true, slug: true, city: true, workType: true,
+      title: true, slug: true, city: true, workType: true, publishedAt: true,
       Employer: { select: { companyName: true, isVerified: true, startupId: true, startupClaimMethod: true, Startup: { select: { name: true } } } },
     },
   });
   return rows.map((j) => {
     const verified = showsVerifiedTick(j.Employer);
     return {
-      title: j.title, slug: j.slug,
+      title: j.title, slug: j.slug, publishedAt: j.publishedAt as Date | null | undefined,
       company: (isClaimVerified(j.Employer) && j.Employer.Startup?.name) || j.Employer.companyName,
       where: j.workType === 'REMOTE' ? 'Remote' : j.city ?? '',
       verified,
@@ -148,30 +149,78 @@ export function jobAlertEmail(title: string, jobs: Awaited<ReturnType<typeof job
   };
 }
 
-/** Weekly run: one email per confirmed alert that has new jobs. Alerts are marked sent before sending, so a retry never doubles. */
-export async function runJobAlerts(now = new Date(), opts: { limit?: number } = {}) {
+type DueAlert = { id: string; email: string; category: string | null; city: string | null; workType: string | null; lastSentAt: Date | null; confirmedAt: Date | null };
+/** Alerts with the same filters share one job search. */
+const filterKey = (a: { category: string | null; city: string | null; workType: string | null }) => JSON.stringify([a.category, a.workType === 'REMOTE' ? null : (a.city?.toLowerCase() ?? null), a.workType]);
+
+/**
+ * Weekly run: one email per confirmed alert that has new jobs. Alerts are marked sent before sending, so a retry never doubles.
+ *
+ * It takes the alerts that have waited longest first, 500 at a time, until none are left or the time limit is near.
+ * The job is scheduled several times that morning, and a later run simply carries on with the alerts still due.
+ * Alerts with the same filters share one search for jobs instead of one search each.
+ */
+export async function runJobAlerts(now = new Date(), opts: { limit?: number; budgetMs?: number } = {}) {
   const cutoff = new Date(now.getTime() - 6 * DAY);
-  const alerts = await prisma.jobAlertSubscription.findMany({
-    where: { confirmedAt: { not: null }, unsubscribedAt: null, OR: [{ lastSentAt: null }, { lastSentAt: { lt: cutoff } }] },
-    orderBy: { lastSentAt: { sort: 'asc', nulls: 'first' } },
-    take: opts.limit ?? 2000,
-    select: { id: true, email: true, category: true, city: true, workType: true, lastSentAt: true, confirmedAt: true },
-  });
-  let sent = 0, empty = 0;
-  const batch: Parameters<typeof sendEmailBatch>[0] = [];
-  for (const a of alerts) {
-    const since = a.lastSentAt ?? a.confirmedAt ?? new Date(now.getTime() - 7 * DAY);
-    const claimed = await prisma.jobAlertSubscription.updateMany({ where: { id: a.id, OR: [{ lastSentAt: null }, { lastSentAt: { lt: cutoff } }] }, data: { lastSentAt: now } });
-    if (!claimed.count) continue;
-    const jobs = await jobsForAlert(a, since, now);
-    if (!jobs.length) { empty++; continue; }
-    const q = new URLSearchParams({ ...(a.category ? { category: a.category } : {}), ...(a.city ? { city: a.city } : {}), ...(a.workType === 'REMOTE' ? { workType: 'REMOTE' } : {}) });
-    const e = jobAlertEmail(alertTitle(a), jobs, alertToken(a.id), `${SITE}/jobs?${q}`);
-    batch.push({ to: a.email, subject: e.subject, html: e.html, headers: e.headers, type: 'job_alert_weekly' });
+  const due = { OR: [{ lastSentAt: null }, { lastSentAt: { lt: cutoff } }] };
+  const overTime = deadlineIn(opts.budgetMs ?? JOB_BUDGET_MS);
+  const sinceOf = (a: DueAlert) => a.lastSentAt ?? a.confirmedAt ?? new Date(now.getTime() - 7 * DAY);
+  const page = Math.min(500, opts.limit ?? 500);
+  const retryLater: string[] = [];
+  let alerts = 0, sent = 0, empty = 0, failed = 0, failedBatches = 0, done = true;
+
+  run: for (;;) {
+    if (overTime() || (opts.limit && alerts >= opts.limit)) { done = false; break; }
+    const rows: DueAlert[] = await prisma.jobAlertSubscription.findMany({
+      where: { confirmedAt: { not: null }, unsubscribedAt: null, ...due, ...(retryLater.length ? { id: { notIn: retryLater } } : {}) },
+      orderBy: { lastSentAt: { sort: 'asc', nulls: 'first' } },
+      take: page,
+      select: { id: true, email: true, category: true, city: true, workType: true, lastSentAt: true, confirmedAt: true },
+    });
+    if (!rows?.length) break;
+    alerts += rows.length;
+
+    // One search per set of filters, from the oldest date any of its alerts needs. Each alert then keeps what is new for it.
+    const searches = new Map<string, { filter: DueAlert; since: Date }>();
+    for (const a of rows) {
+      const k = filterKey(a), since = sinceOf(a), s = searches.get(k);
+      if (!s) searches.set(k, { filter: a, since }); else if (since < s.since) s.since = since;
+    }
+    const jobsByFilter = new Map(await inGroups([...searches], 10, async ([k, s]) => [k, await jobsForAlert(s.filter, s.since, now)] as const));
+
+    const claimed = (await inGroups(rows, 20, async (a) => {
+      const c = await prisma.jobAlertSubscription.updateMany({ where: { id: a.id, ...due }, data: { lastSentAt: now } });
+      return c.count ? a : null;
+    })).filter((a): a is DueAlert => !!a);
+
+    const mail: { alert: DueAlert; item: Parameters<typeof sendEmailBatch>[0][number] }[] = [];
+    for (const a of claimed) {
+      const since = sinceOf(a).getTime();
+      const jobs = (jobsByFilter.get(filterKey(a)) ?? []).filter((j) => !j.publishedAt || j.publishedAt.getTime() > since);
+      if (!jobs.length) { empty++; continue; }
+      const q = new URLSearchParams({ ...(a.category ? { category: a.category } : {}), ...(a.city ? { city: a.city } : {}), ...(a.workType === 'REMOTE' ? { workType: 'REMOTE' } : {}) });
+      const e = jobAlertEmail(alertTitle(a), jobs, alertToken(a.id), `${SITE}/jobs?${q}`);
+      mail.push({ alert: a, item: { to: a.email, subject: e.subject, html: e.html, headers: e.headers, type: 'job_alert_weekly' } });
+    }
+    for (let i = 0; i < mail.length; i += 100) {
+      const batch = mail.slice(i, i + 100);
+      const res = await sendEmailBatch(batch.map((m) => m.item), { idempotencyKey: batchKey(`job-alerts:${now.toISOString()}`, batch.map((m) => m.alert.id)) });
+      const unsent = batch.filter((_, j) => !res[j]?.success).map((m) => m.alert);
+      sent += batch.length - unsent.length;
+      failed += unsent.length;
+      // The email did not go: give the alert its old date back so a later run tries again, and leave it alone in this run.
+      await inGroups(unsent, 20, (a) => prisma.jobAlertSubscription.updateMany({ where: { id: a.id }, data: { lastSentAt: a.lastSentAt } }).catch(() => null));
+      retryLater.push(...unsent.map((a) => a.id));
+      failedBatches = unsent.length === batch.length ? failedBatches + 1 : 0;
+      // Three whole batches refused in a row: the email service is down or at its limit. Stop; the rest stays due.
+      if (failedBatches >= 3) {
+        const rest = mail.slice(i + 100).map((m) => m.alert);
+        await inGroups(rest, 20, (a) => prisma.jobAlertSubscription.updateMany({ where: { id: a.id }, data: { lastSentAt: a.lastSentAt } }).catch(() => null));
+        done = false;
+        break run;
+      }
+    }
+    if (rows.length < page) break;
   }
-  for (let i = 0; i < batch.length; i += 100) {
-    const res = await sendEmailBatch(batch.slice(i, i + 100), { idempotencyKey: `job-alerts:${now.toISOString().slice(0, 10)}:${i / 100}` });
-    sent += res.filter((r) => r.success).length;
-  }
-  return { alerts: alerts.length, sent, empty };
+  return { alerts, sent, empty, failed, done };
 }

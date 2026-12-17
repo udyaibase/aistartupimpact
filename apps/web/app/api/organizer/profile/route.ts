@@ -1,4 +1,5 @@
 import { hostWriteLimit } from '@/lib/organizer-auth/write-limit';
+import { cleanPersonName, personNameProblem } from '@/lib/security/person-name';
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@udyaibase/database";
 import { getOrganizerSession } from "@/lib/organizer-auth";
@@ -41,12 +42,13 @@ export async function PUT(request: NextRequest) {
   if (linkedin !== undefined && linkedinLink === undefined) return NextResponse.json({ success: false, error: "Enter your LinkedIn as a full link." }, { status: 400 });
   const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) || null : null);
   if (typeof bio === "string" && bio.length > 500) return NextResponse.json({ success: false, error: "Bio must be 500 characters or less" }, { status: 400 });
-  if (typeof name === "string" && name.length > 100) return NextResponse.json({ success: false, error: "Name must be 100 characters or less" }, { status: 400 });
+  const nameProblem = name !== undefined ? personNameProblem(name) : null;
+  if (nameProblem) return NextResponse.json({ success: false, error: nameProblem }, { status: 400 });
 
   await prisma.eventOrganizer.update({
     where: { id: session.id },
     data: {
-      ...(name !== undefined ? { name: (name as string).trim().slice(0, 100) } : {}),
+      ...(name !== undefined ? { name: cleanPersonName(name) } : {}),
       ...(company !== undefined ? { company: str(company, 100) } : {}),
       ...(bio !== undefined ? { bio: str(bio, 500) } : {}),
       ...(website !== undefined ? { website: websiteLink } : {}),

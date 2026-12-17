@@ -30,6 +30,14 @@ export async function POST(request: NextRequest) {
   }
   const r = await confirmTicketPayment(orderId, paymentId);
   if (r === "unknown") return NextResponse.json({ success: false, error: "Order not found." }, { status: 404 });
+  // "already" means the payment was handled before this call (usually by the webhook). That is a ticket only if
+  // it was confirmed; it may also have been refunded because the event filled up or was cancelled.
+  if (r === "already") {
+    const now = await prisma.eventRegistration.findFirst({ where: { razorpayOrderId: orderId }, select: { status: true, paymentStatus: true } });
+    if (now && !["CONFIRMED", "CHECKED_IN"].includes(now.status)) {
+      return NextResponse.json({ success: false, error: "This payment was not turned into a ticket and is being refunded in full; banks usually show it in 5–7 working days." }, { status: 409 });
+    }
+  }
   if (r === "refunded") {
     return NextResponse.json({ success: false, error: "Sorry — the last seat sold while you were paying. Your payment has been fully refunded; banks usually show it in 5–7 working days." }, { status: 409 });
   }

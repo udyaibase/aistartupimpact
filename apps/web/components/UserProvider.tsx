@@ -1,5 +1,6 @@
 'use client';
 
+import { SIGNED_IN_HINT, hasSignedInHint } from '@/lib/auth/signed-in-hint';
 import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 export interface UserSession {
@@ -53,6 +54,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       setUser(data.user || null);
       try {
         if (data.user) localStorage.setItem(SESSION_HINT, '1'); else localStorage.removeItem(SESSION_HINT);
+        // A hint left over after signing out elsewhere: drop it, so the next page doesn't ask again.
+        if (!data.user && hasSignedInHint(document.cookie)) document.cookie = `${SIGNED_IN_HINT}=; Max-Age=0; path=/`;
       } catch { /* storage blocked: the hint is only cosmetic */ }
     } catch (error) {
       console.error('Failed to fetch session:', error);
@@ -63,7 +66,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    fetchSession();
+    // Ask the server who is signed in only when this browser shows a sign of a sign-in: the hint cookie set at
+    // sign-in, or the note this page keeps from last time. Most visitors have neither, and for them the question
+    // was a wasted server call on every page. If storage can't be read, ask, as before.
+    let ask = false;
+    try { ask = localStorage.getItem(SESSION_HINT) === '1' || hasSignedInHint(document.cookie); } catch { ask = true; }
+    if (ask) { fetchSession(); return; }
+    setUser(null);
+    setLoading(false);
   }, []);
 
   const signIn = (returnTo?: string) => {

@@ -33,6 +33,9 @@ export function slotsFor(intents: IntentValue[]): Map<RecType, number> {
 
 const roleLabel = new Map(JOB_CATEGORIES.map((c) => [c.value as string, c.label as string]));
 
+/** Cache key for one person's For-you list. */
+export const recommendationsKey = (userId: string) => `reco:${userId}`;
+
 export async function recommendFor(userId: string): Promise<Rec[]> {
   const users = await sql`
     SELECT w.intents, w.topics, w."jobPrefs", w."primaryIntent", c.name AS "cityName"
@@ -92,7 +95,8 @@ export async function recommendFor(userId: string): Promise<Rec[]> {
       FROM "JobBoardListing" jl JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
       WHERE jl.status = 'OPEN' AND jl."deletedAt" IS NULL AND jl."moderationHold" = false AND jl."showOnJobsPage" = true
         AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW())
-      ORDER BY jl."createdAt" DESC LIMIT 100
+      -- Jobs for the roles they chose are picked first, then the newest: a match is not lost behind 100 newer jobs.
+      ORDER BY (jl.category::text = ANY(${job.roles}::text[])) DESC, jl."createdAt" DESC LIMIT 100
     `.then((r) => r as unknown as { id: string; title: string; slug: string; category: string; city: string | null; workType: string; experienceMin: number | null; experienceMax: number | null; company: string; logoUrl: string | null }[]) : Promise.resolve([]),
     wants('event') ? sql`
       SELECT e.id, e.title, e.slug, e.format, e.address, e."startAt", e."coverImageUrl"

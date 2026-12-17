@@ -4,6 +4,8 @@ import { sql } from '@/lib/db';
 import { getUserSession } from '@/lib/user-session';
 import { cleanJobPrefs, cleanTopics, isIntent, MAX_INTENTS, topicById, type JobPrefs } from '@/lib/personalization/topics';
 import { JOB_CATEGORIES } from '@/lib/jobs/composer';
+import { invalidateCache } from '@/lib/cache';
+import { recommendationsKey } from '@/lib/personalization/recommend';
 
 const ROLE_VALUES = JOB_CATEGORIES.filter((c) => c.value !== 'OTHER').map((c) => c.value as string);
 
@@ -77,6 +79,8 @@ export async function updatePreferences(data: {
     if (categoryIds.length) {
       await sql`INSERT INTO "WebUserInterest" ("userId", "categoryId") SELECT ${session.id}, unnest(${categoryIds}::text[]) ON CONFLICT DO NOTHING`;
     }
+    // Their For-you list is kept for a few minutes: build it again from the new choices.
+    await invalidateCache(recommendationsKey(session.id));
     return { success: true };
   } catch (err) {
     console.error('[preferences] could not save:', err instanceof Error ? err.message : err);
@@ -90,6 +94,8 @@ export async function clearActivity(): Promise<{ success: true } | { error: stri
   if (!session) return { error: 'Your session has expired. Please sign in again.' };
   try {
     await sql`DELETE FROM "WebUserInteraction" WHERE "userId" = ${session.id}`;
+    // Their For-you list is kept for a few minutes: build it again from the new choices.
+    await invalidateCache(recommendationsKey(session.id));
     return { success: true };
   } catch {
     return { error: 'We couldn’t clear your history. Please try again.' };

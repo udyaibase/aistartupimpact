@@ -9,6 +9,7 @@ const mockSession = vi.fn();
 const clearFounderSession = vi.fn();
 vi.mock('@/lib/founder-auth', () => ({
   getFounderSession: () => mockSession(),
+  getFounderSessionAnyAccess: async () => { const s = await (mockSession()); return s ? { ...s, accessProven: true } : s; },
   requireFounderAuth: async () => { const s = await mockSession(); if (!s) throw new Error('Unauthorized - Please login'); return s; },
   clearFounderSession: () => clearFounderSession(),
   verifyFounderToken: vi.fn(),

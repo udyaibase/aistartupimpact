@@ -3,10 +3,11 @@ export type FounderActivity =
   | 'password_changed' | 'password_reset' | 'email_change_requested'
   | '2fa_enabled' | '2fa_disabled'
   | 'data_exported' | 'account_deactivated' | 'account_reactivated' | 'account_deleted' | 'signed_out_everywhere' | 'profile_updated'
-  | 'public_profile_changed' | 'startup_claim_verified' | 'verification_removed' | 'engagement_email' | 'email_tips_changed' | 'edit_submitted' | 'edit_approved' | 'edit_rejected' | 'team_invite_accepted' | 'team_invite_declined'
+  | 'mention_removed' | 'public_profile_changed' | 'startup_claim_verified' | 'verification_removed' | 'engagement_email' | 'email_tips_changed' | 'edit_submitted' | 'edit_approved' | 'edit_rejected' | 'team_invite_accepted' | 'team_invite_declined'
   | 'startup_submitted' | 'startup_updated' | 'tool_submitted' | 'tool_updated'
   | 'startup_transfer_started' | 'startup_transfer_accepted'
-  | 'team_member_invited' | 'team_role_changed' | 'team_member_removed';
+  | 'team_member_invited' | 'team_role_changed' | 'team_member_removed'
+  | 'access_verified';
 
 export type ActivityCategory = 'security' | 'listings' | 'team';
 type Metadata = Record<string, unknown> | null;
@@ -34,9 +35,11 @@ const DISPLAY: Record<FounderActivity, { category: ActivityCategory; title: (m: 
   signed_out_everywhere: { category: 'security', title: () => 'Signed out on every device' },
   profile_updated: { category: 'security', title: () => 'Updated your profile' },
   account_deleted: { category: 'security', title: () => 'Deleted your account' },
-  public_profile_changed: { category: 'security', title: (m) => (m?.visible === false ? 'Hid you from your startup’s profile' : 'Showed you on your startup’s profile') },
+  public_profile_changed: { category: 'security', title: (m) => (m?.visible === false ? 'Hid your public profile' : 'Made your profile public') },
+  mention_removed: { category: 'security', title: () => 'Removed your tag from an article' },
   startup_transfer_started: { category: 'listings', title: () => 'Sent a link to transfer ownership of your startup' },
   startup_transfer_accepted: { category: 'listings', title: () => 'Became the owner of a startup by transfer' },
+  access_verified: { category: 'security', title: (m) => `Proved your company domain${text(m, 'domain') ? ` (${text(m, 'domain')})` : ''}${text(m, 'method') === 'email' ? ' by work email' : text(m, 'method') === 'dns' ? ' by DNS record' : ''}` },
   startup_claim_verified: { category: 'listings', title: (m) => `Proved ownership of your startup${text(m, 'method') === 'email' ? ' by work email' : text(m, 'method') === 'dns' ? ' by DNS record' : ''}` },
   verification_removed: { category: 'listings', title: (m) => `Verified badge removed from ${text(m, 'name') || 'your listing'} because its website changed` },
   engagement_email: { category: 'security', title: () => 'We emailed you a tip about your listing' },

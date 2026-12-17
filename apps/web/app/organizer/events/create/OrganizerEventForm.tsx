@@ -21,6 +21,8 @@ import { cleanTimeZone, DEFAULT_EVENT_TIMEZONE, utcToZoned, zonedToUtc } from "@
 import CollapsedStep from "./CollapsedStep";
 import EventFormSidebar from "./EventFormSidebar";
 import EventPreview from "./EventPreview";
+import EventPageExtras, { linesOf } from "./EventPageExtras";
+import { EXTRAS_LIMITS, type EventFaq } from "@/lib/events/page-extras";
 import { eventPriceLabel } from "@/lib/events/price-label";
 import { CATEGORIES, CATEGORY_VALUES, TIMEZONES, MAX_DESC, STEPS, slugify, TEMPLATES, EventData, type EventFormView } from "./event-form-data";
 const RichTextEditor = dynamic(() => import("@/components/organizer/RichTextEditor"), { ssr: false });
@@ -54,6 +56,8 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
+  // A gentle note when the picked cover is not 16:9. It does not block the upload.
+  const [coverNote, setCoverNote] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [copiedSlug, setCopiedSlug] = useState(false);
@@ -73,6 +77,10 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
   // 1. Basics
   const [title, setTitle] = useState(event?.title ?? "");
   const [subtitle, setSubtitle] = useState(event?.subtitle ?? "");
+  // Optional parts of the public page, typed one per line: "What you'll get", "Who should attend", and FAQs.
+  const [highlights, setHighlights] = useState((event?.highlights ?? []).join("\n"));
+  const [audience, setAudience] = useState((event?.audience ?? []).join("\n"));
+  const [faqs, setFaqs] = useState<EventFaq[]>(Array.isArray(event?.faqs) ? event!.faqs! : []);
   const [category, setCategory] = useState(event?.category ?? tpl?.category ?? "CONFERENCE");
   const [topicInput, setTopicInput] = useState("");
   const [topics, setTopics] = useState<string[]>(event?.tags?.map(t => t.tag.name) ?? tpl?.topics ?? []);
@@ -223,6 +231,14 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
       setFieldErrors(p => ({ ...p, cover: "Max file size is 5MB" }));
       return;
     }
+    // Covers are shown 16:9 everywhere. Tell the organizer now if this one will be cropped.
+    setCoverNote("");
+    try {
+      const bmp = await createImageBitmap(file);
+      const ratio = bmp.width / bmp.height;
+      if (Math.abs(ratio - 16 / 9) > 0.09) setCoverNote(`This image is ${bmp.width}×${bmp.height}. Covers are shown 16:9, so its edges will be cropped. For a perfect fit use 1920×1080.`);
+      bmp.close();
+    } catch { /* Could not read the size: carry on with the upload. */ }
     setUploading(true);
     setFieldErrors(p => ({ ...p, cover: "" }));
     try {
@@ -332,6 +348,8 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
       venueName, address, venueMapUrl, meetingLink,
       meetingProvider: meeting?.provider ?? null, meetingExternalId: meeting?.externalId ?? null, meetingProof: meeting?.proof ?? null,
       description, capacity: unlimited ? null : capacity, coverImageUrl, visibility,
+      highlights: linesOf(highlights).slice(0, EXTRAS_LIMITS.highlights), audience: linesOf(audience).slice(0, EXTRAS_LIMITS.audience),
+      faqs: faqs.filter(x => x.q.trim() && x.a.trim()),
       approvalRequired,
       // New events send the agenda built here. Existing events never resend it (it's edited on its own page), so saving can't wipe it.
       ...(!isEdit ? { agenda: agenda.filter(a => a.title.trim() || a.time).map(a => ({ dayNumber: a.day, startTime: a.time, endTime: a.endTime, title: a.title.trim(), speaker: a.speaker })) } : {}),
@@ -522,6 +540,7 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
                   </div>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { if (e.target.files?.[0]) processFile(e.target.files[0]); e.target.value = ""; }} className="hidden" />
                   {fieldErrors.cover && <p className="text-xs text-red-500 font-jakarta mt-1">{fieldErrors.cover}</p>}
+                  {!fieldErrors.cover && coverNote && coverImageUrl && <p role="status" className="text-xs text-amber-700 dark:text-amber-400 font-jakarta mt-1">{coverNote}</p>}
                 </div>
 
                 {/* Event name */}
@@ -923,6 +942,8 @@ export default function OrganizerEventForm({ organizerId, template, event }: { o
                         maxLength={MAX_DESC}
                       />
                     </div>
+
+                    <EventPageExtras ic={ic} highlights={highlights} setHighlights={setHighlights} audience={audience} setAudience={setAudience} faqs={faqs} setFaqs={setFaqs} />
 
                     {/* Speakers */}
                     <div>

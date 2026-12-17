@@ -165,10 +165,29 @@ export default function OnboardingClient({
           investor_vc: '/startups',
           founder_builder: '/founder/startups/new',
         };
-        const first = intents[0];
+        // A founder goes to add their startup first, wherever "I'm a founder" sat among their answers: it is the one
+        // answer with something to do right away.
+        const first = intents.includes('founder_builder') ? 'founder_builder' : intents[0];
         leave(returnTo === '/' && first && START[first] ? START[first]! : returnTo);
         return;
       }
+      setFinishError(result.error);
+    } catch {
+      setFinishError('Couldn’t reach the server. Check your connection and try again.');
+    }
+    setLoading('');
+  };
+
+  /**
+   * "I'm building a startup" has one thing to do right away, so that answer alone is enough to leave: what was
+   * chosen so far is saved, topics can be picked later in Settings, and the founder portal opens.
+   */
+  const handleFounderShortcut = async () => {
+    setLoading('finish');
+    setFinishError('');
+    try {
+      const result = await completeOnboarding({ intents, topics, newsletter });
+      if ('success' in result) { window.location.assign(returnTo === '/' ? '/founder/startups/new' : returnTo); return; }
       setFinishError(result.error);
     } catch {
       setFinishError('Couldn’t reach the server. Check your connection and try again.');
@@ -289,7 +308,14 @@ export default function OnboardingClient({
                   );
                 })}
               </div>
-              {footer(<button type="button" onClick={next} disabled={intents.length < MIN_INTENTS} className={primaryBtn}>Continue</button>, intents.length < MIN_INTENTS ? `Choose at least ${MIN_INTENTS} (${intents.length} chosen)` : `${intents.length} of ${MAX_INTENTS} chosen`)}
+              {footer(<>
+                {intents.includes('founder_builder') && (
+                  <button type="button" onClick={handleFounderShortcut} disabled={!!loading} className="min-h-[44px] px-4 rounded-[10px] text-sm font-semibold text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
+                    {loading === 'finish' ? 'Opening…' : 'Add my startup now'}
+                  </button>
+                )}
+                <button type="button" onClick={next} disabled={intents.length < MIN_INTENTS} className={primaryBtn}>Continue</button>
+              </>, intents.length < MIN_INTENTS ? `Choose at least ${MIN_INTENTS} (${intents.length} chosen)` : `${intents.length} of ${MAX_INTENTS} chosen`)}
             </>
           )}
 
@@ -383,6 +409,11 @@ export default function OnboardingClient({
           {step === 'finish' && (
             <>
               {heading('Almost done', 'Two quick questions. Both are optional.')}
+              {intents.includes('founder_builder') && returnTo === '/' && (
+                <p className="-mt-2 mb-6 rounded-[10px] border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 px-3.5 py-2.5 text-sm text-gray-700 dark:text-gray-300">
+                  Next, we’ll take you to <span className="font-semibold text-gray-900 dark:text-white">add your startup</span>. It takes a few minutes, and you can leave it for later.
+                </p>
+              )}
               <div className="space-y-8">
                 <div>
                   <label htmlFor="ob-city" className={`${sectionLabel} mb-1`}>Where are you based?</label>

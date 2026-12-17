@@ -67,6 +67,7 @@ export async function cached<T>(
 
   const fullKey = `${CACHE_VERSION}:${key}`;
   const lockKey = `lk:${fullKey}`;
+  let ranFetcher = false;
 
   try {
     // 1. Try cache hit
@@ -96,23 +97,47 @@ export async function cached<T>(
       trackMetric(client, key, 'stale');
       return await deserialize<T>(raw); // Serve stale while locked
     }
+    if (!locked) {
+      // Nothing cached and another request is already building it. Wait a moment for that result instead of
+      // running the same query again: on a busy page this is what stops hundreds of identical queries at once.
+      for (let i = 0; i < WAIT_FOR_BUILD_TRIES; i++) {
+        await new Promise((r) => setTimeout(r, WAIT_FOR_BUILD_MS));
+        const built = await client.get<CacheEntry>(fullKey);
+        if (built?.t && built.d) {
+          trackMetric(client, key, 'hit');
+          return await deserialize<T>(built);
+        }
+      }
+      // Still not there (a slow query, or the builder failed): answer this request ourselves, without storing.
+      trackMetric(client, key, 'miss');
+      ranFetcher = true;
+      return await fetcher();
+    }
 
     try {
+      ranFetcher = true;
       const data = await fetcher();
-      await storeWithJitter(client, fullKey, data, options);
+      await storeWithJitter(client, fullKey, data, options).catch(() => {});
       trackMetric(client, key, 'miss');
       return data;
     } finally {
+      // Only the request that took the lock gives it back.
       await client.del(lockKey).catch(() => {});
     }
 
   } catch (error) {
+    // The query itself failed: say so. Running it a second time would only double the load on a struggling database.
+    if (ranFetcher) throw error;
     // Graceful fallthrough — Redis failure never breaks the app
     trackMetric(null, key, 'error');
     console.error(`[cache] ERROR ${key}: ${(error as Error).message?.slice(0, 80)}`);
     return fetcher();
   }
 }
+
+/** How long a request waits for another request's rebuild of the same key before doing the work itself. */
+const WAIT_FOR_BUILD_MS = 150;
+const WAIT_FOR_BUILD_TRIES = 6;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -190,11 +215,16 @@ async function deserialize<T>(entry: CacheEntry): Promise<T> {
   return JSON.parse(json) as T;
 }
 
+const METRIC_SAMPLE = 10;
+
 /** Track metric (fire-and-forget, never blocks) */
 function trackMetric(client: Redis | null, key: string, type: 'hit' | 'miss' | 'stale' | 'error'): void {
   if (!client) return;
   const prefix = key.split(':')[0] || key;
-  client.hincrby('cache:metrics', `${type}:${prefix}`, 1).catch(() => {});
+  // One read in ten is counted, as ten: the totals stay right on average, and nine of ten cache reads no longer
+  // cost a second call to Redis. Errors are rare and always counted.
+  if (type === 'error') { client.hincrby('cache:metrics', `${type}:${prefix}`, 1).catch(() => {}); return; }
+  if (Math.random() < 1 / METRIC_SAMPLE) client.hincrby('cache:metrics', `${type}:${prefix}`, METRIC_SAMPLE).catch(() => {});
 }
 
 // ─── Invalidation ────────────────────────────────────────────────────────────
@@ -279,6 +309,27 @@ export const CK = {
  * Build a deterministic hash for filter params (for parameterized cache keys).
  * Only caches COMMON filter combinations — limits cardinality.
  */
+/**
+ * Cache key for one search: the same filters give the same key, whatever order they came in. Long searches are
+ * shortened to a fixed-length code, so a key never grows with what someone typed.
+ */
+export function searchKey(prefix: string, query: unknown): string {
+  const stable = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x != null && x !== '').sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]))
+    : v);
+  const text = JSON.stringify(stable(query));
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const code = (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36);
+  return `${prefix}:${text.length <= 80 ? text : `${text.slice(0, 40)}~${text.length}`}:${code}`;
+}
+
 export function buildFilterHash(params: Record<string, string | undefined>): string | null {
   // Only cache common single-dimension filters + sort
   // Skip if more than 2 active filters (rare combo → let it hit DB)

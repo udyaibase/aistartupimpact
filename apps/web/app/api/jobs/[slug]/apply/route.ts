@@ -51,7 +51,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ slug
   const { success } = await checkRateLimit(jobApplyRateLimit, getClientIdentifier(request));
   if (!success) return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
 
-  const raw = await request.json().catch(() => ({}));
+  const parsed = await request.json().catch(() => null);
+  const raw = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; // a body of `null` is valid JSON
 
   const listing = await prisma.jobBoardListing.findFirst({
     where: { ...applyableListingWhere(), slug },
@@ -167,11 +168,15 @@ export async function POST(request: NextRequest, props: { params: Promise<{ slug
         },
         select: { id: true },
       });
-      await tx.jobBoardResumeUpload.update({ where: { id: upload.id }, data: { applicationId: app.id } });
+      // Claimed only if still free: two submits of the same upload at the same moment (with different emails) used
+      // to make two applications sharing one resume file, and erasing one deleted the file of the other.
+      const claimed = await tx.jobBoardResumeUpload.updateMany({ where: { id: upload.id, applicationId: null }, data: { applicationId: app.id } });
+      if (claimed.count !== 1) throw Object.assign(new Error('upload already used'), { code: 'UPLOAD_USED' });
       await tx.jobBoardListing.update({ where: { id: listing.id }, data: { applicationsCount: { increment: 1 } } });
       return app.id;
     });
   } catch (err: any) {
+    if (err?.code === 'UPLOAD_USED') return NextResponse.json({ error: 'This application was already submitted.' }, { status: 409 });
     if (err?.code === 'P2002') {
       // Signed in: their applications are in the account. Guests: the email we sent has their private link.
       return NextResponse.json({

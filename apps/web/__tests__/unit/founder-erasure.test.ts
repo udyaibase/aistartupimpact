@@ -8,12 +8,14 @@ const tx = vi.hoisted(() => {
     count: vi.fn().mockResolvedValue(0),
     update: vi.fn().mockResolvedValue({}),
     delete: vi.fn().mockResolvedValue({}),
+    findUnique: vi.fn().mockResolvedValue(null),
   });
   return {
     startup: model(), aiTool: model(), article: model(), newsletterSubscriber: model(), founderTeamMember: model(),
     emailLog: model(), supportTicket: model(), advPayment: model(), founderNotification: model(), founderSession: model(),
     startupVerificationLog: model(), founderUser: model(), eventOrganizer: model(), webUser: model(), unifiedUser: model(),
     jobBoardEmployer: model(), jobBoardListing: model(), listingVersion: model(), listingPendingEdit: model(), accountTwoFactor: model(),
+    articleFounderMention: model(), startupCofounder: model(), founderHandleHistory: model(), portalFeedback: model(), lead: model(),
   };
 });
 
@@ -47,6 +49,24 @@ describe('eraseFounderRecords', () => {
     // Released first, so this only removes what they submitted themselves.
     expect(tx.startup.updateMany.mock.invocationCallOrder[0]).toBeLessThan(tx.startup.deleteMany.mock.invocationCallOrder[0]);
     expect(tx.startup.deleteMany).toHaveBeenCalledWith({ where: { ownerId: 'f1' } });
+  });
+
+  it('turns their tags in other people’s articles back into plain text, and removes the tag records', async () => {
+    tx.founderUser.findUnique.mockResolvedValue({ handle: 'asha-rao' });
+    tx.founderHandleHistory.findMany.mockResolvedValue([{ handle: 'old-asha' }]);
+    tx.article.findMany.mockResolvedValue([
+      { id: 'a1', content: '<p>With <a href="/founders/asha-rao">Asha</a>, <a href="/founders/old-asha">again</a> and <a href="/founders/meera">Meera</a>.</p>' },
+      { id: 'a2', content: '<p>No tag here.</p>' },
+    ]);
+    await eraseFounderRecords('f1');
+    expect(tx.article.update).toHaveBeenCalledTimes(1);
+    expect(tx.article.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { content: '<p>With Asha, again and <a href="/founders/meera">Meera</a>.</p>' } });
+    expect(tx.articleFounderMention.deleteMany).toHaveBeenCalledWith({ where: { founderId: 'f1' } });
+    expect(tx.founderHandleHistory.deleteMany).toHaveBeenCalledWith({ where: { founderId: 'f1' } });
+    expect(tx.startupCofounder.deleteMany).toHaveBeenCalled();
+    tx.article.findMany.mockResolvedValue([]);
+    tx.founderHandleHistory.findMany.mockResolvedValue([]);
+    tx.founderUser.findUnique.mockResolvedValue(null);
   });
 
   it('deletes the record when there are no paid invoices', async () => {

@@ -56,6 +56,11 @@ export async function invalidateStartupCache(slug?: string): Promise<void> {
   await deleteKeys(keys);
 }
 
+/** A founder's public page (apps/web/lib/founder/public-profile.ts caches it under this key). */
+export async function invalidateFounderPageCache(handle: string): Promise<void> {
+  await deleteKeys([`founder:public:v3:${handle}`]);
+}
+
 /**
  * Invalidate category/tag cache keys.
  */
@@ -87,4 +92,13 @@ async function deleteKeys(keys: string[]): Promise<void> {
       }
     })
   );
+}
+
+/**
+ * Some of the web app's frequent scheduled jobs rest (skip the database) while nothing is due; the note they leave
+ * is a Redis key (apps/web/lib/ops/job-rest.ts). Call this when the admin creates work for one of them, so its next
+ * scheduled call runs in full. If the delete fails the job still wakes by itself within 30 minutes.
+ */
+export async function wakeWebJobs(...jobs: Array<'publish-scheduled' | 'fast-approval' | 'event-follow-ups'>): Promise<void> {
+  if (jobs.length) await deleteKeys(jobs.map((job) => `job-rest:${job}`));
 }

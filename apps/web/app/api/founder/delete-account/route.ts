@@ -14,7 +14,7 @@ export async function DELETE(request: NextRequest) {
     const { success } = await checkRateLimit(strictRateLimit, identifier);
     if (!success) return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 });
 
-    const guard = await founderApi();
+    const guard = await founderApi({ allowUnproven: true }); // data rights hold before the access gate too
     if (guard.error) return guard.error;
     const session = guard.session;
 

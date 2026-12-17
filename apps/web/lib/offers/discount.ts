@@ -12,6 +12,12 @@ import { NOT_VALID, employerAccount, hostAccount, isUniqueClash, redeemOfferCode
  *  3. `confirmDiscount` marks it used when the payment succeeds.
  * A checkout that is abandoned gives its place back after HOLD_MINUTES. If that customer then pays late anyway, the
  * discount they were shown is still honoured and counted.
+ *
+ * One code, one open checkout. A payment order cannot be cancelled at the payment provider: once created it can
+ * be paid at any time. So an account's code stays attached to the first order it was used on for as long as that
+ * order can still be paid. Opening checkout again for the same purchase hands back that same order; a different
+ * purchase is refused the code. Without this, each new checkout made one more order payable at the reduced
+ * price, and a single-use code could be used on every one of them.
  */
 
 /** How long an unpaid checkout keeps its place. */
@@ -100,17 +106,65 @@ export async function quoteDiscount(portal: OfferPortal, accountId: string, rawC
   }
 }
 
+/** How long a hold with no payment record yet is treated as a checkout still being set up. */
+const SETUP_MINUTES = 5;
+type Db = Pick<typeof prisma, 'jobBoardPayment' | 'organizerPayment'>;
+
+/**
+ * Can the order this code is attached to still be paid? Yes while its payment is unpaid (a failed attempt can be
+ * tried again on the same order). An order with no payment record is one whose checkout is still being created,
+ * for a few minutes; after that it never reached the customer.
+ */
+async function orderStillPayable(db: Db, portal: OfferPortal, orderId: string, heldAt: Date, now: Date): Promise<{ payable: boolean; plan?: string; cycle?: string; totalPaise?: number }> {
+  const pay = portal === 'EMPLOYER'
+    ? await db.jobBoardPayment.findUnique({ where: { razorpayOrderId: orderId }, select: { status: true, plan: true, cycle: true, totalPaise: true } })
+    : await db.organizerPayment.findUnique({ where: { razorpayOrderId: orderId }, select: { status: true, kind: true, cycle: true, totalPaise: true } });
+  if (!pay) return { payable: now.getTime() - heldAt.getTime() < SETUP_MINUTES * 60_000 };
+  return { payable: pay.status === 'PENDING' || pay.status === 'FAILED', plan: 'plan' in pay ? pay.plan : pay.kind, cycle: pay.cycle, totalPaise: pay.totalPaise };
+}
+
+class CodeInUse extends Error {}
+
+export type EarlierCheckout = { kind: 'none' } | { kind: 'reuse'; orderId: string } | { kind: 'blocked'; error: string };
+const CODE_IN_USE = 'This code is already on a checkout you opened earlier. Finish that payment, or pay without the code.';
+
+/**
+ * Before a new payment order is created: is this account's code already attached to an order that can still be
+ * paid? The same purchase at the same total gets that order back; anything else is refused the code.
+ * `totalPaise` is what the customer would pay now, GST included.
+ */
+export async function earlierCheckout(q: Extract<Quote, { ok: true }>, purchase: Purchase, totalPaise: number, now = new Date()): Promise<EarlierCheckout> {
+  try {
+    const mine = await prisma.planOfferRedemption.findUnique({ where: { offerId_accountId: { offerId: q.offer.id, accountId: q.acct.id } }, select: { status: true, paymentRef: true, createdAt: true } });
+    if (!mine?.paymentRef || (mine.status !== 'PENDING' && mine.status !== 'RELEASED')) return { kind: 'none' };
+    const old = await orderStillPayable(prisma, q.acct.portal, mine.paymentRef, mine.createdAt, now);
+    if (!old.payable) return { kind: 'none' };
+    if (old.totalPaise === totalPaise && old.cycle === purchase.cycle && old.plan === purchase.plan) return { kind: 'reuse', orderId: mine.paymentRef };
+    return { kind: 'blocked', error: old.totalPaise == null ? 'A checkout with this code is being set up. Try again in a few minutes.' : CODE_IN_USE };
+  } catch (err) {
+    console.error('[offers] earlier checkout check failed', err instanceof Error ? err.message : err);
+    return { kind: 'blocked', error: 'Couldn’t apply the code just now. Try again in a minute.' };
+  }
+}
+
 /** Hold a place for this checkout. Call after the payment order exists, with the quote it was priced from. */
 export async function holdDiscount(q: Extract<Quote, { ok: true }>, purchase: Purchase, orderId: string, now = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {
   const { offer, acct } = q;
   try {
     return await prisma.$transaction(async (tx) => {
-      const mine = await tx.planOfferRedemption.findUnique({ where: { offerId_accountId: { offerId: offer.id, accountId: acct.id } }, select: { id: true, status: true } });
+      const mine = await tx.planOfferRedemption.findUnique({ where: { offerId_accountId: { offerId: offer.id, accountId: acct.id } }, select: { id: true, status: true, paymentRef: true, createdAt: true } });
       if (mine?.status === 'ACTIVE') return { ok: false as const, error: 'You’ve already used this code.' };
+      // The code never moves to a second order while the first can still be paid (checked again here, inside the
+      // transaction, for two checkouts opened at the same moment).
+      if (mine?.paymentRef && mine.paymentRef !== orderId && (await orderStillPayable(tx, acct.portal, mine.paymentRef, mine.createdAt, now)).payable) {
+        return { ok: false as const, error: CODE_IN_USE };
+      }
+      // Written only if the row still points at the order we just looked at: of two checkouts racing, one wins.
+      const move = async (id: string) => (await tx.planOfferRedemption.updateMany({ where: { id, paymentRef: mine?.paymentRef ?? null }, data })).count === 1;
       const data = { paymentRef: orderId, discountPaise: q.discountPaise, plan: purchase.plan, status: 'PENDING', createdAt: now, startsAt: now, endsAt: now };
       if (mine?.status === 'PENDING') {
         // The same account reopening checkout keeps the place it already holds.
-        await tx.planOfferRedemption.update({ where: { id: mine.id }, data });
+        if (!(await move(mine.id))) return { ok: false as const, error: CODE_IN_USE };
         return { ok: true as const };
       }
       const took = await tx.$executeRaw`
@@ -118,11 +172,12 @@ export async function holdDiscount(q: Extract<Quote, { ok: true }>, purchase: Pu
         WHERE id = ${offer.id} AND status = 'ACTIVE' AND "startsAt" <= ${now} AND "endsAt" > ${now}
           AND ("maxRedemptions" IS NULL OR "redeemedCount" < "maxRedemptions")`;
       if (!took) return { ok: false as const, error: 'This code has just been fully claimed.' };
-      if (mine) await tx.planOfferRedemption.update({ where: { id: mine.id }, data }); // a place given back earlier, taken again
+      if (mine) { if (!(await move(mine.id))) throw new CodeInUse(); } // a place given back earlier, taken again (the count above is undone with it)
       else await tx.planOfferRedemption.create({ data: { ...data, offerId: offer.id, portal: acct.portal, accountId: acct.id, accountName: acct.name.slice(0, 200), accountEmail: acct.email, companyKey: acct.companyKey, benefitDays: 0 } });
       return { ok: true as const };
     });
   } catch (err) {
+    if (err instanceof CodeInUse) return { ok: false, error: CODE_IN_USE };
     if (isUniqueClash(err)) return { ok: false, error: 'Your company has already used this code.' };
     console.error('[offers] hold failed', err instanceof Error ? err.message : err);
     return { ok: false, error: 'Couldn’t apply the code just now. Try again in a minute.' };

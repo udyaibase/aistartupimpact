@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -29,7 +30,7 @@ const DEBOUNCE_MS = 220;
  * understood (city, stage, sector, funded) and the best matches, from the same search the full list uses
  * (/api/startups/search). Enter or "Search" opens the full list with the same search.
  */
-/** `plain` is the startups hub hero: left-aligned, a flat bordered box, and popular searches as underlined links. */
+/** `plain` is the startups hub hero: left-aligned, a rounded box with a dark outline and a soft shadow, and popular searches as grey pills. */
 export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { sectors?: string[]; tone?: 'light' | 'plain' }) {
   const plain = tone === 'plain';
   const router = useRouter();
@@ -112,7 +113,7 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
   };
 
   return (
-    <div ref={boxRef} className={`relative w-full text-left ${plain ? 'mt-6 sm:mt-9' : 'mx-auto mt-5 sm:mt-8 max-w-3xl'}`}>
+    <div ref={boxRef} className={`relative w-full text-left ${plain ? 'mt-6 max-w-[640px]' : 'mx-auto mt-5 sm:mt-8 max-w-3xl'}`}>
       <form
         action="/startups/all"
         method="get"
@@ -120,12 +121,14 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
         onSubmit={(e) => { e.preventDefault(); if (submitHref) go(submitHref); else inputRef.current?.focus(); }}
       >
         <div className={`flex items-center border transition-colors ${plain
-          ? `h-12 sm:h-[58px] gap-3 rounded-[8px] bg-white dark:bg-[#141416] pl-4 pr-1.5 ${focused ? 'border-gray-500 dark:border-gray-500' : 'border-gray-300 dark:border-gray-800 hover:border-gray-400 dark:hover:border-gray-700'}`
+          ? `h-14 sm:h-[60px] gap-2 rounded-2xl bg-white dark:bg-gray-900 pl-4 sm:pl-[18px] pr-1.5 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none ${focused
+            ? 'border-gray-900 dark:border-gray-300 shadow-[0_0_0_4px_rgba(11,15,25,0.07),0_10px_30px_-8px_rgba(11,15,25,0.14)] dark:shadow-[0_0_0_4px_rgba(255,255,255,0.08)]'
+            : 'border-gray-300 dark:border-gray-700 hover:border-gray-400 dark:hover:border-gray-500 shadow-[0_1px_2px_rgba(11,15,25,0.04),0_10px_28px_-10px_rgba(11,15,25,0.12)] dark:shadow-none'}`
           : `h-12 sm:h-16 gap-2 rounded-xl bg-white dark:bg-gray-900 pl-3.5 sm:pl-4 pr-2 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_-12px_rgba(16,24,40,0.12)] ${focused ? 'border-gray-400 dark:border-gray-500' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'}`}`}>
           {loading && query ? (
             <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 animate-spin text-brand" aria-hidden />
           ) : (
-            <Search className={`shrink-0 text-gray-400 ${plain ? 'h-[18px] w-[18px]' : 'h-4 w-4 sm:h-5 sm:w-5'}`} aria-hidden />
+            <Search className={`shrink-0 ${plain ? 'h-5 w-5 text-gray-500 dark:text-gray-400' : 'h-4 w-4 sm:h-5 sm:w-5 text-gray-400'}`} aria-hidden />
           )}
           <label htmlFor="startups-home-search" className="sr-only">Search AI startups</label>
           <input
@@ -140,7 +143,7 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
             onChange={(e) => { setValue(e.target.value); setFocused(true); }}
             onFocus={() => setFocused(true)}
             onKeyDown={onKeyDown}
-            placeholder={plain ? 'Company, founder or product' : `Search startups, e.g. ${STARTUP_PROMPTS[promptIdx].toLowerCase()}`}
+            placeholder={plain ? `Try “${STARTUP_PROMPTS[promptIdx]}”` : `Search startups, e.g. ${STARTUP_PROMPTS[promptIdx].toLowerCase()}`}
             role="combobox"
             aria-expanded={open}
             aria-controls={listId}
@@ -154,36 +157,37 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
             </button>
           )}
           {sectors.length > 0 && (
-            <div className={`relative hidden sm:flex shrink-0 items-center self-stretch border-l ${plain ? 'w-44 border-gray-300 dark:border-gray-800' : 'border-gray-200 dark:border-gray-700 pl-1'}`}>
+            <div className={`relative hidden sm:flex shrink-0 items-center self-stretch border-l ${plain ? 'w-[9.5rem] !self-center h-11 !border-l-0 rounded-xl bg-gray-100 dark:bg-gray-800 transition-colors hover:bg-gray-200 dark:hover:bg-gray-700' : 'border-gray-200 dark:border-gray-700 pl-1'}`}>
               <label htmlFor="startups-home-sector" className="sr-only">Sector</label>
               <select
                 id="startups-home-sector"
                 value={sector}
                 onChange={(e) => setSector(e.target.value)}
-                className={`cursor-pointer appearance-none truncate bg-transparent text-gray-700 dark:text-gray-300 font-jakarta focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${plain ? 'h-full w-full pl-5 pr-9 text-[15px]' : 'h-10 max-w-[11rem] rounded-md pl-3 pr-8 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800'}`}
+                className={`cursor-pointer appearance-none truncate bg-transparent text-gray-700 dark:text-gray-300 font-jakarta focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${plain ? 'h-full w-full rounded-xl pl-3.5 pr-8 text-sm font-semibold !text-navy dark:!text-white' : 'h-10 max-w-[11rem] rounded-md pl-3 pr-8 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800'}`}
               >
                 <option value="">All sectors</option>
                 {sectors.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              <ChevronDown className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 ${plain ? 'right-3 text-gray-600 dark:text-gray-300' : 'right-2 text-gray-400'}`} aria-hidden />
+              <ChevronDown className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 ${plain ? 'right-2.5 text-gray-500 dark:text-gray-400' : 'right-2 text-gray-400'}`} aria-hidden />
             </div>
           )}
-          <button type="submit" className={`hidden sm:inline-flex h-11 shrink-0 items-center bg-brand text-white font-jakarta font-semibold transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${plain ? 'rounded-[6px] px-5 text-[15px]' : 'rounded-lg px-5 text-sm'}`}>
-            Search
+          <button type="submit" aria-label={plain ? 'Search' : undefined} className={`shrink-0 items-center justify-center bg-brand text-white font-jakarta transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${plain ? 'inline-flex h-11 w-11 gap-2 rounded-xl sm:h-12 sm:w-auto sm:px-5 text-[15px] font-bold' : 'hidden sm:inline-flex h-11 rounded-lg px-5 text-sm font-semibold'}`}>
+            {plain && <Search className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={2.5} aria-hidden />}
+            <span className={plain ? 'hidden sm:inline' : undefined}>Search</span>
           </button>
         </div>
       </form>
 
       {/* Popular searches: one tap fills the box and shows results */}
       {plain ? (
-        <p className="mt-4 sm:mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-[13px] sm:text-sm font-jakarta">
-          <span className="text-gray-500 dark:text-gray-400">Popular:</span>
+        <p className="mt-5 sm:mt-6 flex flex-wrap items-center gap-2 text-[13px] font-jakarta">
+          <span className="mr-1 text-gray-500 dark:text-gray-400">Popular</span>
           {STARTUP_PROMPTS.slice(0, 3).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => pickPrompt(p)}
-              className="text-navy dark:text-gray-200 underline decoration-gray-400 dark:decoration-gray-500 underline-offset-4 transition-colors hover:text-brand hover:decoration-brand"
+              className="rounded-full bg-gray-100 px-3 py-2 font-semibold text-navy transition-colors hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               {p}
             </button>
@@ -206,7 +210,7 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
       )}
 
       {open && (
-        <div id={listId} role="listbox" className="absolute left-0 right-0 top-[3.25rem] sm:top-[4.25rem] z-30 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl">
+        <div id={listId} role="listbox" className={`absolute left-0 right-0 z-30 overflow-hidden rounded-xl ${plain ? 'top-[4rem] sm:top-[4.25rem]' : 'top-[3.25rem] sm:top-[4.25rem]'} border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl`}>
           {fresh && fresh.chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-100 dark:border-gray-800 px-4 py-2.5">
               <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 font-jakarta">Matching</span>
@@ -219,9 +223,15 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
           {!fresh ? (
             <p className="flex items-center gap-2 px-4 py-4 text-sm text-gray-500 font-jakarta"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Searching…</p>
           ) : matches.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400 font-jakarta">
-              No startup matches that yet. Try fewer words, a sector (“fintech”) or a city (“Pune”).
-            </p>
+            <div className="px-4 py-4 font-jakarta">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                No startup matches that yet. Try fewer words, a sector (“fintech”) or a city (“Pune”).
+              </p>
+              {/* They looked for a startup and it isn't here: the best moment to offer adding it. */}
+              <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                Is it yours? <a href="/submit-startup" className="font-semibold text-gray-900 dark:text-white underline underline-offset-2">Add your startup</a>. It’s free.
+              </p>
+            </div>
           ) : (
             <ul className="py-1.5">
               {fresh.relaxed && (
@@ -238,7 +248,7 @@ export default function StartupsHeroSearch({ sectors = [], tone = 'light' }: { s
                       className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${i === active ? 'bg-gray-50 dark:bg-gray-800/60' : ''}`}
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
-                        {s.logoUrl ? <Image src={s.logoUrl} alt="" width={36} height={36} sizes="36px" className="h-full w-full object-cover" /> : <span className="font-sora text-sm font-bold text-gray-500">{s.name.trim().charAt(0).toUpperCase()}</span>}
+                        {s.logoUrl ? <Image src={s.logoUrl} alt="" width={36} height={36} sizes="36px" className="h-full w-full object-cover" /> : <span className="font-sora text-sm font-bold text-gray-500"><CompanyMark /></span>}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">

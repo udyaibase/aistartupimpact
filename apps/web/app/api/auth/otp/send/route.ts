@@ -4,6 +4,7 @@ import { createOtp } from "@/lib/otp";
 import { checkRateLimit, getClientIdentifier, authRateLimit } from "@/lib/rate-limit";
 import { otpEmailHtml } from "@udyaibase/utils";
 import { sendEmail } from "@/lib/email/send";
+import { isBlockedEmail } from "@/lib/security/email-domains";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,11 @@ export async function POST(request: NextRequest) {
   if (notHuman) return notHuman;
   if (!email || typeof email !== 'string' || email.length > 255 || !email.includes('@') || !email.split('@')[1]?.includes('.')) {
     return NextResponse.json({ success: false, error: "Valid email required." }, { status: 400 });
+  }
+
+  // A throwaway or blocked address gets no code at all, so it can never reach the sign-up step.
+  if (await isBlockedEmail(email)) {
+    return NextResponse.json({ success: false, error: "Disposable email addresses are not allowed. Please use a permanent email." }, { status: 400 });
   }
 
   const validPurposes = ["signup", "login", "verify", "workspace_link"];

@@ -46,7 +46,7 @@ export async function searchEvents(params: EventSearchParams, { offset = 0, limi
       AND e.visibility = 'PUBLIC'
       ${filterCategory ? sql`AND e.category = ${filterCategory}::"EventCategory"` : sql``}
       ${filterFormat ? sql`AND e.format = ${filterFormat}::"EventFormat"` : sql``}
-      ${timeframe === "upcoming" ? sql`AND e."startAt" >= ${now}::timestamp` : sql``}
+      ${timeframe === "upcoming" ? sql`AND e."endAt" >= ${now}::timestamp` : sql``}
       ${timeframe === "past" ? sql`AND e."endAt" < ${now}::timestamp` : sql``}
       ${timeframe === "this_week" ? sql`AND e."startAt" >= ${now}::timestamp AND e."startAt" < (${now}::timestamp + interval '7 days')` : sql``}
       ${timeframe === "today" ? sql`AND DATE((e."startAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata') = DATE((${now}::timestamp AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')` : sql``}

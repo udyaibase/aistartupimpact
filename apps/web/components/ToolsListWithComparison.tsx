@@ -1,5 +1,6 @@
 'use client';
 
+import { ToolMark } from '@/components/ui/DefaultMarks';
 import React, { useState, useMemo, useRef, useEffect, useDeferredValue, useCallback } from 'react';
 import IntentLink from '@/components/IntentLink';
 import Image from 'next/image';
@@ -14,6 +15,7 @@ import BottomSheet from './ui/BottomSheet';
 import FilterList, { type FilterRow } from './ui/FilterList';
 import SmartSearchBox, { type SearchSuggestion } from './search/SmartSearchBox';
 import { indexTools, searchTools } from '@/lib/search/tool-search';
+import { filterAndSortTools, tagGroupIndex } from '@/lib/tools/filter';
 import { removeChipFromQuery } from '@/lib/search/understand';
 import type { ToolFacets } from '@/lib/tools/facets';
 import { compareHref } from '@/lib/tools/compare-slug';
@@ -92,6 +94,13 @@ interface ToolsListProps {
    * filter options and counts come from `facets` (computed from the full directory on the server).
    */
   fullDataUrl?: string;
+  /**
+   * Set on the full tools list: search, filters, sorting and other pages are worked out on the server
+   * (/api/tools/search, lib/tools/server-search.ts) and only that page's tools are sent. The browser never holds
+   * the whole directory, so the list stays quick however many tools there are. `picks` are the tools of
+   * `paginate.initialPage` in the default order, and filter options and counts come from `facets`.
+   */
+  searchUrl?: string;
   facets?: ToolFacets;
   /**
    * Numbered pages in place of endless scrolling. With `fullDataUrl`, `picks` are exactly the tools of page
@@ -114,7 +123,7 @@ const SIDEBAR_CATEGORIES = 6;
 // Primary filter groups shown expanded by default (sortOrder 1-4)
 const PRIMARY_GROUP_SLUGS = ['pricing-access', 'platform-access', 'target-user', 'ai-model-technology'];
 
-export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: firstTagGroups = [], toolTagMap: firstTagMap = {}, initialTagId, initialPricing, scopeCategory, initialSubcategory, onSubcategoryChange, fullDataUrl, facets, paginate, sidebar }: ToolsListProps) {
+export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: firstTagGroups = [], toolTagMap: firstTagMap = {}, initialTagId, initialPricing, scopeCategory, initialSubcategory, onSubcategoryChange, fullDataUrl, searchUrl, facets, paginate, sidebar }: ToolsListProps) {
   const defaultCategory = scopeCategory || 'all';
   const router = useRouter();
   const pathname = usePathname();
@@ -126,12 +135,33 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
   const fullRequested = useRef(false);
   /** A ?tag=<slug> link waiting for the full tag list. */
   const pendingTagSlug = useRef<string | null>(null);
+  /** The server works out search, filters and pages (see `searchUrl`); this component never loads every tool. */
+  const serverMode = !!searchUrl;
+  /** The page the server sent for the current search and filters; `key` says which search it answers. */
+  const [remote, setRemote] = useState<{ key: string; tools: ToolPick[]; total: number; toolTagMap: Record<string, string[]>; relaxed: boolean } | null>(null);
+  /** Every filter tag, fetched for the full filters panel in server mode. */
+  const [allTagGroups, setAllTagGroups] = useState<TagGroupItem[] | null>(null);
   const picks = full?.tools ?? firstPicks;
-  const toolTagMap = full?.toolTagMap ?? firstTagMap;
-  const tagGroups = full?.tagGroups ?? firstTagGroups;
-  /** Only the first tools are loaded so far (see `fullDataUrl`). */
-  const partial = !!fullDataUrl && !full;
+  const toolTagMap = useMemo(
+    () => (serverMode && remote ? { ...firstTagMap, ...remote.toolTagMap } : full?.toolTagMap ?? firstTagMap),
+    [serverMode, remote, full, firstTagMap],
+  );
+  const tagGroups = full?.tagGroups ?? allTagGroups ?? firstTagGroups;
+  /** Only the first tools are loaded so far (see `fullDataUrl`); always so in server mode. */
+  const partial = serverMode || (!!fullDataUrl && !full);
   const ensureFull = useCallback(() => {
+    if (searchUrl) {
+      // Server mode: the tools stay on the server. Only the complete list of filter tags is fetched, once.
+      if (fullRequested.current) return;
+      fullRequested.current = true;
+      setLoadingFull(true);
+      fetch(`${searchUrl}?groups=1`)
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`tags ${res.status}`))))
+        .then((data) => { if (Array.isArray(data?.tagGroups) && data.tagGroups.length) setAllTagGroups(data.tagGroups); })
+        .catch(() => { fullRequested.current = false; })
+        .finally(() => setLoadingFull(false));
+      return;
+    }
     if (!fullDataUrl || fullRequested.current) return;
     fullRequested.current = true;
     setLoadingFull(true);
@@ -144,7 +174,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
       })
       .catch(() => { fullRequested.current = false; })
       .finally(() => setLoadingFull(false));
-  }, [fullDataUrl, firstTagGroups]);
+  }, [fullDataUrl, searchUrl, firstTagGroups]);
   const [selectedTools, setSelectedTools] = useState<ToolPick[]>([]);
   const [categoryBeforeCompare, setCategoryBeforeCompare] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -295,65 +325,15 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
   // "Best match" only means something while searching (e.g. after "Clear all" it falls back to Top Rated).
   const effectiveSort: SortOption = sortBy === 'relevance' && !searchResult ? 'rating' : sortBy;
 
-  // Filter and sort tools
-  const filteredTools = useMemo(() => {
-    let result = (searchResult ? searchResult.tools : picks).filter(tool => {
-      const matchesCategory = selectedCategory === 'all' || 
-        (tool.parentCategorySlug || tool.categorySlug) === selectedCategory;
-      const matchesSubcategory = selectedSubcategory === 'all' || tool.categorySlug === selectedSubcategory;
-      const matchesPricing = selectedPricing === 'all' || tool.pricing === selectedPricing;
-
-      // Free Trial filter
-      const matchesTrial = !freeTrialOnly || (tool.freeTrialDays && tool.freeTrialDays > 0);
-
-      // Tag filtering: within a group → OR, across groups → AND
-      let matchesTags = true;
-      if (selectedTagIds.length > 0) {
-        const toolTags = new Set(toolTagMap[tool.id] || []);
-        // Group selected tags by their group
-        const selectedByGroup = new Map<string, string[]>();
-        for (const tagId of selectedTagIds) {
-          // Find which group this tag belongs to
-          for (const group of tagGroups) {
-            const tag = group.tags.find((t: TagItem) => t.id === tagId);
-            if (tag) {
-              if (!selectedByGroup.has(group.id)) selectedByGroup.set(group.id, []);
-              selectedByGroup.get(group.id)!.push(tagId);
-              break;
-            }
-          }
-        }
-        // AND across groups: tool must match at least one tag from each group
-        for (const [, groupTagIds] of selectedByGroup) {
-          const hasAny = groupTagIds.some(tid => toolTags.has(tid));
-          if (!hasAny) {
-            matchesTags = false;
-            break;
-          }
-        }
-      }
-
-      return matchesCategory && matchesSubcategory && matchesPricing && matchesTrial && matchesTags;
-    });
-
-    // Sort ('relevance' keeps the search ranking)
-    switch (effectiveSort) {
-      case 'rating':
-        result.sort((a, b) => b.rating - a.rating);
-        break;
-      case 'upvotes':
-        result.sort((a, b) => (b.upvoteCount || 0) - (a.upvoteCount || 0));
-        break;
-      case 'name':
-        result.sort((a, b) => a.name.localeCompare(b.name));
-        break;
-      case 'newest':
-        result.sort((a, b) => (b.launchYear || 0) - (a.launchYear || 0));
-        break;
-    }
-
-    return result;
-  }, [picks, searchResult, selectedCategory, selectedSubcategory, selectedPricing, effectiveSort, selectedTagIds, freeTrialOnly, toolTagMap, tagGroups]);
+  // Filter and sort tools (the rules are shared with the server: lib/tools/filter.ts)
+  const groupOfTag = useMemo(() => tagGroupIndex(tagGroups), [tagGroups]);
+  const filteredTools = useMemo(
+    () => filterAndSortTools(searchResult ? searchResult.tools : picks, {
+      category: selectedCategory, subcategory: selectedSubcategory, pricing: selectedPricing,
+      tagIds: selectedTagIds, freeTrialOnly, sort: effectiveSort,
+    }, toolTagMap, groupOfTag),
+    [picks, searchResult, selectedCategory, selectedSubcategory, selectedPricing, effectiveSort, selectedTagIds, freeTrialOnly, toolTagMap, groupOfTag],
+  );
 
   // Until the full directory arrives, filters and other sorts can't be applied to the first tools alone: those
   // stay on screen (with a loading note) and the chosen filters apply as soon as everything is loaded.
@@ -362,19 +342,59 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
     || selectedTagIds.length > 0 || freeTrialOnly || effectiveSort !== 'rating';
   // With pages, the first tools are one page of the default list; any other page needs the full directory too.
   const otherPage = !!paginate && page !== paginate.initialPage;
-  const waitingForFull = partial && (filtersActive || otherPage);
+  /** Server mode: anything but the first page in the default order is asked from the server. */
+  const needsRemote = serverMode && (filtersActive || otherPage);
+  /** Names the search the server is asked for: what was typed, the filters, the order and the page. */
+  const remoteQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    const put = (k: string, v: string, fallback = '') => { if (v && v !== fallback) params.set(k, v); };
+    put('q', searchQuery.trim());
+    put('category', selectedCategory, 'all');
+    put('sub', selectedSubcategory, 'all');
+    put('pricing', selectedPricing, 'all');
+    put('tags', selectedTagIds.join(','));
+    put('trial', freeTrialOnly ? '1' : '');
+    put('sort', effectiveSort, searchQuery.trim() ? 'relevance' : 'rating');
+    if (page > 1) params.set('page', String(page));
+    params.set('pageSize', String(pageSize));
+    return params.toString();
+  }, [searchQuery, selectedCategory, selectedSubcategory, selectedPricing, selectedTagIds, freeTrialOnly, effectiveSort, page, pageSize]);
+  const waitingForFull = serverMode ? needsRemote && remote?.key !== remoteQuery : partial && (filtersActive || otherPage);
 
   useEffect(() => {
+    if (serverMode) return;
     if (filtersActive || otherPage || (!paginate && visibleCount > firstPicks.length)) ensureFull();
-  }, [filtersActive, otherPage, paginate, visibleCount, firstPicks.length, ensureFull]);
+  }, [serverMode, filtersActive, otherPage, paginate, visibleCount, firstPicks.length, ensureFull]);
+
+  // Server mode: ask for the page. A short wait so typing sends one request, not one per letter; an answer for
+  // an older search is dropped, so the list never jumps back.
+  useEffect(() => {
+    if (!searchUrl || !needsRemote) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      fetch(`${searchUrl}?${remoteQuery}`)
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`tools search ${res.status}`))))
+        .then((data) => {
+          if (stale || !Array.isArray(data?.tools)) return;
+          setRemote({ key: remoteQuery, tools: data.tools, total: Number(data.total) || 0, toolTagMap: data.toolTagMap ?? {}, relaxed: !!data.relaxed });
+        })
+        // Leave what is on screen; the next change of a filter tries again.
+        .catch(() => {});
+    }, 200);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [searchUrl, needsRemote, remoteQuery]);
 
   // The tools on screen: one page, or (without pages) everything scrolled to so far.
   const visibleTools = useMemo(() => {
+    // Server mode: the page the server sent (the last one stays up while the next loads).
+    if (serverMode) return needsRemote ? remote?.tools ?? firstPicks : firstPicks;
     if (paginate) return partial ? firstPicks : filteredTools.slice((page - 1) * pageSize, page * pageSize);
     return (waitingForFull ? firstPicks : filteredTools).slice(0, visibleCount);
-  }, [paginate, partial, page, pageSize, waitingForFull, firstPicks, filteredTools, visibleCount]);
+  }, [serverMode, needsRemote, remote, paginate, partial, page, pageSize, waitingForFull, firstPicks, filteredTools, visibleCount]);
 
-  const matchingCount = partial ? (waitingForFull ? null : facets?.total ?? firstPicks.length) : filteredTools.length;
+  const matchingCount = serverMode
+    ? (needsRemote ? (remote?.key === remoteQuery ? remote.total : null) : facets?.total ?? firstPicks.length)
+    : partial ? (waitingForFull ? null : facets?.total ?? firstPicks.length) : filteredTools.length;
   const hasMore = !paginate && visibleCount < (matchingCount ?? firstPicks.length);
   const pageCount = paginate && matchingCount !== null ? Math.max(1, Math.ceil(matchingCount / pageSize)) : 1;
 
@@ -385,14 +405,14 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
 
   const searchSuggestions = useMemo<SearchSuggestion[]>(() => {
     if (!searchQuery.trim()) return [];
-    return filteredTools.slice(0, 5).map((t) => ({
+    return (serverMode ? remote?.tools ?? [] : filteredTools).slice(0, 5).map((t) => ({
       key: t.id,
       title: t.name,
       subtitle: [t.category, t.pricing].filter(Boolean).join(' · '),
       logoUrl: t.logoUrl,
       href: `/tools/${t.slug}`,
     }));
-  }, [searchQuery, filteredTools]);
+  }, [searchQuery, filteredTools, serverMode, remote]);
 
   // Reset pagination when filters change
   const handleCategoryChange = (slug: string) => {
@@ -413,6 +433,12 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
     if (!value.trim() && sortBy === 'relevance') setSortBy('rating');
     setVisibleCount(ITEMS_PER_PAGE);
   };
+
+  // "Best match" only means something while there is a search. However the search was emptied (the box, a chip,
+  // Clear all), the order goes back to the default, so the address doesn't keep ?sort=relevance.
+  useEffect(() => {
+    if (!searchQuery.trim() && sortBy === 'relevance') setSortBy('rating');
+  }, [searchQuery, sortBy]);
 
   const compareCategory = selectedTools.length > 0
     ? (selectedTools[0].parentCategorySlug || selectedTools[0].categorySlug)
@@ -548,7 +574,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
         <div className="flex items-center justify-between gap-3 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">
           <p aria-live="polite">
             {matchingCount === null ? (
-              <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading all tools…</span>
+              <span className="inline-flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> {serverMode ? 'Finding tools…' : 'Loading all tools…'}</span>
             ) : (
               <>
                 {paginate && matchingCount > 0 ? (
@@ -588,6 +614,11 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
   useEffect(() => {
     if (!window.matchMedia('(min-width: 640px)').matches) setShowMoreFilters(false);
   }, []);
+
+  // A tag picked from a link may not be among the few tags sent with the first page: fetch the tag names for it.
+  useEffect(() => {
+    if (serverMode && selectedTagIds.length > 0) ensureFull();
+  }, [serverMode, selectedTagIds, ensureFull]);
 
   // Opening the filters shows every tag ("show all"), so fetch the full directory then.
   useEffect(() => {
@@ -817,9 +848,9 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
           noun="AI tools"
           examples={TOOL_EXAMPLES}
           suggestions={searchSuggestions}
-          resultCount={searchQuery.trim() && !waitingForFull ? filteredTools.length : null}
+          resultCount={searchQuery.trim() && !waitingForFull ? (serverMode ? matchingCount : filteredTools.length) : null}
           chips={searchResult?.understood.chips}
-          relaxed={searchResult?.relaxed}
+          relaxed={serverMode ? (needsRemote ? remote?.relaxed : false) : searchResult?.relaxed}
           onRemoveChip={(chip) => handleSearchChange(removeChipFromQuery(searchQuery, chip))}
           onOpenChange={(open) => { setSearchOpen(open); if (open) ensureFull(); }}
           look="filled"
@@ -1238,7 +1269,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
                       {tool.logoUrl ? (
                         <Image src={tool.logoUrl} alt="" className="h-full w-full object-cover" width={40} height={40} unoptimized />
                       ) : (
-                        <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400">{tool.name.charAt(0).toUpperCase()}</span>
+                        <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400"><ToolMark /></span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">

@@ -1,10 +1,14 @@
 import { prisma, Prisma } from '@udyaibase/database';
-import { sendEmail, sendEmailBatch } from '@/lib/email/send';
+import { sendEmail } from '@/lib/email/send';
+import { announceToFollowers } from './announce';
 import { seriesFollowToken } from './after-event';
 import { duplicateEvent } from './duplicate';
-import { utcToZoned } from './zoned-time';
+import { utcToZoned, zonedToUtc } from './zoned-time';
 import { addDays, cleanRecurrence, plannedDates } from './recurrence';
 import { notifyOrganizer } from '@/lib/organizer-notify';
+
+/** Midnight at the start of this calendar date in the event's own time zone. (A UTC day missed events before 05:30 in India.) */
+const dayStart = (date: string, tz: string) => zonedToUtc(date, '00:00', tz) ?? new Date(`${date}T00:00:00Z`);
 
 /**
  * Event series ("Bengaluru AI Meetup"): one public page listing every edition, people can follow it (double opt-in)
@@ -74,24 +78,20 @@ function eventWhen(e: { startAt: Date; timezone: string }): string {
 
 /** Tell confirmed followers about newly published editions. Each event is announced once. */
 export async function announceNewEditions(now = new Date()) {
-  const events = await prisma.event.findMany({
-    where: { seriesId: { not: null }, seriesAnnouncedAt: null, status: 'PUBLISHED', deletedAt: null, visibility: 'PUBLIC', startAt: { gt: now } },
-    select: { id: true, slug: true, title: true, startAt: true, timezone: true, venueName: true, format: true, series: { select: { id: true, name: true, slug: true } } },
-    take: 20,
-  });
-  let sent = 0;
-  for (const e of events) {
-    // Claim first so two runs never email twice.
-    const claimed = await prisma.event.updateMany({ where: { id: e.id, seriesAnnouncedAt: null }, data: { seriesAnnouncedAt: now } });
-    if (!claimed.count || !e.series) continue;
-    const followers = await prisma.eventSeriesFollower.findMany({
-      where: { seriesId: e.series.id, confirmedAt: { not: null }, unsubscribedAt: null },
-      select: { id: true, email: true }, take: 5000,
-    });
-    const where = e.format === 'VIRTUAL' ? 'Online' : e.venueName ?? '';
-    for (let i = 0; i < followers.length; i += 100) {
-      const batch = followers.slice(i, i + 100);
-      const results = await sendEmailBatch(batch.map((f) => ({
+  const select = { id: true, slug: true, title: true, startAt: true, timezone: true, venueName: true, format: true, series: { select: { id: true, name: true, slug: true } } } as const;
+  const live = { seriesId: { not: null }, status: 'PUBLISHED' as const, deletedAt: null, visibility: 'PUBLIC' as const, startAt: { gt: now } };
+  return announceToFollowers({
+    job: 'series-new',
+    fresh: () => prisma.event.findMany({ where: { seriesAnnouncedAt: null, ...live }, select, take: 20 }),
+    byIds: (ids) => prisma.event.findMany({ where: { id: { in: ids }, ...live }, select }),
+    claim: async (e) => !!e.series && (await prisma.event.updateMany({ where: { id: e.id, seriesAnnouncedAt: null }, data: { seriesAnnouncedAt: now } })).count > 0,
+    followers: async (e, after, take) => e.series ? prisma.eventSeriesFollower.findMany({
+      where: { seriesId: e.series.id, confirmedAt: { not: null }, unsubscribedAt: null, ...(after ? { id: { gt: after } } : {}) },
+      orderBy: { id: 'asc' }, select: { id: true, email: true }, take,
+    }) : [],
+    email: (e, f) => {
+      const where = e.format === 'VIRTUAL' ? 'Online' : e.venueName ?? '';
+      return {
         to: f.email, type: 'series_new_event', subject: `New: ${e.title}`,
         headers: { 'List-Unsubscribe': `<${stopFollowPostUrl(f.id)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
         html: shell(
@@ -101,11 +101,9 @@ export async function announceNewEditions(now = new Date()) {
 ${button(`${SITE}/events/${e.slug}`, 'See the event and register')}`,
           `You follow <a href="${seriesUrl(e.series!.slug)}" style="color:#6b7280">${esc(e.series!.name)}</a> on Udyaibase Events.<br><a href="${stopFollowUrl(f.id)}" style="color:#6b7280">Stop these emails</a>`,
         ),
-      })), { idempotencyKey: `series-new-${e.id}-${i}` });
-      sent += results.filter((r) => r.success).length;
-    }
-  }
-  return { events: events.length, sent };
+      };
+    },
+  });
 }
 
 /** Create drafts for upcoming dates of repeating series and tell the host. */
@@ -135,7 +133,7 @@ export async function generateRecurringDrafts(now = new Date()) {
         continue;
       }
       // Skip a date the host already has an edition on (made by hand, or a re-run).
-      const existing = await prisma.event.count({ where: { seriesId: s.id, deletedAt: null, startAt: { gte: new Date(`${date}T00:00:00Z`), lt: new Date(`${addDays(date, 1)}T00:00:00Z`) } } });
+      const existing = await prisma.event.count({ where: { seriesId: s.id, deletedAt: null, startAt: { gte: dayStart(date, tz), lt: dayStart(addDays(date, 1), tz) } } });
       if (!existing) {
         const r = await duplicateEvent(template.id, s.organizerId, date);
         // A date that can't be made (e.g. too soon) is skipped, never retried forever.

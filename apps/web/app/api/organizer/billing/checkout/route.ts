@@ -1,5 +1,5 @@
 import { ensureCatalog } from "@/lib/catalog/server";
-import { holdDiscount, quoteDiscount, type Quote } from "@/lib/offers/discount";
+import { earlierCheckout, holdDiscount, quoteDiscount, type Quote } from "@/lib/offers/discount";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@udyaibase/database";
 import { requirePermission } from "@/lib/organizer-auth/require-permission";
@@ -79,6 +79,22 @@ export async function POST(request: NextRequest) {
     price = withGst(q.finalPaise);
     description += ` · code ${q.code}`;
   }
+  const reply = (orderId: string, keyId: string) => NextResponse.json({
+    keyId, orderId, amount: price.total, currency: "INR", name: "Udyaibase", description,
+    prefill: { email: session.email, name: session.name },
+    ...(quote ? { discount: { code: quote.code, label: quote.label, discountPaise: quote.discountPaise } } : {}),
+  });
+  if (quote) {
+    // One code, one open checkout: the same purchase gets its earlier order back, a different one is refused the code.
+    const earlier = await earlierCheckout(quote, purchase, price.total);
+    if (earlier.kind === "blocked") return NextResponse.json({ success: false, error: earlier.error, code: "CODE_REJECTED" }, { status: 409 });
+    const keys = earlier.kind === "reuse" ? razorpayKeys() : null;
+    if (earlier.kind === "reuse" && keys) {
+      const held = await holdDiscount(quote, purchase, earlier.orderId);
+      if (!held.ok) return NextResponse.json({ success: false, error: held.error, code: "CODE_REJECTED" }, { status: 409 });
+      return reply(earlier.orderId, keys.keyId);
+    }
+  }
   try {
     const { orderId, keyId } = await createRazorpayOrder(price.total, `host_${session.organizerId.slice(-10)}_${Date.now()}`, {
       purpose: kind === "PRO" ? "ORGANIZER_PLAN" : kind === "CERTIFICATES" ? "ORGANIZER_CERTIFICATES" : "ORGANIZER_BOOST", organizerId: session.organizerId, ...(eventId ? { eventId } : {}),
@@ -93,11 +109,7 @@ export async function POST(request: NextRequest) {
     await prisma.organizerPayment.create({
       data: { organizerId: session.organizerId, kind, eventId, cycle: yearly ? "ANNUAL" : "MONTHLY", foundingPrice: founding, amountPaise: price.amount, gstPaise: price.gst, totalPaise: price.total, razorpayOrderId: orderId, paidByEmail: session.email },
     });
-    return NextResponse.json({
-      keyId, orderId, amount: price.total, currency: "INR", name: "Udyaibase", description,
-      prefill: { email: session.email, name: session.name },
-      ...(quote ? { discount: { code: quote.code, label: quote.label, discountPaise: quote.discountPaise } } : {}),
-    });
+    return reply(orderId, keyId);
   } catch (err) {
     console.error("[host checkout]", err instanceof Error ? err.message : err);
     return NextResponse.json({ success: false, error: "Couldn’t start the payment. Try again." }, { status: 502 });

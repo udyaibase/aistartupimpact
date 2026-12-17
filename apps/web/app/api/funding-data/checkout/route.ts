@@ -6,7 +6,7 @@ import { createRazorpayOrder, razorpayKeys } from '@/lib/billing/razorpay';
 import { GSTIN_RE, gstinChecksumValid } from '@/lib/billing/details';
 import { GST_STATES } from '@/lib/billing/gst-states';
 import { verifyEmailPass } from '@/lib/funding/access';
-import { loadDataset, selectStartups } from '@/lib/funding/dataset';
+import { summarizeSelection } from '@/lib/funding/dataset';
 import { CONSENT_TEXT, TERMS_TEXT, isPackKey, packOptions, PACKS, parseFilters, splitInclusive, type PackKey } from '@/lib/funding/packs';
 
 export const dynamic = 'force-dynamic';
@@ -62,9 +62,8 @@ export async function POST(request: NextRequest) {
 
   const pack = PACKS[body.pack as PackKey];
   const filters = parseFilters(body.filters);
-  const all = await loadDataset();
-  const { matched } = selectStartups(all, filters, null);
-  const option = packOptions(matched, all.length).find((o) => o.key === pack.key);
+  const { matched, directoryTotal } = await summarizeSelection(filters, 0);
+  const option = packOptions(matched, directoryTotal).find((o) => o.key === pack.key);
   if (!option?.available) return NextResponse.json({ error: option?.note || 'This pack isn’t available for your selection.' }, { status: 400 });
 
   const price = splitInclusive(pack.totalPaise);
@@ -72,7 +71,7 @@ export async function POST(request: NextRequest) {
     const { orderId, keyId } = await createRazorpayOrder(price.total, `fund_${Date.now()}`, { purpose: 'FUNDING_DATA', pack: pack.key, email });
     await prisma.fundingDataPurchase.create({
       data: {
-        email, pack: pack.key, startupLimit: pack.limit, filters: filters as object, matchedAtPurchase: pack.key === 'FULL' ? all.length : matched,
+        email, pack: pack.key, startupLimit: pack.limit, filters: filters as object, matchedAtPurchase: pack.key === 'FULL' ? directoryTotal : matched,
         amountPaise: price.amount, gstPaise: price.gst, totalPaise: price.total, razorpayOrderId: orderId,
         billingDetails: { ...billing.data, billingCountry: 'IN', billingEmail: email },
         // The wording kept is what the buyer agreed to: with the newsletter only if they ticked that box too.

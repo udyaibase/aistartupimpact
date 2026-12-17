@@ -1,3 +1,5 @@
+import { CompanyMark, PersonMark, ToolMark } from '@/components/ui/DefaultMarks';
+import BrowseSignupPrompt from '@/components/auth/BrowseSignupPrompt';
 import { articlePath } from '@/lib/seo';
 import { formatPlace } from '@udyaibase/utils/src/locations';
 import { jsonLd as jsonLdHtml } from "@/lib/json-ld";
@@ -6,7 +8,8 @@ import BackToListLink from '@/components/shared/BackToListLink';
 import Image from 'next/image';
 import { cache } from 'react';
 import { Metadata } from 'next';
-import { Star, ExternalLink, ChevronRight, Check, X as XIcon, ThumbsUp, ThumbsDown, ArrowRight, Sparkles, Cpu, Smartphone } from 'lucide-react';
+import { Clock, Shapes, MapPin, Star, ExternalLink, ChevronRight, Check, X as XIcon, ThumbsUp, ThumbsDown, ArrowRight, Sparkles, Cpu, Smartphone, FileText, Tags, ArrowLeftRight, MessageSquareQuote, ListChecks, Newspaper } from 'lucide-react';
+import SectionIcon from '@/components/startups/SectionIcon';
 import { generateToolSchema } from '@/lib/seo';
 import { sql } from '@/lib/db';
 import EmbedBadge from '@/components/EmbedBadge';
@@ -15,7 +18,7 @@ import WriteReviewClient from '@/components/WriteReviewClient';
 import ReviewHelpfulButton from '@/components/ReviewHelpfulButton';
 import ScreenshotGallery from '@/components/ScreenshotGallery';
 import ToolDetailTabs from '@/components/tools/ToolDetailTabs';
-import BookmarkButton from '@/components/BookmarkButton';
+import FollowButton from '@/components/startups/FollowButton';
 import { ToolCTAButton } from '@/components/tools/ToolCTAButton';
 import UpvoteButton from '@/components/tools/UpvoteButton';
 import { getAiToolBySlugDirect, getSimilarToolsDirect, getToolTagsGroupedDirect, getToolProsConsDirect, getToolAlternativesDirect, getReviewResponsesDirect } from '@/lib/db';
@@ -24,10 +27,9 @@ import { ToolSchema, FAQSchema } from '@/components/seo';
 import { generateToolFAQs } from '@/lib/seo-utils';
 import { PriceChip } from '@/components/tools/ToolMiniCard';
 import FAQSection from '@/components/FAQSection';
-import SimilarToolsCarousel from '@/components/tools/SimilarToolsCarousel';
 import TrackView from '@/components/TrackView';
-import ShareMenu from '@/components/shared/ShareMenu';
-import ReportButton from '@/components/ReportButton';
+import StartupMenu from '@/components/startups/StartupMenu';
+import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { fitTitle, metaSnippet } from '@/lib/seo-text';
 import { latestUsdInr } from '@/lib/fx';
 
@@ -68,8 +70,8 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const description = metaSnippet(tool.description || tool.tagline || '');
   const url = `https://udyaibase.com/tools/${tool.slug}`;
 
-  // Use dynamic OG image (auto-generated from opengraph-image.tsx)
-  const image = `${url}/opengraph-image`;
+  // The share image comes from opengraph-image.tsx in this folder. Next adds its address by itself; the address
+  // has a generated ending, so writing it by hand here pointed every share at a page that does not exist.
 
   return {
     title,
@@ -94,12 +96,6 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
       description,
       url,
       siteName: 'Udyaibase',
-      images: [{
-        url: image,
-        width: 1200,
-        height: 630,
-        alt: `${tool.name} - ${tool.tagline}`
-      }],
       locale: 'en_IN',
       type: 'website',
     },
@@ -107,7 +103,6 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
       card: 'summary_large_image',
       title,
       description,
-      images: [image],
       creator: '@udyaibase',
       site: '@udyaibase',
     },
@@ -184,9 +179,8 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
   const toolPros = (prosConsData.pros as any[]) || [];
   const toolCons = (prosConsData.cons as any[]) || [];
 
-  // Two different scores, never mixed: the score our editors give (AiTool.avgRating) and the average of published
-  // user reviews. Only the second is a user rating, so only it goes into the FAQ and the search-engine rating data.
-  const editorRating = Number(tool.avgRating) > 0 ? Number(tool.avgRating) : null;
+  // The only score shown is the average of published user reviews; with none, the stars read zero. Only a real
+  // user rating goes into the FAQ and the search-engine rating data.
   const reviewCount = userReviews.length;
   const userRating = reviewCount > 0
     ? userReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 0), 0) / reviewCount
@@ -206,115 +200,13 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
     pricing: tool.pricingModel || '',
   });
 
-  const QUIET_BADGE = 'inline-flex items-center gap-1 h-7 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2.5 rounded-full';
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 sm:py-10">
-      <ToolSchema tool={{ ...tool, ...reviewFacts }} />
-      <TrackView entityType="tool" entityId={tool.id} categoryId={tool.categoryId} />
-
-      {/* FAQ Schema (separate) */}
-      <FAQSchema faqs={faqs} />
-
-      {/* Legacy schema for backward compatibility */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
-
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-1.5 text-xs sm:text-sm font-jakarta text-gray-400 mb-6">
-        <Link href="/" className="hover:text-brand">Home</Link>
-        <ChevronRight className="w-3 h-3" />
-        <BackToListLink scope="tools" href="/tools" className="hover:text-brand">Tools</BackToListLink>
-        <ChevronRight className="w-3 h-3" />
-        <span className="text-gray-600 dark:text-gray-300">{tool.name}</span>
-      </nav>
-
-      {/* Header: on a card, the same as the startup page */}
-      <div className="card p-5 sm:p-8 mb-6 sm:mb-8 lg:flex lg:items-center lg:gap-8">
-        <div className="flex-1 min-w-0">
-        <div className="flex flex-row items-center gap-3 sm:gap-6">
-          <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg bg-white dark:bg-gray-800 shrink-0 overflow-hidden shadow-md ring-2 ring-white dark:ring-gray-700 border border-gray-100 dark:border-gray-700/50">
-            {tool.logoUrl ? (
-              <Image src={tool.logoUrl} alt={tool.name} width={80} height={80} sizes="80px" className="w-full h-full object-cover" />
-            ) : (
-              <span className="w-full h-full flex items-center justify-center font-sora font-bold text-xl sm:text-3xl text-brand">{tool.name.charAt(0).toUpperCase()}</span>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="font-sora font-bold sm:font-extrabold text-[22px] sm:text-3xl leading-tight text-navy dark:text-white">{tool.name}</h1>
-            <p className="text-gray-500 dark:text-gray-400 font-jakarta text-sm sm:text-base leading-snug mt-0.5 sm:mt-1">{tool.tagline}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-3">
-          {userRating != null ? (
-            <a href="#reviews" className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs hover:ring-1 hover:ring-yellow-300">
-              <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
-              <span className="font-bold text-yellow-700 dark:text-yellow-400">{userRating.toFixed(1)}</span>
-              <span className="text-gray-500 dark:text-gray-400">{reviewCount} review{reviewCount === 1 ? '' : 's'}</span>
-            </a>
-          ) : editorRating != null && (
-            <span
-              className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs"
-              title="Our editors' score. No user reviews yet."
-            >
-              <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
-              <span className="font-bold text-yellow-700 dark:text-yellow-400">{editorRating.toFixed(1)}</span>
-              <span className="text-gray-500 dark:text-gray-400">Editor rating</span>
-            </span>
-          )}
-          {tool.pricingModel && <span className="inline-flex items-center h-7"><PriceChip pricing={tool.pricingModel} /></span>}
-          {tool.categoryName && <span className={QUIET_BADGE}>{tool.categoryName}</span>}
-          {tool.freeTrialDays && tool.freeTrialDays > 0 && <span className={QUIET_BADGE}>{tool.freeTrialDays}-day free trial</span>}
-          {tool.hasApi && <span className={QUIET_BADGE}><Cpu className="w-3 h-3" aria-hidden /> API</span>}
-          {tool.hasMobileApp && <span className={QUIET_BADGE}><Smartphone className="w-3 h-3" aria-hidden /> Mobile app</span>}
-          {tool.isUrlVerified && <span className={QUIET_BADGE}><Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" aria-hidden /> Verified</span>}
-        </div>
-        <div id="tool-actions" className="flex flex-wrap items-center gap-2 sm:gap-3 mt-4">
-          <ToolCTAButton
-            toolId={tool.id}
-            toolName={tool.name}
-            source="TOOL_DETAIL"
-            variant="primary"
-            className="text-sm !px-4 h-10 sm:h-auto whitespace-nowrap"
-          >
-            Visit site
-          </ToolCTAButton>
-          {tool.pricingUrl && (
-            <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline whitespace-nowrap text-sm !px-3 sm:!px-4 !py-0 sm:!py-2.5 h-10 sm:h-auto !min-h-0 sm:!min-h-[44px] !rounded-lg">
-              Pricing <ExternalLink className="w-3.5 h-3.5 ml-1" aria-hidden />
-            </a>
-          )}
-          {/* Mobile: icon-only, Desktop: full button */}
-          <span className="sm:hidden">
-            <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="icon" size="md" />
-          </span>
-          <span className="hidden sm:inline-flex">
-            <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="button" size="md" />
-          </span>
-          <span className="sm:hidden">
-            <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="sm" />
-          </span>
-          <span className="hidden sm:inline-flex">
-            <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" />
-          </span>
-          <ShareMenu
-            url={`https://udyaibase.com/tools/${tool.slug}`}
-            title={`${tool.name} — ${tool.tagline || 'AI Tool'}`}
-            utmCampaign="tool_share"
-            variant="icon"
-            entityType="TOOL"
-            entityId={tool.id}
-          />
-          {/* On phones the row is full, so Report moves below it */}
-          <span className="hidden sm:inline-flex">
-            <ReportButton entityType="TOOL" entityId={tool.id} entityName={tool.name} entitySlug={tool.slug} />
-          </span>
-        </div>
-        {(tool.twitterUrl || tool.linkedinUrl || (Array.isArray(tool.socialLinks) && tool.socialLinks.length > 0)) && (
-          <div className="flex items-center gap-2 mt-3 flex-wrap">
-            <span className="text-xs text-gray-400 font-jakarta">Follow on:</span>
+  // The tool's own social links as round icons, drawn once here and shown in the header (phones) and the action card
+  // (computer).
+  const socialIcons = (tool.twitterUrl || tool.linkedinUrl || (Array.isArray(tool.socialLinks) && tool.socialLinks.some((l: any) => l?.url))) ? (
+    <>
             {tool.twitterUrl && (
               <a href={tool.twitterUrl} target="_blank" rel="noopener noreferrer"
-                className="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center text-gray-900 dark:text-gray-100 hover:scale-105 hover:border-gray-900 dark:hover:border-gray-100 transition-all"
+                className="w-9 h-9 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center text-gray-900 dark:text-gray-100 hover:scale-105 hover:border-gray-900 dark:hover:border-gray-100 transition-all"
                 title="Twitter / X"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
@@ -324,7 +216,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
             )}
             {tool.linkedinUrl && (
               <a href={tool.linkedinUrl} target="_blank" rel="noopener noreferrer"
-                className="w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center text-[#0A66C2] hover:scale-105 hover:border-[#0A66C2] transition-all"
+                className="w-9 h-9 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center text-[#0A66C2] hover:scale-105 hover:border-[#0A66C2] transition-all"
                 title="LinkedIn"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
@@ -411,57 +303,200 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
 
               return (
                 <a key={idx} href={url} target="_blank" rel="noopener noreferrer"
-                  className={`w-8 h-8 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center ${colorClass} hover:scale-105 ${hoverClass} transition-all`}
+                  className={`w-9 h-9 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center ${colorClass} hover:scale-105 ${hoverClass} transition-all`}
                   title={label}
                 >
                   {icon}
                 </a>
               );
             })}
-          </div>
-        )}
-        <div className="sm:hidden mt-3">
-          <ReportButton entityType="TOOL" entityId={tool.id} entityName={tool.name} entitySlug={tool.slug} />
-        </div>
-        </div>
-        {/* First screenshot beside the header on wide screens; the full gallery is further down */}
-        {tool.screenshotUrls && tool.screenshotUrls.length > 0 && (
-          <a
-            href="#screenshots"
-            aria-label={`See ${tool.name} screenshots`}
-            className="hidden lg:block shrink-0 w-[360px] xl:w-[420px] aspect-[16/10] relative rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 shadow-md hover:border-brand transition-colors"
-          >
-            {/* Plain img, as in the gallery: screenshots can sit on any host */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={tool.screenshotUrls[0]}
-              alt={`${tool.name} screenshot`}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              className="absolute inset-0 w-full h-full object-cover object-top"
-            />
-          </a>
-        )}
-      </div>
+    </>
+  ) : null;
 
+  // When the listing was last changed, for the header: shows it is kept up to date.
+  const updatedOn = tool.updatedAt ? new Date(tool.updatedAt) : null;
+  const updatedLabel = updatedOn && !Number.isNaN(updatedOn.getTime())
+    ? updatedOn.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+    : null;
+
+  // The sections this tool's page actually has, for the jump links under the header.
+  const jumpLinks = [
+    { id: 'overview', label: 'Overview' },
+    ...((tool.keyFeatures?.length || tool.useCases?.length) ? [{ id: 'features', label: 'Features' }] : []),
+    ...((toolPros.length || toolCons.length) ? [{ id: 'pros-cons', label: 'Pros and cons' }] : []),
+    ...((tool.idealUseCase || tool.notAFitFor) ? [{ id: 'fit', label: 'Who it’s for' }] : []),
+    ...(toolAlternatives.length > 0 ? [{ id: 'alternatives', label: 'Alternatives' }] : []),
+    { id: 'reviews', label: 'Reviews' },
+    ...(faqs.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
+  ];
+
+  const QUIET_BADGE = 'inline-flex items-center gap-1 h-7 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2.5 rounded-full';
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 sm:py-10">
+      <ToolSchema tool={{ ...tool, ...reviewFacts }} />
+      <TrackView entityType="tool" entityId={tool.id} categoryId={tool.categoryId} />
+
+      {/* FAQ Schema (separate) */}
+      <FAQSchema faqs={faqs} />
+
+      {/* Legacy schema for backward compatibility */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
+
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-xs sm:text-sm font-jakarta text-gray-400 mb-6">
+        <Link href="/" className="hover:text-brand">Home</Link>
+        <ChevronRight className="w-3 h-3" />
+        <BackToListLink scope="tools" href="/tools" className="hover:text-brand">Tools</BackToListLink>
+        <ChevronRight className="w-3 h-3" />
+        <span className="text-gray-600 dark:text-gray-300">{tool.name}</span>
+      </nav>
+
+      {/* Two columns from the top: who the tool is and everything about it on the left; what you can do with it
+          (visit, follow, upvote) in a card on the right that stays in view while reading. */}
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
         {/* Main Content */}
-        <div className="flex-1 space-y-5 sm:space-y-8 min-w-0">
+        <div className="flex-1 space-y-4 sm:space-y-6 min-w-0">
+
+      {/* Identity card: logo, name, tagline and a line of facts */}
+      <div className="card p-5 sm:p-6">
+        <div className="min-w-0">
+        <div className="flex flex-row items-center gap-3 sm:gap-6">
+          <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg bg-white dark:bg-gray-800 shrink-0 overflow-hidden shadow-md ring-2 ring-white dark:ring-gray-700 border border-gray-100 dark:border-gray-700/50">
+            {tool.logoUrl ? (
+              <Image src={tool.logoUrl} alt={tool.name} width={80} height={80} sizes="80px" className="w-full h-full object-cover" />
+            ) : (
+              <span className="w-full h-full flex items-center justify-center font-sora font-bold text-xl sm:text-3xl text-brand"><ToolMark /></span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-sora font-bold sm:font-extrabold text-[22px] sm:text-3xl leading-tight text-navy dark:text-white">{tool.name}</h1>
+              {/* The same blue tick a verified startup has, beside the name */}
+              {tool.isUrlVerified && <VerifiedBadge size="lg" label="Website verified" />}
+            </div>
+            <p className="text-gray-500 dark:text-gray-400 font-jakarta text-sm sm:text-base leading-snug mt-0.5 sm:mt-1">{tool.tagline}</p>
+          </div>
+          {/* On a computer the actions are in the card on the right, so only share and report sit here */}
+          <div className="hidden lg:block shrink-0 self-start">
+            <StartupMenu kind="tool" url={`https://udyaibase.com/tools/${tool.slug}`} name={tool.name} tagline={tool.tagline} startupId={tool.id} slug={tool.slug} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-3">
+          {userRating != null ? (
+            <a href="#reviews" className="inline-flex items-center gap-1 h-7 bg-yellow-50 dark:bg-yellow-900/30 px-2.5 rounded-full text-xs hover:ring-1 hover:ring-yellow-300">
+              <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
+              <span className="font-bold text-yellow-700 dark:text-yellow-400">{userRating.toFixed(1)}</span>
+              <span className="text-gray-500 dark:text-gray-400">{reviewCount} review{reviewCount === 1 ? '' : 's'}</span>
+            </a>
+          ) : (
+            // No user reviews yet: the stars start from zero. A score is only ever what real reviewers gave.
+            <a href="#reviews" className="inline-flex items-center gap-1 h-7 bg-gray-100 dark:bg-gray-800 px-2.5 rounded-full text-xs hover:ring-1 hover:ring-gray-300 dark:hover:ring-gray-600" aria-label="No reviews yet. Rated 0 out of 5.">
+              <Star className="w-3.5 h-3.5 text-gray-400" aria-hidden />
+              <span className="font-bold text-gray-700 dark:text-gray-300">0.0</span>
+              <span className="text-gray-500 dark:text-gray-400">0 reviews</span>
+            </a>
+          )}
+          {/* Added by our own team (not sent in by its maker): chosen by the editors. */}
+          {!tool.submittedBy && (
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-semibold bg-brand/10 text-brand" title="Chosen and added by the Udyaibase editors">
+              <Sparkles className="w-3 h-3" aria-hidden /> Editor’s pick
+            </span>
+          )}
+          {(tool.upvoteCount || 0) >= 5 && <span className={QUIET_BADGE}><ThumbsUp className="w-3 h-3" aria-hidden /> {Number(tool.upvoteCount).toLocaleString('en-IN')} upvotes</span>}
+          {tool.categoryName && <span className={QUIET_BADGE}>{tool.categoryName}</span>}
+          {(tool.headquartersCity || tool.headquartersCountry) && <span className={QUIET_BADGE}><MapPin className="w-3 h-3" aria-hidden /> Built in {formatPlace(tool.headquartersCity, tool.headquartersCountry)}</span>}
+          {updatedLabel && <span className="inline-flex items-center gap-1 h-7 text-xs font-jakarta text-gray-500 dark:text-gray-400"><Clock className="w-3 h-3" aria-hidden /> Updated {updatedLabel}</span>}
+        </div>
+        {/* Phones and tablets: the actions sit here. On a computer they are in the card on the right. */}
+        <div id="tool-actions" className="flex flex-wrap items-center gap-2 sm:gap-3 mt-4 lg:hidden">
+          <ToolCTAButton
+            toolId={tool.id}
+            toolName={tool.name}
+            source="TOOL_DETAIL"
+            variant="primary"
+            className="text-sm !px-4 h-10 sm:h-auto whitespace-nowrap"
+          >
+            Visit site
+          </ToolCTAButton>
+          {tool.pricingUrl && (
+            <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline whitespace-nowrap text-sm !px-3 sm:!px-4 !py-0 sm:!py-2.5 h-10 sm:h-auto !min-h-0 sm:!min-h-[44px] !rounded-lg">
+              Pricing <ExternalLink className="w-3.5 h-3.5 ml-1" aria-hidden />
+            </a>
+          )}
+          {/* Follow replaces Save: following keeps the tool in their list and, with emails on, in their weekly email */}
+          <FollowButton kind="tool" slug={tool.slug} name={tool.name} />
+          <span className="sm:hidden">
+            <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="sm" />
+          </span>
+          <span className="hidden sm:inline-flex">
+            <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" />
+          </span>
+          {/* Share and report live in the three dots, the same as on a startup's page */}
+          <StartupMenu kind="tool" url={`https://udyaibase.com/tools/${tool.slug}`} name={tool.name} tagline={tool.tagline} startupId={tool.id} slug={tool.slug} />
+        </div>
+        {/* Phones and tablets: the tool's picture sits here (on a computer it is in the card on the right) */}
+        <ScreenshotGallery screenshots={tool.screenshotUrls || []} toolName={tool.name} className="mt-4 lg:hidden" />
+        {/* Phones and tablets: the tool's own social links (on a computer they are in the card on the right) */}
+        {socialIcons && (
+          <div className="flex items-center gap-2 mt-3 flex-wrap lg:hidden">
+            <span className="text-xs text-gray-500 dark:text-gray-400 font-jakarta">Follow on:</span>
+            {socialIcons}
+          </div>
+        )}
+        </div>
+      </div>
+
+      {/* Quick facts: what people compare tools on, readable at a glance */}
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 font-jakarta">
+        <div className="card !rounded-md px-3.5 py-3">
+          <dt className="text-[11px] text-gray-500 dark:text-gray-400">Pricing</dt>
+          <dd className="mt-1">
+            {tool.pricingModel ? <PriceChip pricing={tool.pricingModel} /> : <span className="text-[13px] font-semibold text-gray-900 dark:text-white">Not listed</span>}
+            {startingUsd != null && startingInr != null && (
+              <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400" title={`$${startingUsd.toFixed(Number.isInteger(startingUsd) ? 0 : 2)}/mo at today's rate`}>from ≈ ₹{startingInr.toLocaleString('en-IN')}/mo</span>
+            )}
+          </dd>
+        </div>
+        <div className="card !rounded-md px-3.5 py-3">
+          <dt className="text-[11px] text-gray-500 dark:text-gray-400">Category</dt>
+          <dd className="mt-1 text-[13px] font-semibold text-gray-900 dark:text-white">
+            {tool.categoryName ? (tool.categorySlug ? <Link href={`/tools/all?category=${tool.categorySlug}`} className="hover:underline">{tool.categoryName}</Link> : tool.categoryName) : 'Not set'}
+          </dd>
+        </div>
+        <div className="card !rounded-md px-3.5 py-3">
+          <dt className="text-[11px] text-gray-500 dark:text-gray-400">Works with</dt>
+          <dd className="mt-1 text-[13px] font-semibold text-gray-900 dark:text-white">
+            {tool.hasApi && tool.hasMobileApp ? 'API and mobile app' : tool.hasApi ? 'API' : tool.hasMobileApp ? 'Mobile app' : 'Web'}
+          </dd>
+        </div>
+        <div className="card !rounded-md px-3.5 py-3">
+          <dt className="text-[11px] text-gray-500 dark:text-gray-400">{tool.freeTrialDays > 0 ? 'Free trial' : 'Launched'}</dt>
+          <dd className="mt-1 text-[13px] font-semibold text-gray-900 dark:text-white">
+            {tool.freeTrialDays > 0 ? `${tool.freeTrialDays} days` : tool.launchYear || 'Not listed'}
+          </dd>
+        </div>
+      </dl>
+
+      {/* Jump links to the sections this page has, so a long page isn't scrolled blind */}
+      <nav aria-label="On this page" className="-mx-4 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:px-0">
+        <ul className="flex w-max gap-1.5 font-jakarta text-[13px]">
+          {jumpLinks.map((j) => (
+            <li key={j.id}>
+              <a href={`#${j.id}`} className="inline-flex h-8 items-center rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 font-medium text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors">{j.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
 
           {/* Overview */}
-          <div className="card p-4 sm:p-6">
-            <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4">Overview</h2>
-            <p className="text-gray-600 dark:text-gray-300 font-jakarta text-[15px] sm:text-base leading-relaxed whitespace-pre-line">{tool.description}</p>
-            {((tool.headquartersCity || tool.headquartersCountry) || tool.founderNames?.length > 0) && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-gray-100 dark:border-gray-800">
-                {(tool.headquartersCity || tool.headquartersCountry) && (
-                  <div><span className="text-xs text-gray-400 font-jakarta block">HQ</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{formatPlace(tool.headquartersCity, tool.headquartersCountry)}</span></div>
-                )}
-                {tool.founderNames?.length > 0 && (
-                  <div><span className="text-xs text-gray-400 font-jakarta block">Founders</span><span className="font-sora font-bold text-sm text-navy dark:text-white">{tool.founderNames.join(', ')}</span></div>
-                )}
-              </div>
+          <div id="overview" className="card p-4 sm:p-6 scroll-mt-28">
+            <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4"><SectionIcon><FileText /></SectionIcon> Overview</h2>
+            <p className="text-gray-700 dark:text-gray-300 font-jakarta text-sm leading-relaxed whitespace-pre-line">{tool.description}</p>
+            {/* Who made it, as one quiet line. Where it is built is already in the header, so it isn't repeated here. */}
+            {tool.founderNames?.length > 0 && (
+              <p className="mt-3 font-jakarta text-[13px] text-gray-500 dark:text-gray-400">Founded by <span className="font-medium text-gray-800 dark:text-gray-200">{tool.founderNames.join(', ')}</span></p>
             )}
           </div>
 
@@ -480,13 +515,6 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
             </div>
           )}
 
-          {/* Screenshots */}
-          {tool.screenshotUrls && tool.screenshotUrls.length > 0 && (
-            <div id="screenshots" className="scroll-mt-24">
-              <ScreenshotGallery screenshots={tool.screenshotUrls} toolName={tool.name} />
-            </div>
-          )}
-
           {/* Key Features, Use Cases, Strengths & Limitations — Tabbed */}
           <ToolDetailTabs
             features={tool.keyFeatures || []}
@@ -497,7 +525,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
 
           {/* Ideal Use Case + Not a Fit */}
           {(tool.idealUseCase || tool.notAFitFor) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div id="fit" className="grid grid-cols-1 sm:grid-cols-2 gap-4 scroll-mt-28">
               {tool.idealUseCase && (
                 <div className="card p-4 sm:p-5">
                   <h3 className="font-sora font-bold text-sm text-green-700 dark:text-green-400 mb-3 flex items-center gap-2">
@@ -520,7 +548,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           {/* Tags & Capabilities */}
           {toolTags.length > 0 && (
             <div className="card p-4 sm:p-6">
-              <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4">Tags & Capabilities</h2>
+              <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4"><SectionIcon><Tags /></SectionIcon> Tags & Capabilities</h2>
               <div className="space-y-4">
                 {toolTags.map((group: any) => (
                   <div key={group.id}>
@@ -544,8 +572,8 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
 
           {/* Alternatives */}
           {toolAlternatives.length > 0 && (
-            <div className="card p-4 sm:p-6">
-              <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4">Alternatives to {tool.name}</h2>
+            <div id="alternatives" className="card p-4 sm:p-6 scroll-mt-28">
+              <h2 className="section-title !text-base sm:!text-lg mb-3 sm:mb-4"><SectionIcon><ArrowLeftRight /></SectionIcon> Alternatives to {tool.name}</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {toolAlternatives.map((alt: any) => (
                   <Link
@@ -557,7 +585,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                       {alt.logoUrl ? (
                         <Image src={alt.logoUrl} alt={alt.name} width={36} height={36} sizes="36px" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-xs font-bold text-brand">{alt.name.charAt(0)}</span>
+                        <span className="text-xs font-bold text-brand"><ToolMark /></span>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -577,9 +605,9 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           )}
 
           {/* User Reviews */}
-          <div id="reviews" className="scroll-mt-24">
+          <div id="reviews" className="scroll-mt-28">
             <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
-              <h2 className="section-title !text-base sm:!text-lg mb-0">User reviews</h2>
+              <h2 className="section-title !text-base sm:!text-lg mb-0"><SectionIcon><MessageSquareQuote /></SectionIcon> User reviews</h2>
               <WriteReviewClient toolSlug={tool.slug} toolName={tool.name} />
             </div>
             <div className="space-y-4">
@@ -588,7 +616,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-full bg-brand/10 flex items-center justify-center text-sm text-brand font-bold">
-                        {rev.authorName?.charAt(0)?.toUpperCase() || 'A'}
+                        <PersonMark />
                       </div>
                       <div>
                         <span className="font-sora font-bold text-sm text-navy dark:text-white">{rev.authorName || 'Anonymous'}</span>
@@ -626,81 +654,81 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
             </div>
           </div>
 
-          {/* FAQ Section */}
-          <FAQSection faqs={faqs} />
+          {/* FAQ: the last box of the left column, the same place and look as on a startup's page */}
+          <div id="faq" className="scroll-mt-28"><FAQSection faqs={faqs} /></div>
         </div>
 
         {/* Sidebar */}
         <aside className="w-full lg:w-72 xl:w-80 shrink-0 space-y-6 lg:sticky lg:top-32 lg:self-start">
 
-          {/* At a glance: the facts people compare tools on, so this column is never empty */}
-          <div className="card p-5">
-            <h2 className="text-xs font-bold text-gray-400 uppercase tracking-wider font-jakarta mb-3">At a glance</h2>
-            <dl className="divide-y divide-gray-100 dark:divide-gray-800 text-sm font-jakarta">
-              {tool.pricingModel && (
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-gray-500 dark:text-gray-400">Pricing</dt>
-                  <dd><PriceChip pricing={tool.pricingModel} /></dd>
-                </div>
-              )}
-              {startingUsd != null && startingInr != null && (
-                <div className="flex items-start justify-between gap-3 py-2.5">
-                  <dt className="text-gray-500 dark:text-gray-400">Starts at</dt>
-                  <dd className="text-right">
-                    <span className="font-semibold text-navy dark:text-white">≈ ₹{startingInr.toLocaleString('en-IN')}/mo</span>
-                    <span className="block text-xs text-gray-400">${startingUsd.toFixed(Number.isInteger(startingUsd) ? 0 : 2)}/mo at today&apos;s rate</span>
-                  </dd>
-                </div>
-              )}
-              {tool.freeTrialDays > 0 && (
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-gray-500 dark:text-gray-400">Free trial</dt>
-                  <dd className="font-semibold text-navy dark:text-white">{tool.freeTrialDays} days</dd>
-                </div>
-              )}
-              {tool.categoryName && (
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-gray-500 dark:text-gray-400">Category</dt>
-                  <dd>
-                    {tool.categorySlug ? (
-                      <Link href={`/tools/all?category=${tool.categorySlug}`} className="font-semibold text-navy dark:text-white hover:text-brand">{tool.categoryName}</Link>
-                    ) : (
-                      <span className="font-semibold text-navy dark:text-white">{tool.categoryName}</span>
-                    )}
-                  </dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-gray-500 dark:text-gray-400">API</dt>
-                <dd className="font-semibold text-navy dark:text-white">{tool.hasApi ? 'Yes' : 'No'}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-gray-500 dark:text-gray-400">Mobile app</dt>
-                <dd className="font-semibold text-navy dark:text-white">{tool.hasMobileApp ? 'Yes' : 'No'}</dd>
-              </div>
-              {tool.launchYear && (
-                <div className="flex items-center justify-between gap-3 py-2.5">
-                  <dt className="text-gray-500 dark:text-gray-400">Launched</dt>
-                  <dd className="font-semibold text-navy dark:text-white">{tool.launchYear}</dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="text-gray-500 dark:text-gray-400">User reviews</dt>
-                <dd className="font-semibold text-navy dark:text-white">
-                  {reviewCount > 0 ? <a href="#reviews" className="hover:text-brand">{reviewCount}</a> : 'None yet'}
-                </dd>
-              </div>
-            </dl>
-            <ToolCTAButton
-              toolId={tool.id}
-              toolName={tool.name}
-              source="TOOL_DETAIL"
-              variant="primary"
-              className="mt-4 w-full justify-center text-sm"
-            >
+          {/* Action card (computer): thumbnail, price, and what you can do. Phones have these in the header and the bar at the bottom. */}
+          <div className="card hidden p-4 lg:block">
+            {/* The tool's picture: its first screenshot. Pressing it opens the viewer, which steps through the rest. */}
+            <ScreenshotGallery screenshots={tool.screenshotUrls || []} toolName={tool.name} className="mb-3" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tool.pricingModel && <PriceChip pricing={tool.pricingModel} />}
+              {tool.hasApi && <span className={QUIET_BADGE}><Cpu className="w-3 h-3" aria-hidden /> API</span>}
+              {tool.hasMobileApp && <span className={QUIET_BADGE}><Smartphone className="w-3 h-3" aria-hidden /> Mobile app</span>}
+            </div>
+            {startingUsd != null && startingInr != null && (
+              <p className="mt-2.5 font-jakarta text-sm text-gray-700 dark:text-gray-300">
+                From <span className="font-semibold text-gray-900 dark:text-white">≈ ₹{startingInr.toLocaleString('en-IN')}/mo</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">${startingUsd.toFixed(Number.isInteger(startingUsd) ? 0 : 2)}/mo at today&apos;s rate</span>
+              </p>
+            )}
+            <ToolCTAButton toolId={tool.id} toolName={tool.name} source="TOOL_DETAIL" variant="primary" className="mt-3 w-full justify-center text-sm">
               Visit {tool.name}
             </ToolCTAButton>
+            {tool.pricingUrl && (
+              <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 font-jakarta text-sm font-semibold text-gray-800 dark:text-gray-200 hover:border-gray-400 dark:hover:border-gray-500 transition-colors">
+                See pricing <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <FollowButton kind="tool" slug={tool.slug} name={tool.name} />
+              <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" />
+            </div>
+            <p className="mt-3 border-t border-gray-100 dark:border-gray-800 pt-3 font-jakarta text-xs text-gray-600 dark:text-gray-400">
+              {reviewCount > 0
+                ? <a href="#reviews" className="font-semibold text-gray-900 dark:text-white hover:underline">{reviewCount} user review{reviewCount === 1 ? '' : 's'}</a>
+                : <>No user reviews yet. <a href="#reviews" className="font-semibold text-gray-900 dark:text-white hover:underline">Write the first</a></>}
+            </p>
+            {socialIcons && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 dark:border-gray-800 pt-3">{socialIcons}</div>}
           </div>
+
+          {/* Similar tools: a short list in the side column, under the action card */}
+          {moreTools.length > 0 && (
+            <div className="card p-4">
+              <h2 className="font-sora font-bold text-xs text-navy dark:text-white mb-2 flex items-center gap-2"><SectionIcon small><Shapes /></SectionIcon> Similar tools</h2>
+              <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                {moreTools.slice(0, 5).map((t: any) => (
+                  <li key={t.id}>
+                    <Link href={`/tools/${t.slug}`} className="group flex items-center gap-3 py-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
+                        {t.logoUrl
+                          ? <Image src={t.logoUrl} alt="" width={36} height={36} sizes="36px" className="h-full w-full object-cover" />
+                          : <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400" aria-hidden><ToolMark /></span>}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-jakarta text-[13px] font-semibold text-gray-900 dark:text-white group-hover:underline">{t.name}</span>
+                        <span className="block truncate font-jakarta text-xs text-gray-500 dark:text-gray-400">{t.tagline}</span>
+                      </span>
+                      {Number(t.avgRating) > 0 && (
+                        <span className="flex shrink-0 items-center gap-0.5 font-jakarta text-xs font-semibold text-gray-700 dark:text-gray-300">
+                          <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" aria-hidden />{Number(t.avgRating).toFixed(1)}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {tool.categorySlug && (
+                <Link href={`/tools/all?category=${tool.categorySlug}`} className="mt-2 inline-flex items-center gap-1 font-jakarta text-[13px] font-semibold text-gray-900 dark:text-white hover:underline">
+                  All {tool.categoryName} tools <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              )}
+            </div>
+          )}
 
           {/* Built by Startup */}
           {tool.startupId && tool.startupName && (
@@ -711,7 +739,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                   {tool.startupLogoUrl ? (
                     <Image src={tool.startupLogoUrl} alt={tool.startupName} width={40} height={40} sizes="40px" className="w-full h-full object-cover" />
                   ) : (
-                    <span className="text-sm font-bold text-brand">{tool.startupName.charAt(0)}</span>
+                    <span className="text-sm font-bold text-brand"><CompanyMark /></span>
                   )}
                 </div>
                 <div>
@@ -729,8 +757,8 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           {/* Articles linked to or tagging this tool */}
           {stories.length > 0 && (
             <div className="card p-5 bg-gradient-to-br from-brand-50 to-brand-100/30 dark:from-brand-900/20 dark:to-gray-800 border-brand-100 dark:border-brand-900/50">
-              <h4 className="font-sora font-extrabold text-sm text-brand mb-4 flex items-center gap-2">
-                <Sparkles className="w-4 h-4" /> Featured in
+              <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-4 flex items-center gap-2">
+                <SectionIcon small><Newspaper /></SectionIcon> Featured in
               </h4>
               <div className="space-y-4">
                 {stories.map((story: any) => (
@@ -749,14 +777,10 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         </aside>
       </div>
 
-      {/* Similar Tools Carousel — full width below main content */}
+      {/* The bar that keeps "Visit site" in reach on phones */}
+      <BrowseSignupPrompt kind="tool" />
       <ToolStickyCta toolId={tool.id} name={tool.name} logoUrl={tool.logoUrl || null} rating={tool.avgRating != null ? Number(tool.avgRating) : null} anchorId="tool-actions" />
 
-      <SimilarToolsCarousel
-        tools={moreTools}
-        categoryName={tool.categoryName || undefined}
-        categorySlug={tool.categorySlug || undefined}
-      />
     </div>
   );
 }

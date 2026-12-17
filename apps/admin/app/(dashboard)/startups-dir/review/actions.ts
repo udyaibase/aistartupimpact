@@ -7,6 +7,7 @@ import { requireActionAuth } from '@/lib/api-auth';
 import { sectionRoles } from '@/lib/section-access';
 import { publicError } from '@/lib/public-error';
 import { refreshPublic } from '@/lib/refresh-public';
+import { wakeWebJobs } from '@/lib/cache-invalidate';
 import { decideStartupReview } from '@/lib/startup-review';
 import { notifyFounder } from '@/lib/founder-notify';
 import { checkStartupForAi, checkToolForAi } from '@/lib/startup-ai-check';
@@ -264,6 +265,7 @@ export async function holdFastApprovalAction(kind: 'startup' | 'tool', id: strin
     const data = { autoApproveHeld: hold, autoApproveAt: null };
     if (kind === 'startup') await prisma.startup.update({ where: { id }, data, select: { id: true } });
     else await prisma.aiTool.update({ where: { id }, data, select: { id: true } });
+    if (!hold) await wakeWebJobs('fast-approval'); // released: it can be scheduled again
     await logAuditEvent({ action: 'UPDATE', resourceType: kind === 'startup' ? 'STARTUP' : 'AI_TOOL', resourceId: id, after: { fastApproval: hold ? 'on hold' : 'released' } });
     return { success: true as const };
   } catch (e) {
@@ -325,6 +327,7 @@ export async function saveAutoApproveSettingsAction(raw: unknown) {
       before: { enabled: before.enabled, delayMinutes: before.delayMinutes, dailyCap: before.dailyCap, blockWords: before.blockWords.length },
       after: { enabled: next.enabled, delayMinutes: next.delayMinutes, dailyCap: next.dailyCap, blockWords: next.blockWords.length },
     });
+    await wakeWebJobs('fast-approval'); // switched on, or a shorter delay: the job should look again now
     return { success: true as const, settings: next };
   } catch (e) {
     return { success: false as const, error: publicError(e, "Couldn't save the settings. Try again.") };

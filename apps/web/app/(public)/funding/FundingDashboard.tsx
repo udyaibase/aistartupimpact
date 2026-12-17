@@ -1,8 +1,13 @@
 "use client";
 
+import { createPortal } from 'react-dom';
+import { stageTone } from '@/lib/funding/stage-tone';
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import React, { useState, useMemo, useEffect } from 'react';
-import { IndianRupee, MapPin, Building2, Calendar, TrendingUp, Users, Map as MapIcon, Lock, Download, ArrowRight } from 'lucide-react';
+import { MapPin, Building2, Map as MapIcon } from 'lucide-react';
 import { useUser } from '@/components/UserProvider';
+import { SignupCard } from '@/components/auth/BrowseSignupPrompt';
+import { FUNDING_SIGNUP_LINES } from './FundingSignupNudge';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
 import { standardizeCityName } from '@udyaibase/utils/src/cities';
@@ -41,10 +46,18 @@ const TOOLTIP_STYLE = {
 };
 
 export default function FundingDashboard({ data: allRounds }: { data: FundingRound[] }) {
-  const { user, signIn } = useUser();
+  const { user } = useUser();
   // India-first: Indian startups by default, everything with the Global switch. Kept in the URL (?scope=global)
   // so a view can be shared; read after load so the cached page stays the same for everyone.
   const [scope, setScope] = useState<Scope>('india');
+  // The hero in the page leaves an empty holder for the India / Global switch; it exists once the page is in the browser.
+  const [tabsHolder, setTabsHolder] = useState<HTMLElement | null>(null);
+  useEffect(() => { setTabsHolder(document.getElementById('funding-scope-tabs')); }, []);
+  // The short note beside "Last updated" in the hero says which startups the numbers cover.
+  useEffect(() => {
+    const note = document.getElementById('funding-scope-note');
+    if (note) note.textContent = scope === 'india' ? 'Startups headquartered in India' : 'All AI startups we track, including Indian-founded startups based abroad';
+  }, [scope]);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('scope') === 'global') setScope('global');
   }, []);
@@ -74,6 +87,8 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
   const [filterAmountMin, setFilterAmountMin] = useState(0);
   const [filterAmountMax, setFilterAmountMax] = useState(Infinity);
   const [visibleRows, setVisibleRows] = useState(20);
+  // The popup card that asks a signed-out reader to sign up, opened from "See all rounds" under the table.
+  const [askSignup, setAskSignup] = useState(false);
   const ROWS_PER_PAGE = 20;
 
   // Format amount — prefer USD (more accurate for 2026 rounds), fallback to INR
@@ -133,16 +148,6 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
     };
   }, [data]);
 
-  // Calculate deal count growth YoY
-  const dealCountGrowth = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const currentYearDeals = data.filter(d => new Date(d.announcedAt).getFullYear() === currentYear).length;
-    const lastYearDeals = data.filter(d => new Date(d.announcedAt).getFullYear() === currentYear - 1).length;
-    
-    if (lastYearDeals === 0) return null;
-    return ((currentYearDeals - lastYearDeals) / lastYearDeals * 100).toFixed(0);
-  }, [data]);
-
   // Compute Total Capital Raised
   const totalRaisedUsd = useMemo(() => {
     return data.reduce((acc, curr) => acc + (Number(curr.amountUsd || 0) / 100), 0);
@@ -151,19 +156,6 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
   const totalDisplay = totalRaisedUsd >= 1e9
     ? `$${(totalRaisedUsd / 1e9).toFixed(1)}B`
     : `$${(totalRaisedUsd / 1e6).toFixed(0)}M`;
-
-  // Calculate YoY growth
-  const yoyGrowth = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const currentYearData = data.filter(d => new Date(d.announcedAt).getFullYear() === currentYear);
-    const lastYearData = data.filter(d => new Date(d.announcedAt).getFullYear() === currentYear - 1);
-    
-    const currentTotal = currentYearData.reduce((acc, curr) => acc + (Number(curr.amountUsd || 0) / 100), 0);
-    const lastTotal = lastYearData.reduce((acc, curr) => acc + (Number(curr.amountUsd || 0) / 100), 0);
-    
-    if (lastTotal === 0) return null;
-    return ((currentTotal - lastTotal) / lastTotal * 100).toFixed(0);
-  }, [data]);
 
   // Use real category from database, fallback to 'Other AI'
   const getSector = (startupName: string, row?: FundingRound) => {
@@ -223,19 +215,29 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
   }, [data, filterStage, filterYear, filterInvestor, filterSector, filterCity, filterAmountMin, filterAmountMax]);
 
   // Chart Data: Deal Size Distribution
+  // Rounds and money per stage, early to late. Round types arrive as "PRE_SERIES_A" or "Series A", so
+  // underscores and dashes are read as spaces before matching (without that, every Series round fell into "Other").
   const stageData = useMemo(() => {
-    const map = new Map<string, number>();
+    const order = ['Seed', 'Series A', 'Series B', 'Late Stage', 'Other'];
+    const map = new Map<string, { value: number; amount: number }>();
     data.forEach(d => {
       let stage = 'Other';
-      const lr = d.roundType.toLowerCase();
-      if (lr.includes('seed')) stage = 'Seed';
+      const lr = d.roundType.toLowerCase().replace(/[_-]+/g, ' ');
+      if (lr.includes('seed') || lr.includes('angel')) stage = 'Seed';
       else if (lr.includes('series a')) stage = 'Series A';
       else if (lr.includes('series b')) stage = 'Series B';
-      else if (lr.includes('series c') || lr.includes('series d')) stage = 'Late Stage';
-      map.set(stage, (map.get(stage) || 0) + 1);
+      else if (lr.includes('series') || lr.includes('growth') || lr.includes('late')) stage = 'Late Stage';
+      const cur = map.get(stage) || { value: 0, amount: 0 };
+      map.set(stage, { value: cur.value + 1, amount: cur.amount + Number(d.amountUsd || 0) / 100 });
     });
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value })).filter(v => v.value > 0);
+    return order.filter((name) => map.has(name)).map((name) => ({ name, ...map.get(name)! }));
   }, [data]);
+  const stageTotal = stageData.reduce((n, e) => n + e.value, 0);
+  const topStage = stageData.reduce<{ name: string; value: number; amount: number } | null>((best, e) => (!best || e.value > best.value ? e : best), null);
+  const shortUsd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n > 0 ? `$${Math.round(n / 1e3)}K` : '—');
+  // The bars in "Top sectors" and "Top cities": black for the leader, then lighter greys by rank (white first in
+  // dark mode). No colour, so the two lists read as one quiet pair.
+  const RANK_BAR = ['bg-gray-900 dark:bg-white', 'bg-gray-700 dark:bg-gray-300', 'bg-gray-500 dark:bg-gray-400', 'bg-gray-400 dark:bg-gray-500', 'bg-gray-300 dark:bg-gray-600'];
   const PIE_COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#6b7280'];
 
   // Sector Breakdown Analysis (using real category from database)
@@ -325,118 +327,68 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
 
   return (
     <div className="space-y-4 sm:space-y-8">
-      {/* India / Global switch */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div role="tablist" aria-label="Funding data scope" className="inline-flex self-center sm:self-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-1 shadow-sm">
-          {([['india', `India · ${indiaCount}`], ['global', `Global · ${allRounds.length}`]] as const).map(([key, label]) => (
+      {/* India / Global switch. It is drawn into the holder in the page's hero (beside the title), and the short
+          note next to "Last updated" follows the choice. */}
+      {tabsHolder && createPortal(
+        <div role="tablist" aria-label="Funding data scope" className="inline-flex rounded-xl bg-gray-200/70 p-1 dark:bg-gray-800">
+          {([['india', 'India', indiaCount], ['global', 'Global', allRounds.length]] as const).map(([key, label, count]) => (
             <button
               key={key}
               role="tab"
               aria-selected={scope === key}
               onClick={() => changeScope(key)}
-              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold font-jakarta transition-colors ${scope === key ? 'bg-brand text-white shadow' : 'text-gray-600 dark:text-gray-300 hover:text-navy dark:hover:text-white'}`}
+              className={`h-10 rounded-[9px] px-[18px] text-sm font-jakarta transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${scope === key
+                ? 'bg-white font-bold text-navy shadow-[0_1px_3px_rgba(11,15,25,0.12)] dark:bg-gray-950 dark:text-white'
+                : 'font-semibold text-gray-600 hover:text-navy dark:text-gray-300 dark:hover:text-white'}`}
             >
-              {label}
+              {label} <span className="font-semibold text-gray-500 dark:text-gray-400">{count}</span>
             </button>
           ))}
+        </div>,
+        tabsHolder,
+      )}
+
+      {/* Key figures: one card, four cells, the largest round in the dark cell */}
+      <section aria-label="Key figures" className="grid grid-cols-2 overflow-hidden rounded-[20px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:grid-cols-4">
+        {[
+          { label: 'Total capital raised', value: `${totalDisplay}+`, note: `Across ${data.length} tracked ${data.length === 1 ? 'deal' : 'deals'}` },
+          { label: `Raised in ${new Date().getFullYear()}`, value: `${ytdStats.display}+`, note: `${ytdStats.deals} ${ytdStats.deals === 1 ? 'deal' : 'deals'}, ${ytdStats.label}` },
+          { label: 'AI-only deals tracked', value: String(data.length), note: 'Funding rounds on record' },
+        ].map((x, i) => (
+          <div key={x.label} className={`flex min-w-0 flex-col gap-1.5 border-gray-100 p-4 dark:border-gray-800 sm:gap-2 sm:p-6 ${i % 2 === 0 ? 'border-r' : 'lg:border-r'} ${i < 2 ? 'border-b lg:border-b-0' : ''}`}>
+            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 font-jakarta sm:text-[13px]">{x.label}</span>
+            <span className="font-sora text-2xl font-extrabold leading-none tracking-[-0.03em] text-navy dark:text-white sm:text-4xl">{x.value}</span>
+            <span className="truncate text-xs text-gray-500 dark:text-gray-400 font-jakarta sm:text-[13px]">{x.note}</span>
+          </div>
+        ))}
+        <div className="flex min-w-0 flex-col gap-1.5 bg-[#0B0F19] p-4 text-white dark:bg-gray-800 sm:gap-2 sm:p-6">
+          <span className="text-xs font-semibold text-gray-300 font-jakarta sm:text-[13px]">Largest round</span>
+          <span className="font-sora text-2xl font-extrabold leading-none tracking-[-0.03em] sm:text-4xl">{largestRound ? largestRound.amount : '—'}</span>
+          <span className="truncate text-xs text-gray-300 font-jakarta sm:text-[13px]">{largestRound ? `${largestRound.startup} · ${largestRound.date}` : 'No rounds yet'}</span>
         </div>
-        <p className="text-center sm:text-left text-xs text-gray-500 dark:text-gray-400 font-jakarta">
-          {scope === 'india' ? 'Startups headquartered in India.' : 'All AI startups we track, including Indian-founded startups based abroad.'}
-        </p>
-      </div>
+      </section>
 
-      {/* Slim pointer; the full downloads block sits below the rounds table. */}
-      <a href="#funding-data" className="group -mt-2 sm:-mt-4 inline-flex items-center gap-1.5 text-xs sm:text-sm font-jakarta text-gray-600 dark:text-gray-300 hover:text-brand">
-        <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand" aria-hidden />
-        Get the data: <span className="font-semibold text-brand">free PDF snapshot or full Excel dataset</span>
-        <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brand transition-transform group-hover:translate-x-0.5" aria-hidden />
-      </a>
-
-      {/* Top Stats Cards - Redesigned with Trend Deltas */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        {/* Total Capital Raised */}
-        <div className="card p-3 sm:p-6 bg-gradient-to-br from-brand-50 to-white dark:from-brand-900/20 dark:to-gray-900">
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-jakarta font-semibold mb-1 sm:mb-3">
-            Total Capital Raised
-          </div>
-          <div className="font-sora font-extrabold text-lg sm:text-4xl text-navy dark:text-white mb-0.5 sm:mb-2">
-            {totalDisplay}+
-          </div>
-          {yoyGrowth && (
-            <div className={`text-xs sm:text-sm font-semibold ${Number(yoyGrowth) > 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {Number(yoyGrowth) > 0 ? '↑' : '↓'} {Math.abs(Number(yoyGrowth))}% vs {new Date().getFullYear() - 1}
-            </div>
-          )}
-        </div>
-
-        {/* Total Deals */}
-        <div className="card p-3 sm:p-6">
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-jakarta font-semibold mb-1 sm:mb-3">
-            AI-only deals tracked
-          </div>
-          <div className="font-sora font-extrabold text-lg sm:text-4xl text-navy dark:text-white mb-0.5 sm:mb-2">
-            {data.length}
-          </div>
-          {dealCountGrowth && (
-            <div className={`text-xs sm:text-sm font-semibold ${Number(dealCountGrowth) > 0 ? 'text-green-600' : 'text-red-600'}`}>
-              {Number(dealCountGrowth) > 0 ? '↑' : '↓'} {Math.abs(Number(dealCountGrowth))}% YoY
-            </div>
-          )}
-          {!dealCountGrowth && (
-            <div className="text-xs sm:text-sm text-gray-500">
-              <a href="/submit-tool" className="text-brand hover:underline font-medium">Submit yours →</a>
-            </div>
-          )}
-        </div>
-
-        {/* Largest Single Round */}
-        {largestRound && (
-          <div className="card p-3 sm:p-6 bg-gradient-to-br from-green-50 to-white dark:from-green-900/20 dark:to-gray-900">
-            <div className="text-xs uppercase tracking-wide text-gray-500 font-jakarta font-semibold mb-1 sm:mb-3">
-              Largest Round
-            </div>
-            <div className="font-sora font-extrabold text-lg sm:text-4xl text-navy dark:text-white mb-0.5 sm:mb-2">
-              {largestRound.amount}
-            </div>
-            <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 truncate">
-              {largestRound.startup} · {largestRound.date}
-            </div>
-          </div>
-        )}
-
-        {/* YTD Period */}
-        <div className="card p-3 sm:p-6">
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-jakarta font-semibold mb-1 sm:mb-3">
-            {ytdStats.label}
-          </div>
-          <div className="font-sora font-extrabold text-lg sm:text-4xl text-navy dark:text-white mb-0.5 sm:mb-2">
-            {ytdStats.display}+
-          </div>
-          <div className="text-xs sm:text-sm text-gray-500">
-            {ytdStats.deals} deals · Updated daily
-          </div>
-        </div>
-      </div>
-
+      {/* Sectors and cities side by side, the top five of each: the full breakdown is in the rounds table filters. */}
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
       {/* Sector Breakdown */}
-      <div className="card p-4 sm:p-6">
+      <div className="rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 p-4 sm:p-6">
         <div className="flex items-center gap-2 sm:gap-3 mb-3 sm:mb-6">
-          <Building2 className="w-4 h-4 sm:w-5 sm:h-5 text-brand" />
-          <h2 className="section-title">AI startup funding by sector {where}</h2>
+          <Building2 className="w-4 h-4 sm:w-5 sm:h-5 text-gray-900 dark:text-white" aria-hidden />
+          <h2 className="section-title !font-extrabold tracking-[-0.01em] sm:!text-[19px]">Top sectors {where}</h2>
         </div>
         <div className="space-y-2.5 sm:space-y-3">
-          {sectorData.map((sector, idx) => {
+          {sectorData.slice(0, 5).map((sector, idx) => {
             const maxAmount = sectorData[0]?.amount || 1;
             const percentage = (sector.amount / maxAmount) * 100;
             return (
               <div key={sector.name}>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">{sector.name}</span>
-                  <span className="text-xs text-gray-500">{sector.count} deals • ${(sector.amount / 1e6).toFixed(1)}M</span>
+                  <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">{sector.name}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{sector.count} deals • <span className="font-semibold text-gray-900 dark:text-white tabular-nums">${(sector.amount / 1e6).toFixed(1)}M</span></span>
                 </div>
                 <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2 sm:h-2.5">
                   <div
-                    className="bg-brand h-2 sm:h-2.5 rounded-full transition-all duration-500"
+                    className={`${RANK_BAR[idx] ?? RANK_BAR[4]} h-2 sm:h-2.5 rounded-full transition-all duration-500`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
@@ -449,27 +401,27 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
 
 
       {/* City Distribution */}
-      <div className="card p-4 sm:p-6">
+      <div className="rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 p-4 sm:p-6">
         <div className="flex items-center gap-2 sm:gap-3 mb-3 sm:mb-6">
-          <MapIcon className="w-4 h-4 sm:w-5 sm:h-5 text-brand" />
-          <h2 className="section-title">AI startup funding by city {scope === 'india' ? 'in India' : ''}</h2>
+          <MapIcon className="w-4 h-4 sm:w-5 sm:h-5 text-gray-900 dark:text-white" aria-hidden />
+          <h2 className="section-title !font-extrabold tracking-[-0.01em] sm:!text-[19px]">Top cities {scope === 'india' ? 'in India' : ''}</h2>
         </div>
         <div className="space-y-2.5 sm:space-y-3">
-          {cityData.slice(0, 10).map((city, idx) => {
+          {cityData.slice(0, 5).map((city, idx) => {
             const maxAmount = cityData[0]?.amount || 1;
             const percentage = (city.amount / maxAmount) * 100;
             return (
               <div key={city.name}>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1.5 sm:gap-2">
-                    <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-brand" />
-                    <span className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300">{city.name}</span>
+                    <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-gray-400 dark:text-gray-500" aria-hidden />
+                    <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white">{city.name}</span>
                   </div>
-                  <span className="text-xs text-gray-500">{city.count} startups • ${(city.amount / 1e6).toFixed(1)}M</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{city.count} startups • <span className="font-semibold text-gray-900 dark:text-white tabular-nums">${(city.amount / 1e6).toFixed(1)}M</span></span>
                 </div>
-                <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 sm:h-2">
+                <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2 sm:h-2.5">
                   <div
-                    className="bg-gradient-to-r from-green-500 to-emerald-500 h-1.5 sm:h-2 rounded-full transition-all duration-500"
+                    className={`${RANK_BAR[idx] ?? RANK_BAR[4]} h-2 sm:h-2.5 rounded-full transition-all duration-500`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
@@ -479,10 +431,12 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
         </div>
       </div>
 
+      </div>
+
       {/* Embedded Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8">
-        <div className="card p-4 sm:p-6 lg:col-span-2">
-          <h2 className="section-title mb-3 sm:mb-6">AI funding trends {where} (last 12 months)</h2>
+        <div className="rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 p-4 sm:p-6 lg:col-span-2">
+          <h2 className="section-title !font-extrabold tracking-[-0.01em] sm:!text-[19px] mb-3 sm:mb-6">AI funding trends {where} (last 12 months)</h2>
           <div className="h-48 sm:h-80 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 5, left: 0, bottom: 0 }}>
@@ -500,55 +454,65 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
           </div>
         </div>
 
-        <div className="card p-4 sm:p-6 lg:self-start">
-          <h2 className="section-title mb-3 sm:mb-6 lg:mb-2">AI funding rounds by stage</h2>
-          <div className="h-60 sm:h-72 lg:h-60 w-full flex flex-col items-center justify-center">
+        <div className="rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 p-4 sm:p-6 flex flex-col">
+          <h2 className="section-title !font-extrabold tracking-[-0.01em] sm:!text-[19px]">AI funding rounds by stage</h2>
+          {topStage && (
+            <p className="mt-1 text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">
+              Most rounds are <span className="font-semibold text-navy dark:text-white">{topStage.name}</span>: {topStage.value} of {stageTotal}
+            </p>
+          )}
+          {/* The ring, with the total number of rounds in its centre */}
+          <div className="relative mt-2 h-44 w-full sm:h-48 lg:h-auto lg:min-h-[11rem] lg:flex-1">
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 20, right: 24, bottom: 20, left: 24 }}>
-                <Pie 
-                  data={stageData} 
-                  cx="50%" 
-                  cy="50%" 
-                  innerRadius={50} 
-                  outerRadius={70} 
-                  paddingAngle={4} 
+              <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+                <Pie
+                  data={stageData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={54}
+                  outerRadius={74}
+                  paddingAngle={stageData.length > 1 ? 3 : 0}
                   stroke="none"
                   dataKey="value"
-                  label={({ name, percent }) => percent ? `${(percent * 100).toFixed(0)}%` : ''}
-                  labelLine={false}
                 >
                   {stageData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} stroke="none" />
                   ))}
                 </Pie>
-                <Tooltip 
-                  {...TOOLTIP_STYLE} 
+                <Tooltip
+                  {...TOOLTIP_STYLE}
                   formatter={(value: any, name: any, props: any) => {
-                    const total = stageData.reduce((sum, entry) => sum + entry.value, 0);
-                    const percent = ((value / total) * 100).toFixed(1);
+                    const percent = stageTotal ? ((value / stageTotal) * 100).toFixed(1) : '0';
                     return [`${value} deals (${percent}%)`, props.payload.name];
-                  }} 
+                  }}
                 />
               </PieChart>
             </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-sora text-2xl font-extrabold leading-none tracking-[-0.02em] text-navy dark:text-white">{stageTotal}</span>
+              <span className="mt-1 text-xs text-gray-500 dark:text-gray-400 font-jakarta">{stageTotal === 1 ? 'round' : 'rounds'}</span>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-3 sm:gap-x-4 gap-y-1.5 sm:gap-y-2 justify-center mt-2 sm:mt-4 lg:mt-1">
+          {/* One row per stage: colour, name, rounds, share and money raised */}
+          <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800 font-jakarta">
             {stageData.map((entry, index) => {
-              const total = stageData.reduce((sum, e) => sum + e.value, 0);
-              const percent = ((entry.value / total) * 100).toFixed(0);
+              const percent = stageTotal ? Math.round((entry.value / stageTotal) * 100) : 0;
               return (
-                <div key={entry.name} className="flex items-center gap-1 sm:gap-1.5 text-xs text-gray-500 font-jakarta whitespace-nowrap">
-                  <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
-                  {entry.name} <span className="text-gray-400 font-medium">({entry.value} • {percent}%)</span>
-                </div>
+                <li key={entry.name} className="flex items-center gap-2.5 py-2 text-[13px]">
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-navy dark:text-white">{entry.name}</span>
+                  <span className="shrink-0 tabular-nums text-gray-500 dark:text-gray-400">{entry.value} {entry.value === 1 ? 'round' : 'rounds'}</span>
+                  <span className="w-9 shrink-0 text-right tabular-nums text-gray-500 dark:text-gray-400">{percent}%</span>
+                  <span className="w-14 shrink-0 text-right font-bold tabular-nums text-navy dark:text-white">{shortUsd(entry.amount)}</span>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       </div>
 
       {/* Filterable Table */}
-      <div className="card overflow-hidden">
+      <div id="funding-rounds-table" className="scroll-mt-28 rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
 
 
 
@@ -659,7 +623,7 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
                           <img src={row.startupLogoUrl} alt={`${row.startupName} logo`} className="w-6 h-6 sm:w-8 sm:h-8 rounded-md sm:rounded-lg object-contain bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 flex-shrink-0" />
                         ) : (
                           <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-md sm:rounded-lg bg-brand/10 flex items-center justify-center flex-shrink-0">
-                            <span className="text-xs font-bold text-brand">{row.startupName?.charAt(0)}</span>
+                            <span className="text-xs font-bold text-brand"><CompanyMark /></span>
                           </div>
                         )}
                         <div className="min-w-0">
@@ -684,9 +648,9 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
                     </td>
                     <td className="px-2 sm:px-6 py-3 sm:py-4">
                       {row.slug ? (
-                        <a href={`/funding/${row.slug}`} title={`${row.startupName} ${roundLabel(row.roundType)} details`} className="text-xs font-semibold bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full whitespace-nowrap hover:underline">{roundLabel(row.roundType)}</a>
+                        <a href={`/funding/${row.slug}`} title={`${row.startupName} ${roundLabel(row.roundType)} details`} className={`text-xs font-bold ${stageTone(row.roundType)} px-2 py-0.5 rounded-full whitespace-nowrap hover:underline`}>{roundLabel(row.roundType)}</a>
                       ) : (
-                        <span className="text-xs font-semibold bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 px-2 py-0.5 rounded-full whitespace-nowrap">{roundLabel(row.roundType)}</span>
+                        <span className={`text-xs font-bold ${stageTone(row.roundType)} px-2 py-0.5 rounded-full whitespace-nowrap`}>{roundLabel(row.roundType)}</span>
                       )}
                     </td>
                     <td className="px-2 sm:px-6 py-3 sm:py-4">
@@ -695,7 +659,7 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
                       </span>
                     </td>
                     <td className="px-6 py-4 hidden xl:table-cell">
-                      <span className="text-xs font-semibold bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 px-2 py-0.5 rounded-full whitespace-nowrap">
+                      <span className="text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full whitespace-nowrap">
                         {sector}
                       </span>
                     </td>
@@ -735,46 +699,35 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
             </tbody>
           </table>
 
-          {/* Gradient fade on last visible rows for non-authenticated users */}
-          {!user && filteredData.length > FREE_ROWS_LIMIT && (
-            <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white via-white/80 to-transparent dark:from-gray-900 dark:via-gray-900/80 dark:to-transparent" />
-          )}
         </div>
         {filteredData.length === 0 && (
           <div className="p-8 text-center text-gray-500 text-sm">No funding rounds matched your filters.</div>
         )}
 
-        {/* Sign-in CTA for non-authenticated users */}
+        {/* Signed out: the first rows, then one plain row that asks for the rest. It opens the same popup card the
+            tool and startup pages use ("Sign up to view unlimited ..."); nothing else on the page asks for sign-in. */}
         {!user && filteredData.length > FREE_ROWS_LIMIT && (
-          <div className="border-t border-gray-100 dark:border-gray-800 bg-gradient-to-b from-gray-50/80 to-white dark:from-gray-800/40 dark:to-gray-900 px-3 sm:px-6 py-4 sm:py-10 text-center">
-            <div className="max-w-md mx-auto">
-              <div className="w-8 h-8 sm:w-14 sm:h-14 bg-brand/10 rounded-full flex items-center justify-center mx-auto mb-2 sm:mb-4">
-                <Lock className="w-3.5 h-3.5 sm:w-6 sm:h-6 text-brand" />
-              </div>
-              <h3 className="font-sora font-bold text-sm sm:text-lg text-navy dark:text-white mb-1 sm:mb-2">
-                Sign in to see all {filteredData.length} rounds
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-3 sm:mb-6 font-jakarta leading-relaxed">
-                Unlock the full funding table with filters, investor details, and trend signals.
-              </p>
-              <button
-                onClick={() => signIn('/funding')}
-                className="inline-flex items-center justify-center bg-brand hover:bg-brand-600 text-white font-bold font-jakarta rounded-lg sm:rounded-xl transition-all px-4 sm:px-10 py-1.5 sm:py-3 text-xs sm:text-sm mb-2 sm:mb-4"
-              >
-                Sign In — It&apos;s Free
-              </button>
-              <p className="text-xs text-gray-400 dark:text-gray-500 font-jakarta">
-                No credit card · Google sign-in · 5 seconds
-              </p>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAskSignup(true)}
+            className="w-full min-h-[44px] py-3 text-sm font-semibold text-brand bg-gray-50 dark:bg-gray-800/40 hover:text-brand-600 transition-colors font-jakarta border-t border-gray-100 dark:border-gray-800"
+          >
+            See all {filteredData.length} rounds
+          </button>
+        )}
+        {askSignup && !user && (
+          <SignupCard
+            things="funding rounds"
+            lines={FUNDING_SIGNUP_LINES}
+            onClose={() => setAskSignup(false)}
+          />
         )}
 
         {/* See More */}
         {user && visibleRows < filteredData.length && (
           <button
             onClick={() => setVisibleRows(v => v + ROWS_PER_PAGE)}
-            className="w-full py-3 text-sm font-semibold text-brand bg-gradient-to-t from-gray-50 to-white dark:from-gray-800/50 dark:to-gray-900 hover:text-brand-600 transition-colors font-jakarta border-t border-gray-100 dark:border-gray-800"
+            className="w-full py-3 text-sm font-semibold text-brand bg-gray-50 dark:bg-gray-800/40 hover:text-brand-600 transition-colors font-jakarta border-t border-gray-100 dark:border-gray-800"
           >
             See more · {filteredData.length - visibleRows} remaining
           </button>
@@ -784,77 +737,62 @@ export default function FundingDashboard({ data: allRounds }: { data: FundingRou
       {/* Downloads after the data: people want the file once they've seen what's in it. */}
       <FundingDownloads />
 
-      {/* Most Active Investors in Indian AI */}
+      {/* Most active investors: one plain card, four columns split by thin lines. No boxes inside boxes. */}
       {topInvestors.length > 0 && (
-      <div className="card p-4 sm:p-8">
-        <h2 className="font-sora font-bold text-sm sm:text-2xl mb-3 sm:mb-8 text-navy dark:text-white">
-          Most active investors in {scope === 'india' ? 'Indian ' : ''}AI startups ({new Date().getFullYear()})
-        </h2>
+      <section aria-labelledby="funding-investors" className="rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+        <div className="p-4 sm:p-6">
+          <h2 id="funding-investors" className="font-sora text-[17px] font-extrabold leading-tight tracking-[-0.01em] text-navy dark:text-white sm:text-lg">
+            Most active investors in {scope === 'india' ? 'Indian ' : ''}AI startups ({new Date().getFullYear()})
+          </h2>
+          <p className="mt-1 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta sm:text-sm">Ranked by the number of rounds they led.</p>
+        </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-6">
-          {topInvestors.slice(0, 8).map((investor, idx) => {
-            // Get portfolio companies and their deal info for this investor
+        <ol className="grid grid-cols-2 border-t border-gray-100 dark:border-gray-800 lg:grid-cols-4">
+          {topInvestors.slice(0, 4).map((investor, idx) => {
+            // The investor's two largest rounds
             const investorDeals = data
               .filter(d => d.leadInvestors?.includes(investor.name))
               .sort((a, b) => getAmountForSort(b) - getAmountForSort(a))
               .slice(0, 2);
-            
-            // Format total amount for display
             const totalAmount = investor.totalAmount;
-            const displayAmount = totalAmount >= 1e9 
-              ? `$${(totalAmount / 1e9).toFixed(1)}B` 
-              : totalAmount >= 1e6 
+            const displayAmount = totalAmount >= 1e9
+              ? `$${(totalAmount / 1e9).toFixed(1)}B`
+              : totalAmount >= 1e6
                 ? `$${Math.round(totalAmount / 1e6)}M`
                 : `$${Math.round(totalAmount / 1e3)}K`;
-            
-            return (
-              <div key={investor.name} className="bg-gray-50 dark:bg-gray-800/50 rounded-lg sm:rounded-xl p-3 sm:p-6 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors border border-gray-200 dark:border-gray-700">
-                <div className="mb-2 sm:mb-4">
-                  <h3 className="font-sora font-bold text-sm sm:text-lg leading-snug text-navy dark:text-white mb-1 sm:mb-2 line-clamp-2">
-                    {investor.name}
-                  </h3>
-                  <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-0.5 sm:mb-1">
-                    <span className="font-semibold text-brand">{investor.deals}</span> AI deals
-                  </div>
-                  {totalAmount >= 1e6 && (
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {displayAmount} total
-                    </div>
-                  )}
-                </div>
 
-                <div className="mb-2 sm:mb-4 hidden sm:block">
-                  <div className="space-y-1.5">
-                    {investorDeals.length > 0 ? (
-                      investorDeals.map((deal, dealIdx) => (
-                        <div key={dealIdx} className="text-sm">
-                          <div className="font-medium text-gray-700 dark:text-gray-300">
-                            {deal.startupName}
-                          </div>
-                          <div className="text-xs text-gray-500 dark:text-gray-400">
-                            {deal.roundType} · {formatAmount(deal)}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        Portfolio companies
-                      </div>
-                    )}
-                  </div>
-                </div>
+            return (
+              <li key={investor.name} className={`flex min-w-0 flex-col border-gray-100 p-4 dark:border-gray-800 sm:p-6 ${idx % 2 === 0 ? 'border-r' : 'lg:border-r'} ${idx === 3 ? 'lg:border-r-0' : ''} ${idx < 2 ? 'border-b lg:border-b-0' : ''}`}>
+                <span className="text-xs font-semibold tabular-nums text-gray-400 dark:text-gray-500 font-jakarta">{String(idx + 1).padStart(2, '0')}</span>
+                <h3 className="mt-1.5 font-sora text-[15px] font-bold leading-snug text-navy dark:text-white line-clamp-2">{investor.name}</h3>
+                <p className="mt-1 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">
+                  <span className="font-bold tabular-nums text-navy dark:text-white">{investor.deals}</span> {investor.deals === 1 ? 'deal' : 'deals'}
+                  {totalAmount >= 1e6 && <> · {displayAmount} total</>}
+                </p>
+
+                {investorDeals.length > 0 && (
+                  <ul className="mt-4 hidden divide-y divide-gray-100 text-[13px] dark:divide-gray-800 font-jakarta sm:block">
+                    {investorDeals.map((deal, dealIdx) => (
+                      <li key={dealIdx} className="py-2">
+                        <span className="block truncate font-semibold text-navy dark:text-white">{deal.startupName}</span>
+                        <span className="block truncate text-xs text-gray-500 dark:text-gray-400">{roundLabel(deal.roundType)} · {formatAmount(deal)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 <button
-                  onClick={() => setFilterInvestor(investor.name)}
-                  className="text-xs sm:text-sm font-semibold text-brand hover:text-brand-600 transition-colors flex items-center gap-1 w-full justify-center py-1.5 sm:py-2 px-2 sm:px-3 rounded-md sm:rounded-lg border border-brand/20 hover:border-brand/40 hover:bg-brand/5"
+                  type="button"
+                  onClick={() => { setFilterInvestor(investor.name); document.getElementById('funding-rounds-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                  className="mt-auto inline-flex min-h-[44px] items-center self-start pt-3 text-[13px] font-bold text-navy underline decoration-gray-300 underline-offset-4 transition-colors hover:decoration-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:text-white dark:decoration-gray-600 dark:hover:decoration-white sm:min-h-0"
                 >
-                  View deals →
+                  View deals
                 </button>
-              </div>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ol>
+      </section>
       )}
     </div>
   );

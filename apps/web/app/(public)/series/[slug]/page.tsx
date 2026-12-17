@@ -60,7 +60,7 @@ function EventRow({ e, muted }: { e: Row; muted?: boolean }) {
   return (
     <li>
       <Link href={`/events/${e.slug}`} className="flex gap-4 p-3 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors">
-        <div className="w-24 h-16 sm:w-32 sm:h-20 shrink-0 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
+        <div className="w-24 sm:w-32 aspect-[16/9] self-start shrink-0 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {e.coverImageUrl && <img src={e.coverImageUrl} alt="" loading="lazy" className={`w-full h-full object-cover ${muted ? 'opacity-80' : ''}`} />}
         </div>

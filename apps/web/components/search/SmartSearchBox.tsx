@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -182,7 +183,7 @@ export default function SmartSearchBox({
                         {s.logoUrl ? (
                           <Image src={s.logoUrl} alt="" width={28} height={28} className="w-7 h-7 object-contain" />
                         ) : (
-                          <span className="text-xs font-bold text-brand">{s.title.charAt(0)}</span>
+                          <span className="text-xs font-bold text-brand"><CompanyMark /></span>
                         )}
                       </span>
                       <span className="flex-1 min-w-0">

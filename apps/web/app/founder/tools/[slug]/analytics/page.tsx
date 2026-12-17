@@ -1,3 +1,4 @@
+import { ADVERTISE_OPEN } from '@/lib/advertise-open';
 import { requireFounderAuth } from '@/lib/founder-auth';
 import { roleForOwner } from '@/lib/founder/access';
 import { prisma } from '@udyaibase/database';
@@ -191,7 +192,7 @@ export default async function ToolAnalyticsPage(props: { params: Promise<{ slug:
       </div>
 
       {/* Upgrade CTA */}
-      {tool.listingTier === 'FREE' && totalClicks > 0 && (
+      {ADVERTISE_OPEN && tool.listingTier === 'FREE' && totalClicks > 0 && (
         <div className="bg-gradient-to-r from-brand/5 to-purple-50 dark:from-brand/10 dark:to-purple-900/10 border border-brand/20 rounded-xl p-6">
           <div className="flex items-start justify-between">
             <div>

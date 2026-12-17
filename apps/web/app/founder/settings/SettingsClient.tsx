@@ -102,10 +102,10 @@ export default function SettingsClient() {
         </div>
         <div className="p-4 flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-white">Show me on my startup’s profile</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">Your name, role, bio, photo and links appear on your startup’s public profile. Turn this off to hide them.</p>
+            <p className="text-sm font-medium text-gray-900 dark:text-white">Show my profile publicly</p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">Your name, role, bio, photo and links appear on your startup’s page, on your stories and on your own founder page. Turn this off to hide them and take your founder page down.</p>
           </div>
-          <Toggle label="Show me on my startup’s profile" enabled={settings.publicProfile} onChange={(value) => handleToggle('publicProfile', value)} disabled={loading} />
+          <Toggle label="Show my profile publicly" enabled={settings.publicProfile} onChange={(value) => handleToggle('publicProfile', value)} disabled={loading} />
         </div>
       </div>
 

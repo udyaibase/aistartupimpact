@@ -1,3 +1,4 @@
+import { ADVERTISE_OPEN } from '@/lib/advertise-open';
 import { MetadataRoute } from 'next';
 import { getSeoConfig } from '@/lib/seo-config';
 
@@ -22,7 +23,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${domain}/hire/pricing`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${domain}/about`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${domain}/newsletter`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${domain}/advertise`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    ...(ADVERTISE_OPEN ? [{ url: `${domain}/advertise`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.5 }] : []),
+    { url: `${domain}/partner`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${domain}/feature-your-story`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${domain}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
     { url: `${domain}/privacy`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
     { url: `${domain}/terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },

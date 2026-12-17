@@ -13,6 +13,7 @@ import { requestCompanyReview } from '@/lib/employer/company-check';
 import { markStep } from '@/lib/employer/onboarding';
 import { closingPreview, notifyClosedJob } from '@/lib/employer/closing';
 import { employerApi } from '@/lib/employer/api-session';
+import { releasePublishLock, takePublishLock } from '@/lib/employer/publish-lock';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,7 +82,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   const willOpen = action === 'publish' || action === 'resume' || (action === 'renew' && listing.status === 'CLOSED');
 
   // Approval mode: a recruiter's first publish of a job goes to the owners instead (checked again below).
-  const needsOwner = action === 'publish' && !listing.publishedAt && employer.requireJobApproval && session.role === 'RECRUITER';
+  // Any action that would put a never-published job live counts, not only the Publish button: "resume" on a
+  // draft, or "close" then "renew", opened the job without asking the owners.
+  let locked = false;
+  const needsOwner = willOpen && listing.status !== 'OPEN' && !listing.publishedAt && employer.requireJobApproval && session.role === 'RECRUITER';
 
   if (willOpen && listing.status !== 'OPEN') {
     const gate = canPublish(employer, session.email);
@@ -101,8 +105,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         return NextResponse.json({ error: gate.reason, code: gate.code }, { status: 403 });
       }
     } else {
+      // Counting open jobs and opening this one must not overlap with another publish for the same workspace.
+      if (!needsOwner) {
+        if (!(await takePublishLock(session.id))) return NextResponse.json({ error: 'Another job is being published right now. Try again in a few seconds.' }, { status: 409 });
+        locked = true;
+      }
       const ready = await readyToPublish(session.id, listing, employer, gate);
       if (!ready.ok) {
+        if (locked) await releasePublishLock(session.id);
         const { ok: _ok, status, ...body } = ready;
         // Only someone who manages the account can change the plan; teammates are told to ask an owner.
         return NextResponse.json(body.upgradeTo ? { ...body, canUpgrade: can(session.role, 'account.manage') } : body, { status });
@@ -123,6 +133,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     return NextResponse.json({ success: true, status: listing.status, approval: 'requested' }, { status: 202 });
   }
 
+  try {
   switch (action) {
     case 'publish':
     case 'resume':
@@ -138,6 +149,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       if (body.notifyCandidates === true) after(() => notifyClosedJob(id, session.email).then(() => undefined).catch((e) => console.error('[jobs] closing emails', id, e instanceof Error ? e.message : e)));
       break;
     case 'renew': {
+      // A job that was never live has nothing to renew: it must go through Publish (which starts the listing properly).
+      if (listing.status === 'CLOSED' && !listing.publishedAt) return NextResponse.json({ error: 'This job was never published. Publish it instead.' }, { status: 400 });
       const from = listing.expiresAt && listing.expiresAt > now ? listing.expiresAt : now;
       const cap = now.getTime() + MAX_OPEN_DAYS * 86_400_000;
       if (from.getTime() + RENEW_DAYS * 86_400_000 > cap) {
@@ -147,6 +160,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       if (listing.status === 'CLOSED') await setListingStatus(id, 'OPEN');
       break;
     }
+  }
+  } finally {
+    if (locked) await releasePublishLock(session.id);
   }
 
   refreshPublished(listing.slug, employer.Startup?.slug ?? null);

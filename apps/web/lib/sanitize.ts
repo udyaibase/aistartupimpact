@@ -38,6 +38,9 @@ function sanitizeHtmlRaw(dirty: string): string {
  * text formatting and links only, no images, tables or classes. Links open in a new tab
  * with rel="noopener nofollow ugc".
  */
+/** A tag made with "@": /founders/<handle>, /startups/<slug> or /tools/<slug>, and nothing else in the address. */
+const INTERNAL_TAG = /^\/(founders|startups|tools)\/[a-z0-9-]{1,80}$/;
+
 const USER_HTML_OPTIONS: sanitizeHtmlLib.IOptions = {
   allowedTags: [
     'p', 'br', 'b', 'i', 'em', 'strong', 'u', 's', 'del',
@@ -52,10 +55,13 @@ const USER_HTML_OPTIONS: sanitizeHtmlLib.IOptions = {
   },
   allowedSchemes: ['http', 'https', 'mailto'],
   transformTags: {
-    'a': sanitizeHtmlLib.simpleTransform('a', {
-      rel: 'noopener nofollow ugc',
-      target: '_blank',
-    }),
+    // Every link a user writes opens in a new tab and isn't vouched for (nofollow ugc), except a tag: a link to a
+    // founder, startup or tool page on our own site, by path only, which is an ordinary internal link.
+    'a': (tagName, attribs) => {
+      const { rel: _rel, target: _target, ...rest } = attribs;
+      if (INTERNAL_TAG.test(attribs.href ?? '')) return { tagName, attribs: rest };
+      return { tagName, attribs: { ...rest, rel: 'noopener nofollow ugc', target: '_blank' } };
+    },
   },
 };
 

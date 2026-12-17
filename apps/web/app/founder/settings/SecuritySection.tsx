@@ -229,7 +229,7 @@ export default function SecuritySection() {
               onClick={() => setShowPasswordModal(true)}
               className="w-full text-left py-3 border-b border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors last:border-0"
             >
-              <p className="text-sm font-medium text-gray-900 dark:text-white">Change Password</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">Change password</p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Update your password</p>
             </button>
 
@@ -348,7 +348,7 @@ export default function SecuritySection() {
                 disabled={passwordLoading}
                 className="w-full px-6 py-2.5 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 text-sm font-medium rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {passwordLoading ? 'Changing Password...' : 'Change Password'}
+                {passwordLoading ? 'Changing password...' : 'Change password'}
               </button>
             </form>
           </div>

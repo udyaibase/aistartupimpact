@@ -2,6 +2,7 @@ import { prisma } from '@udyaibase/database';
 import { startupApprovalHtml, startupRejectionHtml } from '@udyaibase/utils';
 import { reviewStatusOf, validateReviewDecision, REVIEW_STATUS_LABEL, type ReviewAction } from '@udyaibase/utils/startup-review';
 import { calculateImpactScore } from '@/lib/impact-score';
+import { refreshImpactScores } from '@udyaibase/database/impact-score';
 import { sendEmailFireAndForget } from '@/lib/email-send';
 import { notifyFounder } from '@/lib/founder-notify';
 import { logAuditEvent } from '@/lib/audit-log';
@@ -58,6 +59,8 @@ export async function decideStartupReview(id: string, raw: unknown, admin: { ema
       },
       select: { id: true },
     });
+    // The score stored above only knows the basics; this adds verification, profile and activity.
+    await refreshImpactScores([id]);
     if (founder?.email) {
       sendEmailFireAndForget({ to: founder.email, subject: `Your startup "${s.name}" is now live on Udyaibase`, html: startupApprovalHtml(s.name, founder.name || 'there', s.slug), type: 'approval' });
     }

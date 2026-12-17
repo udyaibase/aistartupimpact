@@ -22,6 +22,16 @@ const nextConfig = {
       { protocol: 'https', hostname: 'media.udyaibase.com' },
     ],
   },
+  // The plain lists are built once and served from the cache. Only an address that carries a page number or a
+  // search is sent to the page that reads it; the address the visitor sees does not change.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: '/tools/all', has: [{ type: 'query', key: 'page', value: '(?<n>[0-9]{1,4})' }], destination: '/tools/all/p/:n' },
+        ...['q', 'city', 'topic', 'page'].map((key) => ({ source: '/founders', has: [{ type: 'query', key }], destination: '/founders/find' })),
+      ],
+    };
+  },
   async redirects() {
     return [
       { source: '/opinion', destination: '/opinions', permanent: true },
@@ -42,11 +52,11 @@ const nextConfig = {
     const isDev = process.env.NODE_ENV !== 'production';
     const csp = [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://www.googletagmanager.com https://www.google-analytics.com https://va.vercel-scripts.com https://challenges.cloudflare.com https://checkout.razorpay.com`,
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://www.googletagmanager.com https://www.google-analytics.com${isDev ? ' https://va.vercel-scripts.com' : ''} https://challenges.cloudflare.com https://checkout.razorpay.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://udyaibase.com https://media.udyaibase.com https://www.google-analytics.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com",
+      "connect-src 'self' https://udyaibase.com https://media.udyaibase.com https://www.google-analytics.com https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com",
       "frame-ancestors 'none'",
       // Sentry Session Replay compresses in a web worker created from a blob.
       "worker-src 'self' blob:",

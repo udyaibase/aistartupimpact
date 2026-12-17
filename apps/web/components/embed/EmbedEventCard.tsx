@@ -187,7 +187,7 @@ export default function EmbedEventCard({ event, layout, config, onOpen }: Props)
       style={{ borderRadius: "var(--r-card)", borderColor: "var(--card-border)", background: "var(--card-bg)", boxShadow: "var(--card-shadow)", opacity: muted ? 0.75 : 1 }}
     >
       {cover && (
-        <div className="relative shrink-0 w-full aspect-[16/9] sm:w-28 sm:h-[72px] sm:aspect-auto">
+        <div className="relative shrink-0 w-full aspect-[16/9] sm:w-32 sm:h-[72px] sm:aspect-auto">
           <img
             src={event.coverImageUrl!}
             alt={`${event.title} cover image`}

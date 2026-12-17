@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const events = await sql`
       SELECT slug, "updatedAt", "createdAt"
       FROM "Event"
-      WHERE "deletedAt" IS NULL AND status != 'CANCELLED'
+      WHERE "deletedAt" IS NULL AND status IN ('PUBLISHED', 'COMPLETED', 'POSTPONED') AND visibility = 'PUBLIC' AND "heldAt" IS NULL
       ORDER BY "createdAt" DESC
       LIMIT 1000
     `;

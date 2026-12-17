@@ -1,3 +1,4 @@
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { jsonLd as jsonLdHtml } from "@/lib/json-ld";
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -67,7 +68,7 @@ export default async function AuthorPage(props: { params: Promise<{ slug: string
       {/* Author Header */}
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mb-8 sm:mb-10 text-center sm:text-left">
         <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-brand/10 dark:bg-brand/20 flex items-center justify-center text-3xl text-brand font-bold font-sora shrink-0">
-          {author.name.charAt(0)}
+          <PersonMark />
         </div>
         <div>
           <h1 className="font-sora font-extrabold text-2xl sm:text-3xl text-navy dark:text-white">{author.name}</h1>

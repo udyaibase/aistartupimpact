@@ -2,6 +2,7 @@ import { prisma } from '@udyaibase/database';
 import { AI_CHECK_FEATURE, AI_CHECK_SCHEMA, aiCheckHasText, aiCheckMessages, parseAiCheck } from '@udyaibase/utils/startup-ai-check';
 import { AI_MODELS } from '@/lib/ops/ai-models';
 import { modelOptions, openaiChat } from '@/lib/ops/ai';
+import { wakeJobs } from '@/lib/ops/job-rest';
 
 /**
  * Run the automatic first look for one startup and save the label for the reviewer. Called after a founder
@@ -30,6 +31,7 @@ export async function runStartupAiCheck(startupId: string): Promise<boolean> {
       data: { aiCheckLabel: result.label, aiCheckReason: result.reason, aiCheckedAt: new Date(), aiCheckModel: model },
       select: { id: true },
     });
+    await wakeJobs('fast-approval'); // a new label may make it ready to schedule
     return true;
   } catch (err) {
     console.error('[startup-ai-check] skipped:', err instanceof Error ? err.message : 'unknown error');
@@ -62,6 +64,7 @@ export async function runToolAiCheck(toolId: string): Promise<boolean> {
       data: { aiCheckLabel: result.label, aiCheckReason: result.reason, aiCheckedAt: new Date(), aiCheckModel: model },
       select: { id: true },
     });
+    await wakeJobs('fast-approval'); // a new label may make it ready to schedule
     return true;
   } catch (err) {
     console.error('[tool-ai-check] skipped:', err instanceof Error ? err.message : 'unknown error');

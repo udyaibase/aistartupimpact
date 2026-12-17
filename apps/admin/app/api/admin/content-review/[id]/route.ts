@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@udyaibase/database";
 import { withPublicRefresh } from '@/lib/refresh-public';
 import { logAuditEvent } from '@/lib/audit-log';
+import { notifyTaggedFounders, syncArticleMentions } from '@/lib/article-mentions';
 
 async function putHandler(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -46,6 +47,17 @@ async function putHandler(request: NextRequest, props: { params: Promise<{ id: s
     }
 
     await prisma.article.update({ where: { id: params.id }, data: updateData });
+
+    // A founder story going live: record who and what it tags, and tell tagged founders (once). Never blocks approval.
+    if (action === "approve") {
+      try {
+        const saved = await prisma.article.findUnique({ where: { id: params.id }, select: { content: true } });
+        if (typeof saved?.content === "string") await syncArticleMentions(params.id, saved.content);
+        await notifyTaggedFounders(params.id);
+      } catch (e: any) {
+        console.error("[content-review] mention sync failed:", e?.message);
+      }
+    }
 
     if (article.startupId) {
       await prisma.contentActivityLog.create({

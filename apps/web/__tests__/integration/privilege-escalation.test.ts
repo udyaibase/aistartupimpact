@@ -29,6 +29,7 @@ vi.mock('jose', () => ({
 
 vi.mock('@/lib/founder-auth', () => ({
   getFounderSession: () => mockGetFounderSession(),
+  getFounderSessionAnyAccess: async () => { const s = await (mockGetFounderSession()); return s ? { ...s, accessProven: true } : s; },
   requireFounderAuth: () => {
     const s = mockGetFounderSession();
     if (!s) throw new Error('FOUNDER_AUTH_REQUIRED');

@@ -20,15 +20,15 @@ type Tab = "all" | "updates" | "stories" | "milestones";
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   PUBLISHED: { label: "Published", cls: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" },
   DRAFT: { label: "Draft", cls: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400" },
-  IN_REVIEW: { label: "In Review", cls: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
+  IN_REVIEW: { label: "In review", cls: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
   ARCHIVED: { label: "Archived", cls: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-500" },
 };
 
 const MOD_BADGE: Record<string, { label: string; cls: string }> = {
   APPROVED: { label: "Approved", cls: "text-green-600 dark:text-green-400" },
-  PENDING_REVIEW: { label: "Pending Review", cls: "text-amber-600 dark:text-amber-400" },
+  PENDING_REVIEW: { label: "Pending review", cls: "text-amber-600 dark:text-amber-400" },
   REJECTED: { label: "Rejected", cls: "text-red-600 dark:text-red-400" },
-  REVISION_REQUESTED: { label: "Needs Revision", cls: "text-orange-600 dark:text-orange-400" },
+  REVISION_REQUESTED: { label: "Needs revision", cls: "text-orange-600 dark:text-orange-400" },
 };
 
 export default function CreatePage() {
@@ -38,6 +38,9 @@ export default function CreatePage() {
   const [milestones, setMilestones] = useState<any[]>([]);
   const [startups, setStartups] = useState<any[]>([]);
   const [mentions, setMentions] = useState<any[]>([]);
+  // Published pieces that tag this founder by name; they can take their own tag off.
+  const [taggedIn, setTaggedIn] = useState<any[]>([]);
+  const [toUntag, setToUntag] = useState<{ id: string; title: string } | null>(null);
   const [loading, setLoading] = useState(true);
   // Deleting is asked about in the app's own sheet; a draft isn't public, so the message says so.
   const [toDelete, setToDelete] = useState<{ id: string; type: "article" | "milestone"; title: string; isPublic: boolean } | null>(null);
@@ -65,6 +68,7 @@ export default function CreatePage() {
       setArticles(artRes.articles || []);
       setMilestones(msRes.milestones || []);
       setMentions(artRes.mentions || []);
+      setTaggedIn(artRes.taggedIn || []);
       setStartups(artRes.startups || msRes.startups || []);
     } catch {}
     setLoading(false);
@@ -97,6 +101,19 @@ export default function CreatePage() {
       fetchContent();
     } catch {
       return "Couldn’t delete that. Check your connection and try again.";
+    }
+  };
+
+  const runUntag = async (): Promise<string | void> => {
+    if (!toUntag) return;
+    try {
+      const res = await fetch(`/api/founder/mentions/${toUntag.id}`, { method: "DELETE" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.success === false) return d.error || "Couldn’t remove the tag. Please try again in a minute.";
+      setDone("Your tag was removed.");
+      fetchContent();
+    } catch {
+      return "Couldn’t remove the tag. Check your connection and try again.";
     }
   };
 
@@ -134,8 +151,8 @@ export default function CreatePage() {
 
         {/* Create Options — LinkedIn-style cards */}
         <div className="mb-8">
-          <h1 className="portal-title">Create</h1>
-          <p className="portal-subtitle mb-5">Share your startup's story with the ecosystem</p>
+          <h1 className="portal-title">Content</h1>
+          <p className="portal-subtitle mb-5">Post an update, story or milestone, and manage what you’ve shared</p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {CREATE_OPTIONS.map(opt => (
@@ -162,12 +179,12 @@ export default function CreatePage() {
         {/* Your Content — Feed below */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-sora font-bold text-gray-900 dark:text-white">Your Content</h2>
+            <h2 className="text-lg font-sora font-bold text-gray-900 dark:text-white">Your content</h2>
             <div className="flex items-center gap-2">
               {startups.length > 1 && (
                 <div className="relative">
                   <select value={startupFilter} onChange={e => setStartupFilter(e.target.value)} className="appearance-none pl-3 pr-7 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-jakarta text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-brand/20">
-                    <option value="">All Startups</option>
+                    <option value="">All startups</option>
                     {startups.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                   <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
@@ -279,6 +296,26 @@ export default function CreatePage() {
             </div>
           )}
 
+          {taggedIn.length > 0 && (
+            <section id="mentions" aria-labelledby="tagged-title" className="mt-8 scroll-mt-4">
+              <h2 id="tagged-title" className="text-lg font-sora font-bold text-gray-900 dark:text-white">You’re tagged in</h2>
+              <p className="text-sm font-jakarta text-gray-600 dark:text-gray-400 mt-0.5 mb-3">These link to your public page and show on it. Don’t want to be tagged in one? Remove your tag: your name stays in the text, without the link.</p>
+              <ul className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900">
+                {taggedIn.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5">
+                    <a href={`/${a.type === "NEWS" ? "news" : a.type === "OPINION" ? "opinions" : "stories"}/${a.slug}`} target="_blank" rel="noopener" className="min-w-0 flex-1 py-1.5 text-sm font-medium font-jakarta text-gray-900 dark:text-white hover:text-brand">
+                      {a.title}
+                      {a.publishedAt && <span className="block text-xs font-normal text-gray-500">{new Date(a.publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>}
+                    </a>
+                    <button type="button" onClick={() => setToUntag({ id: a.id, title: a.title })} className="shrink-0 min-h-[40px] px-3 rounded-lg border border-gray-300 dark:border-gray-700 text-[13px] font-semibold font-jakarta text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
+                      Remove my tag
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {mentions.length > 0 && (
             <section aria-labelledby="mentions-title" className="mt-8">
               <h2 id="mentions-title" className="text-lg font-sora font-bold text-gray-900 dark:text-white">Stories that mention you</h2>
@@ -297,6 +334,14 @@ export default function CreatePage() {
           )}
         </div>
       </div>
+      <ConfirmSheet
+        open={!!toUntag}
+        title="Remove your tag?"
+        message={<>“{toUntag?.title ?? ""}” will no longer link to your page or show on it. Your name stays in the text. This can&apos;t be undone from here.</>}
+        confirmLabel="Remove my tag"
+        onConfirm={runUntag}
+        onClose={() => setToUntag(null)}
+      />
       <ConfirmSheet
         open={!!toDelete}
         title={`Delete “${toDelete?.title ?? ""}”?`}

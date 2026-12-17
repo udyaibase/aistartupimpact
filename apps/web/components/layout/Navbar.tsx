@@ -1,31 +1,22 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
+// Pages are loaded ahead only when someone points at, touches or tabs to a link, not for every link on screen:
+// on a phone that was dozens of background downloads on each page view.
+import Link from '@/components/IntentLink';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Briefcase, CalendarDays, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid, PenLine } from 'lucide-react';
+import { X, Menu, Moon, Sun, Monitor, Home, Newspaper, BookOpen, Wrench, Flag, Building2, TrendingUp, Briefcase, CalendarDays, Mail, Info, ChevronRight, Rocket, LogOut, User, Bookmark, LayoutDashboard, LayoutGrid, PenLine } from 'lucide-react';
 import { CookieSettingsLink } from '@/components/CookieConsent';
 import { DPIIT_CERTIFICATE_URL } from '@/components/layout/Footer';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { useTheme } from '@/components/ThemeProvider';
 import { useUser } from '@/components/UserProvider';
-import SearchOverlay from './SearchOverlay';
 import SignInModal from '@/components/auth/SignInModal';
 import ProfileDropdown from '@/components/ProfileDropdown';
 import Logo from '@/components/Logo';
-import MagneticSubscribeButton from '@/components/MagneticSubscribeButton';
-
-const mainNav = [
-  // { label: 'News', href: '/news' }, // temporarily hidden
-  { label: 'Founder Stories', href: '/stories' },
-  { label: 'AI Tools', href: '/tools' },
-  { label: 'AI Startups', href: '/startups' },
-  { label: 'AI Jobs', href: '/jobs' },
-  { label: 'Events', href: '/events' },
-  { label: 'Funding', href: '/funding' },
-  { label: 'India AI', href: '/india-ai' },
-];
+import NavMenus from './NavMenus';
 
 const mobileNav = [
   { label: 'Home', href: '/', icon: Home },
@@ -78,7 +69,6 @@ const mobileMenuLegal = [
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [tabBarHidden, setTabBarHidden] = useState(false);
   const [signInModalOpen, setSignInModalOpen] = useState(false);
@@ -154,7 +144,7 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
   }, []);
-  const hideTabBar = tabBarHidden && !mobileOpen && !searchOpen && !moreOpen;
+  const hideTabBar = tabBarHidden && !mobileOpen && !moreOpen;
   const moreActive = mobileMoreNav.some((item) => pathname?.startsWith(item.href));
 
   // Things that sit just above the tab bar follow it down (see --bottom-nav-h in globals.css).
@@ -166,98 +156,79 @@ export default function Navbar() {
   // Close menus on route change
   useEffect(() => {
     setMobileOpen(false);
-    setSearchOpen(false);
   }, [pathname]);
 
-  // Lock body scroll when mobile menu or search open
+  // Lock body scroll when mobile menu open
+  // Escape closes the phone menu, as it closes every other sheet on the site (keyboard users, tablets with keyboards).
   useEffect(() => {
-    document.body.style.overflow = mobileOpen || searchOpen ? 'hidden' : '';
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [mobileOpen, searchOpen]);
+  }, [mobileOpen]);
 
   return (
     <>
-      {/* Search Overlay */}
-      <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       
       {/* Sign In Modal */}
       <SignInModal isOpen={signInModalOpen} onClose={() => { setSignInModalOpen(false); refreshSession(); }} />
 
-      {/* ─── Fixed Header ──────────────────────────── */}
+      {/* ─── Fixed Header ──────────────────────────────
+          At the top of a page it is a normal full-width header. Once the page is scrolled it becomes a rounded
+          bar that floats a little below the notice bar, with the page showing around it.
+          Nothing is painted behind the floating bar: a pale fade there showed as a straight light stripe between
+          the dark notice bar and the rounded bar. */}
       <header
-        className={`fixed top-[44px] left-0 right-0 z-sticky transition-all duration-300 pt-[env(safe-area-inset-top)] ${scrolled
-          ? 'bg-white/95 dark:bg-gray-950/95 backdrop-blur-md shadow-sm border-b border-gray-100 dark:border-gray-800'
-          : 'bg-white dark:bg-gray-950 border-b border-transparent'
+        className={`fixed top-[44px] left-0 right-0 z-sticky pt-[env(safe-area-inset-top)] transition-colors duration-300 ${scrolled
+          ? 'border-b border-transparent bg-transparent'
+          : 'border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950'
           }`}
       >
-        {/* Accent line */}
-        <div className="h-[3px] bg-brand w-full" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16">
+        {/* At the top of a page the header is 56px tall on phones and 64px above (the page's top spacing in
+            app/(public)/layout.tsx matches: 44px notice bar + this). Once scrolled, the strip grows to 64px / 76px to
+            give the floating bar room; it floats over the page, so nothing moves. */}
+        <div className={`max-w-[1400px] mx-auto px-3 sm:px-5 flex items-center transition-[height] duration-300 motion-reduce:transition-none ${scrolled ? 'h-[64px] sm:h-[76px]' : 'h-[56px] sm:h-[64px]'}`}>
+          <div className={`relative flex w-full items-center justify-between h-[52px] sm:h-[60px] rounded-full border transition-[box-shadow,background-color,border-color,padding,transform] duration-300 motion-reduce:transition-none ${scrolled
+            ? 'translate-y-1 pl-5 pr-1.5 sm:pl-9 sm:pr-2 border-gray-200/80 bg-white/85 backdrop-blur-xl dark:border-gray-700/70 dark:bg-gray-900/80 shadow-[0_10px_30px_rgba(11,15,25,0.10)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)]'
+            : 'pl-1 pr-0 sm:pl-3 sm:pr-0 border-transparent bg-transparent'}`}>
             {/* Logo */}
-            <Link href="/" className="flex items-center shrink-0 [&_img]:!h-[52px] sm:[&_img]:!h-[72px] [&_img]:w-auto">
-              <Logo height={72} priority />
+            <Link href="/" className="flex items-center shrink-0 -my-2 [&_img]:!h-[52px] sm:[&_img]:!h-[64px] [&_img]:w-auto">
+              <Logo height={64} priority />
             </Link>
 
-            {/* Desktop Nav — hidden on mobile */}
-            <nav className="hidden lg:flex items-center xl:gap-1">
-              {mainNav.map((item) => {
-                const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    className={`px-2 xl:px-3 py-2 whitespace-nowrap text-sm font-jakarta font-medium rounded-lg transition-colors ${isActive
-                      ? 'text-brand'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-navy dark:hover:text-white'
-                      }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            {/* Desktop menus (lg and up). Phones and tablets use the bottom bar and the side menu. */}
+            <NavMenus pathname={pathname} />
 
             {/* Right Actions */}
-            <div className="flex items-center gap-2">
-              {/* Search */}
-              <button
-                onClick={() => setSearchOpen(true)}
-                className="p-2.5 min-w-[44px] min-h-[44px] rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="Search"
-              >
-                <Search className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              </button>
-
+            <div className="flex items-center gap-0.5 sm:gap-1.5">
               {/* Theme Toggle */}
               <div className="relative" ref={themeMenuRef}>
                 <button
                   onClick={() => setThemeMenuOpen((v) => !v)}
-                  className="p-2.5 min-w-[44px] min-h-[44px] rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  className="grid place-items-center w-11 h-11 rounded-full text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                   aria-label="Toggle theme"
+                  aria-expanded={themeMenuOpen}
                 >
-                  {mode === 'dark' ? (
-                    <Moon className="w-5 h-5 text-indigo-400" />
-                  ) : mode === 'light' ? (
-                    <Sun className="w-5 h-5 text-yellow-500" />
-                  ) : (
-                    <Monitor className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-                  )}
+                  {mode === 'dark' ? <Moon className="w-[18px] h-[18px]" /> : mode === 'light' ? <Sun className="w-[18px] h-[18px]" /> : <Monitor className="w-[18px] h-[18px]" />}
                 </button>
                 {themeMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 z-overlay w-36 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg overflow-hidden font-jakarta text-sm">
+                  <div className="absolute right-0 top-full mt-3 z-overlay w-36 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-[0_16px_40px_rgba(11,15,25,0.12)] overflow-hidden font-jakarta text-sm p-1">
                     {([
-                      { value: 'light' as const, label: 'Light', icon: Sun, iconClass: 'text-yellow-500' },
-                      { value: 'dark' as const, label: 'Dark', icon: Moon, iconClass: 'text-indigo-400' },
-                      { value: 'system' as const, label: 'System', icon: Monitor, iconClass: 'text-gray-500 dark:text-gray-400' },
+                      { value: 'light' as const, label: 'Light', icon: Sun },
+                      { value: 'dark' as const, label: 'Dark', icon: Moon },
+                      { value: 'system' as const, label: 'System', icon: Monitor },
                     ]).map((opt) => (
                       <button
                         key={opt.value}
                         onClick={() => { setMode(opt.value); setThemeMenuOpen(false); }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${mode === opt.value ? 'text-brand font-semibold' : 'text-gray-700 dark:text-gray-300'}`}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ${mode === opt.value ? 'text-brand font-semibold' : 'text-gray-700 dark:text-gray-300'}`}
                       >
-                        <opt.icon className={`w-4 h-4 ${mode === opt.value ? 'text-brand' : opt.iconClass}`} />
+                        <opt.icon className="w-4 h-4" />
                         {opt.label}
                       </button>
                     ))}
@@ -267,7 +238,7 @@ export default function Navbar() {
 
               {/* User Profile or Sign In: decided in the browser (see showProfile above) */}
               {showProfile ? (
-                <div className="hidden md:block">
+                <div className="hidden md:block mx-1">
                   {user ? (
                     <ProfileDropdown user={user} onLogout={handleLogout} />
                   ) : (
@@ -277,22 +248,24 @@ export default function Navbar() {
               ) : showSignIn ? (
                 <button
                   onClick={() => setSignInModalOpen(true)}
-                  className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2 whitespace-nowrap rounded-lg font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-md"
+                  className="hidden md:inline-flex items-center justify-center h-11 px-4 whitespace-nowrap rounded-full font-jakarta font-semibold text-sm text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  Sign In
+                  Sign in
                 </button>
               ) : null}
 
-              {/* Subscribe CTA — hidden on small mobile */}
-              <MagneticSubscribeButton />
+              {/* Subscribe: the one filled button in the bar. Hidden on small phones, where the side menu has it. */}
+              <Link href="/newsletter" className="hidden sm:inline-flex items-center justify-center h-11 px-5 ml-1 whitespace-nowrap rounded-full bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-jakarta font-semibold text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
+                Subscribe
+              </Link>
 
               {/* Mobile hamburger — visible below lg */}
               <button
                 onClick={() => setMobileOpen(true)}
-                className="p-2.5 min-w-[44px] min-h-[44px] rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors lg:hidden"
+                className="grid place-items-center w-11 h-11 rounded-full text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors lg:hidden"
                 aria-label="Menu"
               >
-                <Menu className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                <Menu className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -317,9 +290,9 @@ export default function Navbar() {
               <Link href="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center overflow-hidden shrink-0">
                   {user.avatar ? (
-                    <Image src={user.avatar} alt={user.name || 'User'} className="w-full h-full object-cover" width={32} height={32} sizes="32px" />
+                    <Image src={user.avatar} referrerPolicy="no-referrer" alt={user.name || 'User'} className="w-full h-full object-cover" width={32} height={32} sizes="32px" />
                   ) : (
-                    <span className="text-xs font-bold text-gray-600 dark:text-gray-300">{(user.name || 'U').charAt(0)}</span>
+                    <span className="text-xs font-bold text-gray-600 dark:text-gray-300"><PersonMark /></span>
                   )}
                 </div>
                 <div className="min-w-0">

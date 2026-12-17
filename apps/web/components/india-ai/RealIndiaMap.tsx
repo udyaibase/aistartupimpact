@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { ComposableMap, Geographies, Geography, Marker, ZoomableGroup } from 'react-simple-maps';
 import { MapPin, Filter, X, Building2, Tag, DollarSign, Calendar, Info, Plus, Minus, RotateCcw, Briefcase, Trophy, Play, Pause, Search, Maximize2, Minimize2, Map as MapIcon, List, Radio, Rocket, TrendingUp, IndianRupee } from 'lucide-react';
@@ -196,6 +197,21 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
   }
 
   const clearSelection = () => { setSelectedState(null); setSelectedCity(null); flyTo(INITIAL_CENTER, 1); };
+
+  // A link such as /india-ai?city=Chennai&layer=jobs (the homepage map sends these) opens the map on that city.
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (openedFromLink.current || rows.length === 0) return;
+    openedFromLink.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const layer = params.get('layer');
+    if (layer === 'startups' || layer === 'funding' || layer === 'jobs' || layer === 'events') setMetric(layer);
+    const want = params.get('city')?.trim().toLowerCase();
+    if (!want) return;
+    const c = rows.find((r) => r.cityName.toLowerCase() === want) ?? rows.find((r) => r.aliases?.some((x) => x.toLowerCase() === want));
+    if (c) selectPoint({ id: c.id, name: c.cityName, coordinates: [c.longitude, c.latitude], metrics: c.metrics, cities: [c], cluster: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows]);
 
   // ── Live activity: ticker + pulsing cities ──
   const activity = useMemo(() => data.activity ?? [], [data.activity]);
@@ -603,7 +619,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                             {st.logoUrl
                               // eslint-disable-next-line @next/next/no-img-element -- logos come from many hosts
                               ? <img src={st.logoUrl} alt="" className="w-4 h-4 object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                              : <span className="text-[9px] font-bold text-slate-600">{st.name.charAt(0)}</span>}
+                              : <span className="text-[9px] font-bold text-slate-600"><CompanyMark /></span>}
                           </span>
                           <span className="text-[12px] font-semibold truncate">{st.name}</span>
                           {st.stage && <span className="ml-auto shrink-0 text-[10px] text-slate-500">{st.stage}</span>}

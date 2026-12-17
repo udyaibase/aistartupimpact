@@ -14,7 +14,7 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 const mockSession = vi.fn();
-vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession() }));
+vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession(), getFounderSessionAnyAccess: async () => { const s = await (mockSession()); return s ? { ...s, accessProven: true } : s; } }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ success: true, reset: 0 })), getClientIdentifier: () => 'ip', apiRateLimit: null }));
 vi.mock('@/lib/founder/activity', () => ({ logFounderActivity: vi.fn() }));
 

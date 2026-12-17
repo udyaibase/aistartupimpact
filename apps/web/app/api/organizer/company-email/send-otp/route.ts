@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isBlockedEmail } from '@/lib/security/email-domains';
 import { accountCodeRateLimit, checkRateLimit, rateLimitMessage, retryAfterHeaders } from '@/lib/rate-limit';
 import { prisma } from '@udyaibase/database';
 import { getOrganizerSession } from '@/lib/organizer-auth';
 import { createOtp } from '@/lib/otp';
 import { sendEmailFireAndForget } from '@/lib/email/send';
-import { isDisposableEmail, isFreeEmailProvider, companyEmailOtpHtml, extractEmailDomain } from '@udyaibase/utils';
+import { isFreeEmailProvider, companyEmailOtpHtml, extractEmailDomain } from '@udyaibase/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     const emailLower = companyEmail.toLowerCase().trim();
 
-    if (isDisposableEmail(emailLower)) {
+    if (await isBlockedEmail(emailLower)) {
       return NextResponse.json({ success: false, error: 'Disposable email addresses are not allowed.' }, { status: 400 });
     }
 

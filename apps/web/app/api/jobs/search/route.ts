@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchJobs, JOB_SEARCH_KEYS, type JobSearchFilters } from '@/lib/jobs/search';
 import { getClientIdentifier } from '@/lib/rate-limit';
+import { cached, searchKey } from '@/lib/cache';
 import { jobSearchRateLimit } from '@/lib/event-rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +19,9 @@ export async function GET(req: NextRequest) {
   for (const key of JOB_SEARCH_KEYS) filters[key] = sp.get(key);
 
   try {
-    const { jobs, total } = await searchJobs(filters, {
-      limit: Number(sp.get('limit')) || undefined,
-      offset: Math.min(Number(sp.get('offset')) || 0, 10_000),
-    });
+    const page = { limit: Number(sp.get('limit')) || undefined, offset: Math.min(Number(sp.get('offset')) || 0, 10_000) };
+    // The same search by many people is worked out once every half minute.
+    const { jobs, total } = await cached(searchKey('jobs:search', { filters, page }), { ttl: 30, staleTtl: 60 }, () => searchJobs(filters, page));
     return NextResponse.json(
       { jobs, total },
       { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } },

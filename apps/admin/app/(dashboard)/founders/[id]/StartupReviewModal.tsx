@@ -1,5 +1,6 @@
 'use client';
 
+import { isTrustedImage } from '@/lib/trusted-image';
 import { notify } from '@/components/Toast';
 import { Building2, Globe, Linkedin, Twitter, X, ExternalLink } from 'lucide-react';
 import type { ConfirmRequest, FounderDetail } from './types';
@@ -28,7 +29,7 @@ export default function StartupReviewModal({ viewingStartup, setViewingStartup, 
             <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/30 flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-xl bg-brand/10 flex items-center justify-center overflow-hidden shrink-0 border border-brand/20">
-                  {viewingStartup.logoUrl ? (
+                  {isTrustedImage(viewingStartup.logoUrl) ? (
                     <img src={viewingStartup.logoUrl} alt={viewingStartup.name} className="w-full h-full object-contain p-1" />
                   ) : (
                     <Building2 className="w-6 h-6 text-brand" />
@@ -139,7 +140,7 @@ export default function StartupReviewModal({ viewingStartup, setViewingStartup, 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {JSON.parse(JSON.stringify(viewingStartup.foundersData)).map((f: any, idx: number) => (
                       <div key={idx} className="flex items-center gap-2.5 p-2 bg-gray-50 dark:bg-gray-850 rounded-lg border border-gray-150 dark:border-gray-850">
-                        {f.avatar ? (
+                        {isTrustedImage(f.avatar) ? (
                           <img src={f.avatar} alt={f.name} className="w-10 h-10 rounded-full object-cover shrink-0" />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-brand/10 text-brand flex items-center justify-center font-bold text-xs shrink-0">

@@ -10,7 +10,7 @@
  */
 
 export type EngagementEmail =
-  | 'list_startup' | 'complete_profile' | 'verify_listing' | 'views_report'
+  | 'list_startup' | 'complete_profile' | 'complete_founder_profile' | 'verify_listing' | 'come_back' | 'views_report'
   | 'refresh_profile' | 'post_update' | 'post_job' | 'post_event';
 
 export type FounderFacts = {
@@ -27,7 +27,10 @@ export type FounderFacts = {
     missing: string[];
     updatedDaysAgo: number;
   } | null;
+  /** Things the founder's own page is missing, in plain words ("a photo"). */
+  founderMissing: string[];
   viewsLast7Days: number;
+  viewsLast30Days: number;
   daysSinceLastPost: number | null;
   openJobs: number;
   upcomingEvents: number;
@@ -40,11 +43,15 @@ export type SentEmail = { type: EngagementEmail; daysAgo: number };
 export const MIN_DAYS_BETWEEN_EMAILS = 7;
 export const MAX_UNANSWERED_EMAILS = 4;
 export const MIN_VIEWS_TO_REPORT = 5;
+/** Not signed in for this long counts as away. */
+export const AWAY_AFTER_DAYS = 30;
 
 const COOLDOWN_DAYS: Record<EngagementEmail, number> = {
   list_startup: 30,
   complete_profile: 30,
+  complete_founder_profile: 45,
   verify_listing: 30,
+  come_back: 60,
   views_report: 14,
   refresh_profile: 60,
   post_update: 30,
@@ -69,6 +76,10 @@ export function pickEngagementEmail(facts: FounderFacts, history: SentEmail[]): 
 
   if (listing.missing.length > 0 && ready('complete_profile')) return 'complete_profile';
   if (listing.kind === 'startup' && !listing.isVerified && ready('verify_listing')) return 'verify_listing';
+  // Their own page (photo, bio, LinkedIn) is public once the startup is live.
+  if (listing.kind === 'startup' && facts.founderMissing.length > 0 && ready('complete_founder_profile')) return 'complete_founder_profile';
+  // Away for a month: only when there is something real to come back to, never a bare "we miss you".
+  if (lastSeen >= AWAY_AFTER_DAYS && facts.viewsLast30Days >= MIN_VIEWS_TO_REPORT && ready('come_back')) return 'come_back';
   if (facts.viewsLast7Days >= MIN_VIEWS_TO_REPORT && ready('views_report')) return 'views_report';
   if (listing.updatedDaysAgo >= 90 && ready('refresh_profile')) return 'refresh_profile';
 
@@ -109,6 +120,25 @@ export function engagementContent(type: EngagementEmail, facts: FounderFacts): E
         ctaLabel: 'Complete your profile',
         ctaPath: edit,
       };
+    case 'complete_founder_profile':
+      return {
+        subject: `Your founder page is missing ${facts.founderMissing[0] ?? 'some details'}`,
+        title: 'Show who is behind it',
+        paragraphs: [`${seen}Your founder page is shown next to ${name}, but it has no ${list(facts.founderMissing.slice(0, 3).map((m) => m.replace(/^(a|your) /, '')))} yet. It takes a minute, and visitors can see who they are dealing with.`],
+        ctaLabel: 'Complete your founder profile',
+        ctaPath: '/founder/profile',
+      };
+    case 'come_back':
+      return {
+        subject: `${name} got ${views(facts.viewsLast30Days)} while you were away`,
+        title: `${views(facts.viewsLast30Days)} in the last 30 days`,
+        paragraphs: [
+          `People kept visiting ${name} while you were away. See where they came from, and check the profile still says what you want it to.`,
+          ...(facts.listing?.missing.length ? [`It is still missing ${list(facts.listing.missing)}.`] : []),
+        ],
+        ctaLabel: 'Open your dashboard',
+        ctaPath: '/founder/dashboard',
+      };
     case 'verify_listing':
       return {
         subject: `Verify ${name} to get your badge and post jobs`,
@@ -144,16 +174,26 @@ export function engagementContent(type: EngagementEmail, facts: FounderFacts): E
     case 'post_job':
       return {
         subject: `Hiring at ${name}? Post your role on Udyaibase`,
-        title: 'Reach people who want to work in AI',
-        paragraphs: [`${seen}You have no open roles right now. If you’re hiring, post a job and it appears on your profile and on our AI jobs page.`],
+        title: 'Hire from people who want to work in AI',
+        paragraphs: [
+          `${seen}If you are hiring, post the role from your founder portal. Here is what you get:`,
+          '• The job appears on Udyaibase AI Jobs and on your startup profile.',
+          '• It is posted under your verified startup, so candidates know it is real.',
+          '• You can add your open roles to your own website, and manage every applicant in one place.',
+        ],
         ctaLabel: 'Post a job',
         ctaPath: '/founder/hiring',
       };
     case 'post_event':
       return {
         subject: `Hosting anything soon at ${name}?`,
-        title: 'Bring people together',
-        paragraphs: [`${seen}A demo day, launch or meetup is a good way to reach a wider audience. Tag your startup and the event appears on your profile.`],
+        title: 'Host a demo day, launch or meetup',
+        paragraphs: [
+          `${seen}Planning something? Create the event in the events workspace. Here is what you get:`,
+          '• The event appears on your startup profile and on our AI events page.',
+          '• Registration and tickets are handled for you.',
+          '• Guest check-in on the day.',
+        ],
         ctaLabel: 'Create an event',
         ctaPath: '/organizer/events/create',
       };

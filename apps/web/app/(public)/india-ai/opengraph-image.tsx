@@ -2,7 +2,9 @@ import { ImageResponse } from 'next/og';
 import { sql } from '@/lib/db';
 import { hqInIndia } from '@/lib/india-hq';
 
-export const runtime = 'edge';
+// Built once per page and kept for an hour. It used to be drawn again (with a database query) for every
+// request from a social network or crawler, which costs function time and database time for the same picture.
+export const revalidate = 3600;
 export const alt = 'India AI Ecosystem - Live Map & Data';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';

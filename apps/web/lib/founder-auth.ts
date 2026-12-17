@@ -16,6 +16,11 @@ export interface FounderSession {
   email: string;
   name: string;
   onboardingCompleted: boolean;
+  /**
+   * True once this founder has proven they control a company domain (lib/founder/access-gate.ts). getFounderSession
+   * only ever returns proven founders; getFounderSessionAnyAccess also returns the ones still at the gate.
+   */
+  accessProven?: boolean;
 }
 
 const SESSION_DAYS = 7;
@@ -50,7 +55,45 @@ function issuedBefore(iat: number | undefined, validAfter: Date | null): boolean
  * The founder signed in on this request, or null. Cached for the request: the portal layout, the page and the
  * helpers they call all ask, and each ask used to repeat the same two or three database lookups.
  */
-export const getFounderSession = cache(readFounderSession);
+export const getFounderSessionAnyAccess = cache(readFounderSession);
+
+/**
+ * The signed-in founder, only if they have passed the access gate: proof that they control a company domain.
+ * Everything in the portal asks through here (pages, API routes, server actions), so a founder who has not given
+ * that proof is treated as not signed in to the portal. Only the gate screen and its API use
+ * getFounderSessionAnyAccess.
+ */
+export const getFounderSession = cache(async (): Promise<FounderSession | null> => {
+  const session = await getFounderSessionAnyAccess();
+  return session?.accessProven ? session : null;
+});
+
+/**
+ * Proof given some other way than the gate screen: they own a verified startup (stamped, so this is asked once),
+ * or a founder who has access made them a team member or a co-founder.
+ */
+async function accessWithoutStamp(founderId: string, email: string): Promise<boolean> {
+  const owned = await prisma.startup.findFirst({
+    where: { ownerId: founderId, isVerified: true, deletedAt: null },
+    select: { verifiedDomain: true },
+  });
+  if (owned) {
+    await prisma.founderUser.updateMany({
+      where: { id: founderId, accessVerifiedAt: null },
+      data: { accessVerifiedAt: new Date(), accessMethod: 'STARTUP', accessDomain: owned.verifiedDomain },
+    }).catch(() => {});
+    return true;
+  }
+  const [team, cofounder] = await Promise.all([
+    prisma.founderTeamMember.findFirst({ where: { email: email.toLowerCase(), status: 'ACTIVE' }, select: { id: true } }),
+    prisma.startupCofounder.findFirst({ where: { founderId, status: 'ACCEPTED' }, select: { id: true } }),
+  ]);
+  return !!team || !!cofounder;
+}
+
+async function accessProven(founder: { id: string; email: string; accessVerifiedAt: Date | null }): Promise<boolean> {
+  return !!founder.accessVerifiedAt || accessWithoutStamp(founder.id, founder.email);
+}
 
 async function readFounderSession(): Promise<FounderSession | null> {
   const cookieStore = await cookies();
@@ -63,14 +106,17 @@ async function readFounderSession(): Promise<FounderSession | null> {
       const { sid, iat } = verified as FounderSession & { sid?: string; iat?: number };
       const founder = await prisma.founderUser.findUnique({
         where: { id: verified.userId },
-        select: { status: true, deactivatedAt: true, deletedAt: true, sessionsValidAfter: true },
+        select: { status: true, deactivatedAt: true, deletedAt: true, sessionsValidAfter: true, accessVerifiedAt: true },
       });
       if (!founder || founder.status === 'SUSPENDED' || founder.deactivatedAt || founder.deletedAt) return null;
       if (issuedBefore(iat, founder.sessionsValidAfter)) return null;
       // Signed out (here or everywhere): the row is gone, so a copy of the cookie no longer works.
       // Cookies issued before session rows existed have no `sid`; they run out within 7 days of that release.
       if (sid && !(await prisma.founderSession.findFirst({ where: { id: sid, userId: verified.userId, expiresAt: { gt: new Date() } }, select: { id: true } }))) return null;
-      return { userId: verified.userId, email: verified.email, name: verified.name, onboardingCompleted: verified.onboardingCompleted };
+      return {
+        userId: verified.userId, email: verified.email, name: verified.name, onboardingCompleted: verified.onboardingCompleted,
+        accessProven: await accessProven({ id: verified.userId, email: verified.email, accessVerifiedAt: founder.accessVerifiedAt }),
+      };
     }
   }
   
@@ -80,13 +126,14 @@ async function readFounderSession(): Promise<FounderSession | null> {
     try {
       const { payload } = await jwtVerify(userToken, USER_JWT_SECRET);
       const email = (payload as any).email;
-      // The site session behind this cookie must still exist: signing out deletes it (getUserSession checks the same).
-      const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : null;
-      const live = !sessionId || !!(await prisma.webUserSession.findFirst({ where: { id: sessionId, expiresAt: { gt: new Date() } }, select: { id: true } }));
+      // The site session behind this cookie must still exist: signing out or changing the password deletes it
+      // (getUserSession checks the same). A cookie with no session id has no record to end it by, so it is refused.
+      const sessionId = typeof payload.sessionId === 'string' && payload.sessionId ? payload.sessionId : null;
+      const live = !!sessionId && !!(await prisma.webUserSession.findFirst({ where: { id: sessionId, expiresAt: { gt: new Date() } }, select: { id: true } }));
       if (email && live) {
         const founder = await prisma.founderUser.findUnique({
           where: { email: email.toLowerCase() },
-          select: { id: true, email: true, name: true, onboardingCompleted: true, status: true, deactivatedAt: true, deletedAt: true, sessionsValidAfter: true },
+          select: { id: true, email: true, name: true, onboardingCompleted: true, status: true, deactivatedAt: true, deletedAt: true, sessionsValidAfter: true, accessVerifiedAt: true },
         });
         if (founder && founder.status !== 'SUSPENDED' && !founder.deactivatedAt && !founder.deletedAt && !issuedBefore(payload.iat, founder.sessionsValidAfter)) {
           return {
@@ -94,6 +141,7 @@ async function readFounderSession(): Promise<FounderSession | null> {
             email: founder.email,
             name: founder.name,
             onboardingCompleted: founder.onboardingCompleted,
+            accessProven: await accessProven(founder),
           };
         }
       }
@@ -105,10 +153,10 @@ async function readFounderSession(): Promise<FounderSession | null> {
   if (unified?.founderId) {
     const founder = await prisma.founderUser.findUnique({
       where: { id: unified.founderId },
-      select: { id: true, email: true, name: true, onboardingCompleted: true, status: true, deactivatedAt: true, deletedAt: true },
+      select: { id: true, email: true, name: true, onboardingCompleted: true, status: true, deactivatedAt: true, deletedAt: true, accessVerifiedAt: true },
     });
     if (founder && founder.status !== 'SUSPENDED' && !founder.deactivatedAt && !founder.deletedAt) {
-      return { userId: founder.id, email: founder.email, name: founder.name, onboardingCompleted: founder.onboardingCompleted };
+      return { userId: founder.id, email: founder.email, name: founder.name, onboardingCompleted: founder.onboardingCompleted, accessProven: await accessProven(founder) };
     }
   }
 

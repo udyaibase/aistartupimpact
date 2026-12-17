@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { personNameOr, nameFromEmail } from '@/lib/security/person-name';
 import { logFounderSignIn } from '@/lib/founder/activity';
 import { secondFactorChallenge } from '@/lib/auth/second-factor';
 import { prisma } from "@udyaibase/database";
 import { createUnifiedSession } from "@/lib/unified-auth";
-import { safeReturnPath } from "@/lib/safe-return";
+import { clearOAuthState, readOAuthState } from "@/lib/auth/oauth-state";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +17,15 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const code = searchParams.get("code");
-    const state = safeReturnPath(searchParams.get("state")); // a path on this site only
     const error = searchParams.get("error");
 
     if (error || !code) {
       return NextResponse.redirect(new URL("/?error=oauth_cancelled", request.url));
     }
+    // The answer must belong to a sign-in this browser started (see lib/auth/oauth-state.ts). Without this, another
+    // site could finish a Google sign-in here and leave someone signed in to an account they did not choose.
+    const state = readOAuthState(request, "/profile"); // a path on this site only
+    if (!state) return clearOAuthState(NextResponse.redirect(new URL("/auth/login?error=oauth_state", request.url)));
 
     // Exchange code for tokens
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -56,7 +60,7 @@ export async function GET(request: NextRequest) {
     }
 
     const email = googleUser.email.toLowerCase();
-    const name = googleUser.name || email.split("@")[0];
+    const name = personNameOr(googleUser.name, nameFromEmail(email));
     const avatar = googleUser.picture || null;
     const googleId = googleUser.id;
 

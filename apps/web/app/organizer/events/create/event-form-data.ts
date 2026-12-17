@@ -87,6 +87,9 @@ export interface EventData {
   slug: string;
   title: string;
   subtitle?: string | null;
+  highlights?: string[] | null;
+  audience?: string[] | null;
+  faqs?: { q: string; a: string }[] | null;
   category: string;
   format: string;
   status: string;

@@ -7,7 +7,10 @@
 import { ImageResponse } from 'next/og';
 import { sql } from '@/lib/db';
 
-export const runtime = 'edge';
+// Built once per page and kept for an hour. It used to be drawn again (with a database query) for every
+// request from a social network or crawler, which costs function time and database time for the same picture.
+export const revalidate = 3600;
+export const generateStaticParams = async () => [];
 export const alt = 'AI Startup Profile';
 export const size = {
   width: 1200,
@@ -15,12 +18,14 @@ export const size = {
 };
 export const contentType = 'image/png';
 
-export default async function Image({ params }: { params: { slug: string } }) {
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  // params is a promise in this version of Next; read without await the slug was empty and every card was the fallback.
+  const { slug } = await params;
   try {
     const startup = await sql`
       SELECT name, tagline, "logoUrl", "headquartersCity", stage, "foundedYear"
       FROM "Startup"
-      WHERE slug = ${params.slug} AND "deletedAt" IS NULL
+      WHERE slug = ${slug} AND "deletedAt" IS NULL AND "isApproved" = true
       LIMIT 1
     `;
 
@@ -65,7 +70,8 @@ export default async function Image({ params }: { params: { slug: string } }) {
           }}
         >
           {/* Logo if available */}
-          {s.logoUrl && (
+          {/* The image maker fetches this address from our servers: only an https logo of an approved startup. */}
+          {typeof s.logoUrl === 'string' && s.logoUrl.startsWith('https://') && (
             <img
               src={s.logoUrl}
               alt={s.name}
@@ -144,7 +150,7 @@ export default async function Image({ params }: { params: { slug: string } }) {
                 padding: '12px 24px', 
                 borderRadius: '12px' 
               }}>
-                Founded {s.foundedYear}
+                {`Founded ${s.foundedYear}`}
               </div>
             )}
           </div>

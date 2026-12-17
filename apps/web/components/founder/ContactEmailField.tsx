@@ -88,7 +88,7 @@ export default function ContactEmailField({ value, onChange, confirmedEmail, onC
         Contact email <span className="text-red-500">*</span>
       </label>
       <p className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mb-2">
-        <Lock className="w-3 h-3" aria-hidden /> Private. Only our team uses it, for messages about this listing. Never shown publicly.
+        <Lock className="w-3 h-3" aria-hidden /> Private. Only our team sees it.
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
@@ -99,13 +99,13 @@ export default function ContactEmailField({ value, onChange, confirmedEmail, onC
             autoComplete="email"
             value={value}
             onChange={(e) => { onChange(e.target.value); setPhase('idle'); setError(''); }}
-            className={`${inputCls} ${confirmed ? 'pr-28' : ''}`}
+            className={`${inputCls} ${confirmed ? 'pr-10 sm:pr-28' : ''}`}
             placeholder="founders@yourcompany.com"
             aria-describedby="contactEmail-status"
           />
           {confirmed && (
             <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400">
-              <CheckCircle2 className="w-4 h-4" aria-hidden /> Confirmed
+              <CheckCircle2 className="w-4 h-4" aria-hidden /> <span className="sr-only sm:not-sr-only">Confirmed</span>
             </span>
           )}
         </div>

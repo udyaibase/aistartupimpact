@@ -45,7 +45,7 @@ export function buildPortalCsp(nonce: string, isDev = process.env.NODE_ENV !== '
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://udyaibase.com https://media.udyaibase.com https://www.google-analytics.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com",
+    "connect-src 'self' https://udyaibase.com https://media.udyaibase.com https://www.google-analytics.com https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com",
     "frame-ancestors 'none'",
     "worker-src 'self' blob:",
     "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",

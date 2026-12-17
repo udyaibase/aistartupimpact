@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Bookmark, Building2, Wrench, Briefcase, ExternalLink, Star, MapPin, Clock, ArrowUpRight, CalendarDays, Newspaper, Video } from 'lucide-react';
+import { Bell, Bookmark, Building2, Wrench, Briefcase, ExternalLink, Star, MapPin, Clock, ArrowUpRight, CalendarDays, Newspaper, Video } from 'lucide-react';
 import { articlePath } from '@/lib/seo';
 
 interface SavedJob {
@@ -34,6 +34,8 @@ interface SavedTool {
   pricingModel: string;
   avgRating: number;
   reviewCount: number;
+  /** Whether they get the weekly email about this tool. Older saves have it off. */
+  emailUpdates?: boolean;
 }
 
 interface SavedStartup {
@@ -47,6 +49,8 @@ interface SavedStartup {
   stage: string;
   headquartersCity: string | null;
   isVerified: boolean;
+  /** Whether they get the weekly email about this startup. Older saves were carried over with it off. */
+  emailUpdates?: boolean;
 }
 
 interface SavedEvent {
@@ -113,6 +117,24 @@ export default function SavedItems() {
   const [stories, setStories] = useState<SavedStory[]>([]);
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
+  // Weekly email for followed startups: which change is in flight ('all' or a slug), and whether the last one failed.
+  const [emailBusy, setEmailBusy] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState(false);
+
+  const setFollowEmails = async (on: boolean, slug?: string, kind: 'startups' | 'tools' = 'startups') => {
+    setEmailBusy(slug ?? `all-${kind}`); setEmailError(false);
+    try {
+      const idKey = kind === 'tools' ? 'toolId' : 'startupId';
+      const res = await fetch(`/api/bookmarks/${kind}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emailUpdates: on, ...(slug ? { [idKey]: slug } : {}) }) });
+      if (!res.ok) throw new Error('failed');
+      if (kind === 'tools') setTools((l) => l.map((x) => (!slug || x.slug === slug ? { ...x, emailUpdates: on } : x)));
+      else setStartups((l) => l.map((x) => (!slug || x.slug === slug ? { ...x, emailUpdates: on } : x)));
+    } catch {
+      setEmailError(true);
+    } finally {
+      setEmailBusy(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -171,7 +193,7 @@ export default function SavedItems() {
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count: number }[] = [
     { id: 'tools', label: 'Tools', icon: <Wrench className="w-3.5 h-3.5" />, count: tools.length },
-    { id: 'startups', label: 'Startups', icon: <Building2 className="w-3.5 h-3.5" />, count: startups.length },
+    { id: 'startups', label: 'Following', icon: <Building2 className="w-3.5 h-3.5" />, count: startups.length },
     { id: 'jobs', label: 'Jobs', icon: <Briefcase className="w-3.5 h-3.5" />, count: savedJobs.length },
     { id: 'events', label: 'Events', icon: <CalendarDays className="w-3.5 h-3.5" />, count: events.length },
     { id: 'stories', label: 'Stories', icon: <Newspaper className="w-3.5 h-3.5" />, count: stories.length },
@@ -259,13 +281,39 @@ export default function SavedItems() {
           tools.length === 0 ? (
             <EmptyState
               icon={<Wrench className="w-10 h-10 text-gray-300 dark:text-gray-600" />}
-              title="No saved tools"
-              description="Explore and save AI tools to access them quickly later."
+              title="You’re not following any tools"
+              description="Follow an AI tool to keep it here and hear when there’s news about it."
               href="/tools"
               linkText="Browse Tools"
             />
           ) : (
             <div className="space-y-1">
+              {(() => {
+                const off = tools.filter((x) => !x.emailUpdates).length;
+                return off > 0 ? (
+                  <div className="mb-3 flex flex-col gap-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-2.5">
+                      <Bell className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Hear when there’s news about them</p>
+                        <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
+                          One email a week covering {off === tools.length ? (off === 1 ? 'this tool' : `all ${off} tools`) : `the ${off} with emails off`}. Nothing in a quiet week, and you can stop at any time.
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setFollowEmails(true, undefined, 'tools')} disabled={emailBusy !== null}
+                      className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-gray-900 dark:bg-white px-4 text-sm font-semibold text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 disabled:opacity-60">
+                      {emailBusy === 'all-tools' ? 'Turning on…' : 'Email me updates'}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="px-1 pb-2 text-[13px] text-gray-600 dark:text-gray-400">
+                    You get one email a week when there’s news about these tools.{' '}
+                    <button type="button" onClick={() => setFollowEmails(false, undefined, 'tools')} disabled={emailBusy !== null} className="font-semibold text-gray-700 dark:text-gray-200 hover:underline disabled:opacity-60">Stop the emails</button>
+                  </p>
+                );
+              })()}
+              {emailError && <p role="alert" className="px-1 pb-2 text-[13px] text-red-700 dark:text-red-400">Couldn’t change that. Please try again.</p>}
               {tools.map((tool) => (
                 <Row
                   key={tool.savedId}
@@ -275,6 +323,11 @@ export default function SavedItems() {
                   title={tool.name}
                   subtitle={tool.tagline}
                   meta={<>
+                    <button type="button" onClick={() => setFollowEmails(!tool.emailUpdates, tool.slug, 'tools')} disabled={emailBusy !== null} aria-pressed={!!tool.emailUpdates}
+                      title={tool.emailUpdates ? 'Stop the weekly email about this tool' : 'Get the weekly email about this tool'}
+                      className={`text-xs font-medium px-2 py-0.5 rounded-full border disabled:opacity-60 ${tool.emailUpdates ? 'border-green-200 dark:border-green-800/40 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-400'}`}>
+                      {tool.emailUpdates ? 'Emails on' : 'Emails off'}
+                    </button>
                     {tool.avgRating > 0 && (
                       <span className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />{Number(tool.avgRating).toFixed(1)}
@@ -294,13 +347,39 @@ export default function SavedItems() {
           startups.length === 0 ? (
             <EmptyState
               icon={<Building2 className="w-10 h-10 text-gray-300 dark:text-gray-600" />}
-              title="No saved startups"
-              description="Discover and save startups you're interested in."
+              title="You’re not following any startups"
+              description="Follow a startup to keep it here and hear when it posts, hires or raises."
               href="/startups"
               linkText="Browse Startups"
             />
           ) : (
             <div className="space-y-1">
+              {(() => {
+                const off = startups.filter((x) => !x.emailUpdates).length;
+                return off > 0 ? (
+                  <div className="mb-3 flex flex-col gap-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-2.5">
+                      <Bell className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden />
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Hear when they post, hire or raise</p>
+                        <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
+                          One email a week covering {off === startups.length ? (off === 1 ? 'this startup' : `all ${off} startups`) : `the ${off} with emails off`}. Nothing in a quiet week, and you can stop at any time.
+                        </p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setFollowEmails(true)} disabled={emailBusy !== null}
+                      className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-gray-900 dark:bg-white px-4 text-sm font-semibold text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 disabled:opacity-60">
+                      {emailBusy === 'all-startups' ? 'Turning on…' : 'Email me updates'}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="px-1 pb-2 text-[13px] text-gray-600 dark:text-gray-400">
+                    You get one email a week when these startups post, hire or raise.{' '}
+                    <button type="button" onClick={() => setFollowEmails(false)} disabled={emailBusy !== null} className="font-semibold text-gray-700 dark:text-gray-200 hover:underline disabled:opacity-60">Stop the emails</button>
+                  </p>
+                );
+              })()}
+              {emailError && <p role="alert" className="px-1 pb-2 text-[13px] text-red-700 dark:text-red-400">Couldn’t change that. Please try again.</p>}
               {startups.map((startup) => (
                 <Row
                   key={startup.savedId}
@@ -311,6 +390,11 @@ export default function SavedItems() {
                   verified={startup.isVerified}
                   subtitle={startup.tagline}
                   meta={<>
+                    <button type="button" onClick={() => setFollowEmails(!startup.emailUpdates, startup.slug)} disabled={emailBusy !== null} aria-pressed={!!startup.emailUpdates}
+                      title={startup.emailUpdates ? 'Stop the weekly email about this startup' : 'Get the weekly email about this startup'}
+                      className={`text-xs font-medium px-2 py-0.5 rounded-full border disabled:opacity-60 ${startup.emailUpdates ? 'border-green-200 dark:border-green-800/40 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:border-gray-400'}`}>
+                      {startup.emailUpdates ? 'Emails on' : 'Emails off'}
+                    </button>
                     {startup.stage && (
                       <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/30">{startup.stage}</span>
                     )}

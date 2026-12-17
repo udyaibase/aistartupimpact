@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -165,7 +166,7 @@ function AccountMenu({ employer, shell }: Props) {
         {shell.logoUrl ? (
           <Image src={shell.logoUrl} alt="" className="w-full h-full object-cover" width={32} height={32} sizes="32px" />
         ) : (
-          <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">{(shell.viewerName || shell.companyName).charAt(0).toUpperCase()}</span>
+          <span className="text-xs font-semibold text-gray-600 dark:text-gray-300"><PersonMark /></span>
         )}
       </button>
 

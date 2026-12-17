@@ -1,21 +1,23 @@
 'use server';
 
-import { jwtSecret } from '@/lib/jwt-secret';
 import { sql } from '@/lib/db';
-import { getUserSession, refreshUserToken } from '@/lib/user-session';
+import { getUserSession, refreshUserToken, verifyUserToken } from '@/lib/user-session';
 import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
 import { cleanJobPrefs, cleanTopics, isIntent, isReferralSource, MAX_INTENTS, topicById } from '@/lib/personalization/topics';
 import { JOB_CATEGORIES } from '@/lib/jobs/composer';
+import { invalidateCache } from '@/lib/cache';
+import { recommendationsKey } from '@/lib/personalization/recommend';
 
-const JWT_SECRET = jwtSecret(process.env.USER_JWT_SECRET, 'USER_JWT_SECRET');
 
 async function getSessionIds() {
   const cookieStore = await cookies();
   const token = cookieStore.get('user-token')?.value;
   if (!token) return null;
-  const { payload } = await jwtVerify(token, JWT_SECRET);
-  return { userId: payload.userId as string, sessionId: payload.sessionId as string };
+  // The sign-in must still be live, not just a validly signed cookie: a signed-out or revoked copy must not be able
+  // to save answers to the account.
+  const ids = await verifyUserToken(token);
+  if (!ids?.sessionId) return null;
+  return { userId: ids.userId, sessionId: ids.sessionId };
 }
 
 export interface OnboardingAnswers {
@@ -90,6 +92,7 @@ export async function completeOnboarding(data: OnboardingAnswers): Promise<{ suc
     }
 
     await refreshUserToken(userId, sessionId);
+    await invalidateCache(recommendationsKey(userId));
     return { success: true };
   } catch (err) {
     console.error('[onboarding] could not save:', err instanceof Error ? err.message : err);

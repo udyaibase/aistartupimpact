@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import Image from 'next/image';
 import { BadgeCheck, Check, Circle, MapPin, Briefcase, Clock, Wallet } from 'lucide-react';
 import JobDescription from '@/components/jobs/JobDescription';
@@ -46,7 +47,7 @@ export function JobPreview({ draft, company }: { draft: JobDraft; company: Compo
       <div className="p-4">
         <div className="flex items-center gap-2.5 mb-3">
           <span className="w-10 h-10 rounded-[10px] bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 overflow-hidden flex items-center justify-center font-sora font-bold text-gray-700 dark:text-gray-200 shrink-0" aria-hidden>
-            {company.logoUrl ? <Image src={company.logoUrl} alt="" width={40} height={40} sizes="40px" className="w-full h-full object-cover" /> : company.name.charAt(0).toUpperCase()}
+            {company.logoUrl ? <Image src={company.logoUrl} alt="" width={40} height={40} sizes="40px" className="w-full h-full object-cover" /> : <CompanyMark />}
           </span>
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-sm font-semibold text-gray-900 dark:text-white truncate">

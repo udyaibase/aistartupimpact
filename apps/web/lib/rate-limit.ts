@@ -140,6 +140,17 @@ export const draftSaveRateLimit = redis ? new Ratelimit({
   prefix: "ratelimit:founderdraft",
 }) : null;
 
+/**
+ * Link previews for the listing forms, per founder. Each one makes our server fetch a page from the internet, so
+ * it gets a far lower limit than ordinary API calls: nobody filling in a form needs more than a few a minute.
+ */
+export const linkPreviewRateLimit = redis ? new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(10, "1 m"),
+  analytics: false,
+  prefix: "ratelimit:linkpreview",
+}) : null;
+
 /** DNS ownership checks for a startup or tool, per founder. Each one makes outside DNS lookups. */
 export const dnsCheckRateLimit = redis ? new Ratelimit({
   redis,

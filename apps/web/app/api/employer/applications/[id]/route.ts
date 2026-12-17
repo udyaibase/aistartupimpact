@@ -5,7 +5,7 @@ import type { JobBoardAppStatus } from '@prisma/client';
 import { employerContext, loadDetail, saveBookingUrl } from '@/lib/employer/applications';
 import { MOVABLE, moveApplications } from '@/lib/employer/pipeline';
 import { parseExitInput } from '@/lib/employer/exit-reasons';
-import { canDecide } from '@/lib/employer/decisions';
+import { canDecide, DECISION_OWNER_ONLY, needsDecisionOwner } from '@/lib/employer/decisions';
 import { can } from '@/lib/employer/permissions';
 import { writeLimited } from '@/lib/employer/write-limit';
 import { employerApi } from '@/lib/employer/api-session';
@@ -46,6 +46,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   if (!MOVABLE.includes(toStatus)) return NextResponse.json({ error: 'Choose a stage.' }, { status: 400 });
   const exit = parseExitInput(toStatus, b);
   if (!exit.ok) return NextResponse.json({ error: exit.error, field: exit.field }, { status: 400 });
+  if (await needsDecisionOwner(session, [id], toStatus)) return NextResponse.json({ error: DECISION_OWNER_ONLY, code: 'decision_owner' }, { status: 403 });
 
   const ctx = await employerContext(session.id);
   const bookingUrl = await saveBookingUrl(session.id, b.bookingUrl, ctx.bookingUrl);

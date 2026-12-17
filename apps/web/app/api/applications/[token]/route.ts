@@ -25,7 +25,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ toke
 
   const app = await findByStatusToken(token);
   if (!app) return NextResponse.json({ error: 'This link is no longer valid.' }, { status: 404 });
-  const { action, code } = await request.json().catch(() => ({}));
+  const { action, code } = (await request.json().catch(() => null)) ?? {}; // a body of `null` is valid JSON
 
   if (action === 'send_code') {
     if (app.fullName === 'Deleted applicant') return NextResponse.json({ error: 'This application was deleted.' }, { status: 410 });

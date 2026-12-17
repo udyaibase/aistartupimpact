@@ -8,6 +8,8 @@ import {
 import { sql } from '@/lib/db';
 import { hqInIndia } from '@/lib/india-hq';
 import { buildFallback } from '@/lib/build-fallback';
+import { redirect } from 'next/navigation';
+import { ADVERTISE_OPEN } from '@/lib/advertise-open';
 
 function LinkedInIcon({ className }: { className?: string }) {
   return (
@@ -236,6 +238,8 @@ function zoneTable(rate: number): Omit<ZoneRow, 'name'> {
 }
 
 export default async function AdvertisePage() {
+  // Hidden for now: an old link or bookmark lands on the partner form instead.
+  if (!ADVERTISE_OPEN) redirect('/partner');
   const [startupCountResult, articleCountResult, toolCountResult, newsletterCountResult] = await Promise.all([
     sql`SELECT COUNT(*)::int as count FROM "Startup" WHERE ${hqInIndia('"Startup"')} AND "deletedAt" IS NULL AND "isApproved" = true`.catch(buildFallback([{ count: 0 }], 'advertise counts')),
     sql`SELECT COUNT(*)::int as count FROM "Article" WHERE status = 'PUBLISHED'`.catch(buildFallback([{ count: 0 }], 'advertise counts')),

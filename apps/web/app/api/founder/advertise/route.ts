@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     const order = await razorpay.orders.create({
       amount: pricing.total,
       currency: 'INR',
-      receipt: `adv_pkg_${session.userId}_${Date.now()}`,
+      receipt: `adv_pkg_${session.userId.replace(/-/g, '').slice(0, 16)}_${Date.now()}`, // the payment provider refuses a receipt over 40 characters
       notes: {
         founderId: session.userId,
         tier,

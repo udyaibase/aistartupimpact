@@ -61,6 +61,9 @@ export const SECTION_ROLES: Record<string, readonly string[]> = {
   '/privacy-requests': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/audit-log': ['SUPER_ADMIN'],
   '/support': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
+  '/feedback': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
+  // Leads hold names, emails and phone numbers sent through the public forms.
+  '/leads': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/reports': ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'],
   '/settings': ['SUPER_ADMIN'],
   '/dev-tools': ['SUPER_ADMIN'],

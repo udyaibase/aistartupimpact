@@ -3,7 +3,7 @@ import { engagementContent, pickEngagementEmail, type FounderFacts } from '@/lib
 
 const live: NonNullable<FounderFacts['listing']> = { name: 'Acme AI', slug: 'acme-ai', kind: 'startup', isLive: true, isVerified: true, missing: [], updatedDaysAgo: 5 };
 const facts = (over: Partial<FounderFacts> = {}, listing: Partial<typeof live> | null = {}): FounderFacts => ({
-  name: 'Asha', accountAgeDays: 100, listing: listing === null ? null : { ...live, ...listing }, viewsLast7Days: 0,
+  name: 'Asha', accountAgeDays: 100, listing: listing === null ? null : { ...live, ...listing }, founderMissing: [], viewsLast7Days: 0, viewsLast30Days: 0,
   daysSinceLastPost: 1, openJobs: 1, upcomingEvents: 1, lastSignInDaysAgo: 1, ...over,
 });
 
@@ -79,5 +79,53 @@ describe('engagementContent', () => {
       expect(c.ctaPath.startsWith('/'), type).toBe(true);
       expect(c.subject, type).not.toContain('undefined');
     }
+  });
+});
+
+describe('the founder profile and come-back emails', () => {
+  it('asks for the founder’s own missing details once the startup is live, after the startup’s own gaps', () => {
+    expect(pickEngagementEmail(facts({ founderMissing: ['a photo', 'a short bio'] }), [])).toBe('complete_founder_profile');
+    // The startup's own gaps and verifying come first.
+    expect(pickEngagementEmail(facts({ founderMissing: ['a photo'] }, { missing: ['a logo'] }), [])).toBe('complete_profile');
+    expect(pickEngagementEmail(facts({ founderMissing: ['a photo'] }, { isVerified: false }), [])).toBe('verify_listing');
+    // Not while waiting for review, and not again within its own gap.
+    expect(pickEngagementEmail(facts({ founderMissing: ['a photo'] }, { isLive: false }), [])).toBeNull();
+    expect(pickEngagementEmail(facts({ founderMissing: ['a photo'] }), [{ type: 'complete_founder_profile', daysAgo: 20 }])).toBeNull();
+  });
+
+  it('writes to an away founder only when there is something real to say', () => {
+    expect(pickEngagementEmail(facts({ lastSignInDaysAgo: 40, viewsLast30Days: 12 }), [])).toBe('come_back');
+    // Away, but nobody visited: no bare "we miss you".
+    expect(pickEngagementEmail(facts({ lastSignInDaysAgo: 40, viewsLast30Days: 2 }), [])).toBeNull();
+    // Not away.
+    expect(pickEngagementEmail(facts({ lastSignInDaysAgo: 10, viewsLast30Days: 50 }), [])).toBeNull();
+    // Never signed in since joining long ago counts as away.
+    expect(pickEngagementEmail(facts({ lastSignInDaysAgo: null, accountAgeDays: 90, viewsLast30Days: 9 }), [])).toBe('come_back');
+  });
+
+  it('still obeys one email a week and stops after four ignored ones', () => {
+    const away = facts({ lastSignInDaysAgo: 40, viewsLast30Days: 12 });
+    expect(pickEngagementEmail(away, [{ type: 'post_job', daysAgo: 3 }])).toBeNull();
+    const ignored = [8, 15, 22, 29].map((daysAgo) => ({ type: 'post_update' as const, daysAgo }));
+    expect(pickEngagementEmail(away, ignored)).toBeNull();
+  });
+
+  it('the wording names what is missing and the real number, and nothing invented', () => {
+    const profile = engagementContent('complete_founder_profile', facts({ founderMissing: ['a photo', 'a short bio'] }));
+    expect(profile.subject).toBe('Your founder page is missing a photo');
+    expect(profile.paragraphs[0]).toContain('no photo and short bio yet');
+    expect(profile.ctaPath).toBe('/founder/profile');
+    const back = engagementContent('come_back', facts({ viewsLast30Days: 1234 }, { missing: ['a logo'] }));
+    expect(back.subject).toBe('Acme AI got 1,234 views while you were away');
+    expect(back.paragraphs[1]).toBe('It is still missing a logo.');
+  });
+
+  it('the hiring and events emails list benefits the site really gives, with no numbers', () => {
+    const job = engagementContent('post_job', facts()).paragraphs.join(' ');
+    expect(job).toContain('Udyaibase AI Jobs and on your startup profile');
+    expect(job).toContain('your own website');
+    const event = engagementContent('post_event', facts()).paragraphs.join(' ');
+    expect(event).toContain('check-in');
+    for (const text of [job, event]) expect(text).not.toMatch(/\d+[kK+%x]|\d{2,}\+/);
   });
 });

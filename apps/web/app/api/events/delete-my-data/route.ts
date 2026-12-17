@@ -12,7 +12,8 @@ export async function POST(request: NextRequest) {
     const { success } = await checkRateLimit(strictRateLimit, identifier);
     if (!success) return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 });
 
-    const { token } = await request.json();
+    const body = await request.json().catch(() => null);
+    const token = typeof body?.token === 'string' ? body.token : '';
 
     if (!token) {
       return NextResponse.json(
@@ -26,8 +27,12 @@ export async function POST(request: NextRequest) {
 
     try {
       const { payload } = await jwtVerify(token, secret);
+      // The link must have been made for this and nothing else. Unsubscribe links are signed with the same key
+      // and also carry an email; without this check any of them (one forwarded email is enough) could erase a
+      // person's tickets, paid ones included.
+      if (payload.purpose !== 'event-data-delete') throw new Error('Wrong kind of link');
       email = payload.email as string;
-      if (!email) throw new Error('No email in token');
+      if (!email || typeof email !== 'string') throw new Error('No email in token');
     } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid or expired link' },

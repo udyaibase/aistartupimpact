@@ -5,7 +5,7 @@ const { queryRaw, executeRaw, verifyDNS, markStartupVerified, recordTakeover } =
   queryRaw: vi.fn(), executeRaw: vi.fn(), verifyDNS: vi.fn(), markStartupVerified: vi.fn(async () => {}), recordTakeover: vi.fn(async () => {}),
 }));
 vi.mock('@udyaibase/database', () => ({ prisma: { $queryRaw: queryRaw, $executeRaw: executeRaw } }));
-vi.mock('@/lib/founder-auth', () => ({ getFounderSession: async () => ({ userId: 'new', name: 'New' }) }));
+vi.mock('@/lib/founder-auth', () => ({ getFounderSession: async () => ({ userId: 'new', name: 'New' }), getFounderSessionAnyAccess: async () => ({ userId: 'new', name: 'New', accessProven: true }) }));
 // The route limits DNS checks per founder; the limiter itself is not under test (and must not reach a real store).
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: async () => ({ success: true, reset: 0 }), rateLimitMessage: () => '', retryAfterHeaders: () => ({}), dnsCheckRateLimit: null }));
 vi.mock('@udyaibase/utils/src/verification/dns', () => ({ verifyDNS }));

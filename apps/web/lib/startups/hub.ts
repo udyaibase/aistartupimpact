@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { sql } from '@/lib/db';
 import { articlePath } from '@/lib/seo';
 
@@ -36,7 +37,8 @@ export type HubRound = {
   leadInvestors: string[];
   startup: HubStartup;
 };
-export type HubHiring = { startup: HubStartup; openJobs: number; employerSlug: string };
+/** `titles` are the two newest open roles, so the card can say what the company is hiring for. */
+export type HubHiring = { startup: HubStartup; openJobs: number; employerSlug: string; titles: string[] };
 export type HubStory = { title: string; href: string; type: string; publishedAt: string; startup: HubStartup };
 export type HubCount = { name: string; count: number };
 
@@ -98,7 +100,10 @@ export function sortStages(stages: HubCount[]): HubCount[] {
   return [...stages].sort((a, b) => at(a.name) - at(b.name));
 }
 
-export async function getStartupsHub(): Promise<StartupsHub> {
+/** Once per page build: the page and its title both ask for it, and it is nine queries. */
+export const getStartupsHub = cache(loadStartupsHub);
+
+async function loadStartupsHub(): Promise<StartupsHub> {
   const [totals, sectorList, sectorRows, rounds, hiring, cities, stages, stories, newest] = await Promise.all([
     part('totals', { total: 0, sectorCount: 0, cityCount: 0, withCity: 0 }, async () => {
       const rows = await sql`
@@ -167,7 +172,8 @@ export async function getStartupsHub(): Promise<StartupsHub> {
     // Startups with open jobs on the AI Jobs board (the same rules the jobs pages use for "open").
     part('hiring', [] as HubHiring[], async () => {
       const rows = await sql`
-        SELECT e.slug AS "employerSlug", COUNT(jl.id)::int AS "openJobs", ${STARTUP_COLS}
+        SELECT e.slug AS "employerSlug", COUNT(jl.id)::int AS "openJobs",
+               (ARRAY_AGG(jl.title ORDER BY jl."publishedAt" DESC NULLS LAST))[1:2] AS titles, ${STARTUP_COLS}
         FROM "JobBoardListing" jl
         JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
         JOIN "Startup" s ON s.id = e."startupId"
@@ -175,7 +181,7 @@ export async function getStartupsHub(): Promise<StartupsHub> {
           AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW())
         GROUP BY e.slug, s.id
         ORDER BY "openJobs" DESC, MAX(jl."publishedAt") DESC NULLS LAST LIMIT 6`;
-      return (rows as any[]).map((r) => ({ startup: toStartup(r), openJobs: Number(r.openJobs), employerSlug: r.employerSlug }));
+      return (rows as any[]).map((r) => ({ startup: toStartup(r), openJobs: Number(r.openJobs), employerSlug: r.employerSlug, titles: Array.isArray(r.titles) ? r.titles.filter(Boolean).map(String) : [] }));
     }),
 
     part('cities', [] as HubCount[], async () => {
@@ -193,15 +199,19 @@ export async function getStartupsHub(): Promise<StartupsHub> {
 
     // The latest published story or news piece about each startup, newest first (sponsored posts left out).
     part('stories', [] as HubStory[], async () => {
+      // The newest 200 pieces are enough to find four different startups; before, the latest piece of every
+      // startup that ever had one was read and sorted just to keep four.
       const rows = await sql`
-        SELECT DISTINCT ON (s.id) a.title, a.slug AS "articleSlug", a.type::text AS "articleType", a."publishedAt", ${STARTUP_COLS}
+        SELECT a.title, a.slug AS "articleSlug", a.type::text AS "articleType", a."publishedAt", ${STARTUP_COLS}
         FROM "Article" a JOIN "Startup" s ON s.id = a."startupId"
         WHERE ${LIVE} AND a.status = 'PUBLISHED' AND a."deletedAt" IS NULL AND a."publishedAt" <= NOW()
           AND a.type::text IN ('STORY', 'FOUNDER_STORY', 'NEWS', 'STARTUP_UPDATE')
-        ORDER BY s.id, a."publishedAt" DESC`;
+        ORDER BY a."publishedAt" DESC LIMIT 200`;
+      const seen = new Set<string>();
       return (rows as any[])
         .map((r) => ({ title: r.title, href: articlePath(r.articleType, r.articleSlug), type: r.articleType, publishedAt: new Date(r.publishedAt).toISOString(), startup: toStartup(r) }))
-        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+        // Newest first already: keep each startup's first (latest) piece.
+        .filter((x) => (seen.has(x.startup.slug) ? false : (seen.add(x.startup.slug), true)))
         .slice(0, 4);
     }),
 

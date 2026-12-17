@@ -31,7 +31,7 @@ describe('salaryText: one way to write a salary', () => {
   });
 
   it('no job page formats salary by hand any more', () => {
-    for (const p of ['app/(public)/jobs/JobListClient.tsx', 'app/(public)/jobs/[slug]/page.tsx', 'app/(public)/page.tsx']) {
+    for (const p of ['app/(public)/jobs/JobListClient.tsx', 'app/(public)/jobs/[slug]/page.tsx', 'components/home/HomeSections.tsx']) {
       expect(read(p)).not.toMatch(/salaryM(in|ax) \/ 1000/);
       expect(read(p)).toContain('salaryText(');
     }

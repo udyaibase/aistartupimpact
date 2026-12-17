@@ -99,7 +99,7 @@ export default function StepDetails({ formData, updateFormData }: Props) {
             <img
               src={formData.coverImageUrl}
               alt="Cover"
-              className="w-full h-48 object-cover"
+              className="w-full aspect-[16/9] object-cover"
             />
             <button
               onClick={() => updateFormData({ coverImageUrl: "" })}
@@ -112,12 +112,13 @@ export default function StepDetails({ formData, updateFormData }: Props) {
           <button
             onClick={() => coverInputRef.current?.click()}
             disabled={uploadingCover}
-            className="w-full h-48 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl flex flex-col items-center justify-center gap-2 text-gray-400 hover:border-brand/40 hover:text-brand transition-colors"
+            className="w-full aspect-[16/9] max-h-64 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl flex flex-col items-center justify-center gap-2 text-gray-400 hover:border-brand/40 hover:text-brand transition-colors"
           >
             <Upload className="w-6 h-6" />
             <span className="text-sm font-jakarta">
               {uploadingCover ? "Uploading..." : "Click to upload cover image"}
             </span>
+            <span className="text-xs font-jakarta">16:9 · 1920×1080 shows without cropping</span>
           </button>
         )}
         <input

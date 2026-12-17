@@ -1,10 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useUser } from '@/components/UserProvider';
+import { SignupCard, signupOfferDue } from '@/components/auth/BrowseSignupPrompt';
 import { ExternalLink, Briefcase, CheckCircle2 } from 'lucide-react';
 import { appliedOn, useAppliedJobs } from '@/hooks/useAppliedJobs';
 import SaveJobButton from './SaveJobButton';
 import ShareMenu from '@/components/shared/ShareMenu';
+
+/** What a free account gives a job seeker. Every line is something the site does today. */
+const ACCOUNT_LINES = [
+  'Track every application in one place',
+  'Save jobs and get alerts for new AI roles',
+  'Be found by AI startups with an Open to work profile',
+];
+/** Keeps count of the jobs the account card was already offered on in this visit. */
+const OFFERED_KEY = 'ub:apply-offered';
 
 interface JobActionsProps {
   applyUrl: string;
@@ -44,6 +56,31 @@ export default function JobActions({ applyUrl, isExternal, jobTitle, jobUrl, com
   const appliedText = applied ? `${applied.withdrawn ? 'You withdrew' : 'Applied'} · ${appliedOn(applied.appliedAt)}` : '';
 
   // The phone bar shows only while neither Apply button on the page (marked data-apply-anchor) is visible.
+  // A signed-out reader who clicks Apply is first offered a free account: the moment they want something is the
+  // best moment to ask. The card has a plain link to carry on without one, so nobody is stopped from applying.
+  // Signed-in readers, and anyone we are not yet sure about, go straight through.
+  const { user, loading: userLoading, likelySignedIn } = useUser();
+  const [offer, setOffer] = useState(false);
+  const onApply = (e: MouseEvent) => {
+    if (userLoading || user || likelySignedIn !== false) return;
+    if (!signupOfferDue(OFFERED_KEY, jobSlug)) return;
+    e.preventDefault();
+    setOffer(true);
+  };
+  // Drawn at the end of the page, not inside the button: the phone bar is moved with a transform, which would
+  // otherwise trap the popup inside it.
+  const offerCard = offer && typeof document !== 'undefined' ? createPortal(
+    <SignupCard
+      title="Apply faster with a free account"
+      intro="One account for every application on Udyaibase. It takes under a minute, then you go straight to this application."
+      lines={ACCOUNT_LINES}
+      onClose={() => setOffer(false)}
+      returnTo={isExternal ? undefined : href}
+      skip={{ label: isExternal ? 'Continue to the company site without an account' : 'Continue without an account', href, newTab: isExternal, onClick: () => setOffer(false) }}
+    />,
+    document.body,
+  ) : null;
+
   const [anchorsVisible, setAnchorsVisible] = useState(true);
   useEffect(() => {
     if (variant !== 'bar') return;
@@ -72,13 +109,14 @@ export default function JobActions({ applyUrl, isExternal, jobTitle, jobUrl, com
           {done ? (
             <a href={appliedHref} className="shrink-0 inline-flex items-center min-h-[44px] px-4 rounded-[10px] border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-900 dark:text-white">View application</a>
           ) : (
-            <a href={href} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noopener noreferrer' : undefined}
+            <a href={href} onClick={onApply} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noopener noreferrer' : undefined}
               className="btn-brand !rounded-[10px] shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-5 text-sm">
               {isExternal ? 'Apply' : 'Apply now'}
               {isExternal && <><ExternalLink className="w-4 h-4" aria-hidden /><span className="sr-only"> on the company site (opens in a new tab)</span></>}
             </a>
           )}
         </div>
+        {offerCard}
       </div>
     );
   }
@@ -98,11 +136,14 @@ export default function JobActions({ applyUrl, isExternal, jobTitle, jobUrl, com
 
   if (variant === 'button') {
     return (
-      <a href={href} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noopener noreferrer' : undefined}
+      <>
+      <a href={href} onClick={onApply} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noopener noreferrer' : undefined}
         className="btn-brand !rounded-[10px] inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[44px] px-6 text-sm">
         {isExternal ? 'Apply on company site' : 'Apply now'}
         {isExternal ? <><ExternalLink className="w-4 h-4" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></> : <Briefcase className="w-4 h-4" aria-hidden />}
       </a>
+      {offerCard}
+      </>
     );
   }
 
@@ -123,6 +164,7 @@ export default function JobActions({ applyUrl, isExternal, jobTitle, jobUrl, com
         ) : (
         <a
           href={href}
+          onClick={onApply}
           target={isExternal ? '_blank' : undefined}
           rel={isExternal ? 'noopener noreferrer' : undefined}
           className="btn-brand !rounded-md inline-flex items-center gap-1.5 sm:gap-2 h-10 sm:h-auto px-5 sm:px-6 sm:py-3 text-sm justify-center"
@@ -148,6 +190,7 @@ export default function JobActions({ applyUrl, isExternal, jobTitle, jobUrl, com
           entityId={jobId}
         />
       </div>
+      {offerCard}
     </div>
   );
 }

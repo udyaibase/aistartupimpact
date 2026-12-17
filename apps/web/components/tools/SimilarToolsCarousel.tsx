@@ -3,6 +3,8 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Shapes } from 'lucide-react';
+import SectionIcon from '@/components/startups/SectionIcon';
 import ToolMiniCard from '@/components/tools/ToolMiniCard';
 
 interface SimilarTool {
@@ -52,7 +54,7 @@ export default function SimilarToolsCarousel({ tools, categoryName, categorySlug
     <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
       <div className="flex items-end justify-between gap-3 mb-5">
         <div className="min-w-0">
-          <h2 className="font-sora font-bold text-base sm:text-xl text-navy dark:text-white">Similar tools</h2>
+          <h2 className="font-sora font-bold text-base sm:text-xl text-navy dark:text-white flex items-center gap-2.5"><SectionIcon><Shapes /></SectionIcon> Similar tools</h2>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta mt-0.5">
             {similarToolsSubtitle(tools, categoryName)}
           </p>

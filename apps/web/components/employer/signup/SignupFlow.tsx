@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Building2, Check, Loader2, Mail, Search, ShieldCheck } from 'lucide-react';
@@ -27,7 +28,7 @@ function guessFromDomain(domain: string | null) {
 function Logo({ src, name }: { src: string | null; name: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return src ? <img src={src} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
-    : <span className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-sm font-bold text-gray-600 shrink-0" aria-hidden>{name.charAt(0)}</span>;
+    : <span className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-sm font-bold text-gray-600 shrink-0" aria-hidden><CompanyMark /></span>;
 }
 
 /**

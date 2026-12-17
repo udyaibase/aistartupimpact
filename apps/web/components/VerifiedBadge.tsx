@@ -7,6 +7,8 @@ interface VerifiedBadgeProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   tooltipText?: string;
+  /** What was verified, in two words. Defaults to the startup tick's "Domain verified". */
+  label?: string;
 }
 
 const SIZES = { sm: 'w-3.5 h-3.5', md: 'w-4 h-4', lg: 'w-5 h-5' } as const;
@@ -19,13 +21,13 @@ const DEFAULT_TOOLTIP = 'The owner of this company profile proved they own its w
  * as a sibling after a `truncate` name with `shrink-0` behaviour built in, so a long name is cut, not the tick.
  * Hover (or tap) explains what was verified.
  */
-export function VerifiedBadge({ size = 'sm', className = '', tooltipText }: VerifiedBadgeProps) {
+export function VerifiedBadge({ size = 'sm', className = '', tooltipText, label = 'Domain verified' }: VerifiedBadgeProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <span
       role="img"
-      aria-label="Domain verified"
+      aria-label={label}
       className={`relative inline-flex shrink-0 items-center align-middle cursor-help ${className}`}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -42,7 +44,7 @@ export function VerifiedBadge({ size = 'sm', className = '', tooltipText }: Veri
       {/* Only mounted while open, so the explanation isn't part of the card's text */}
       {open && (
         <span role="tooltip" className="absolute z-dropdown bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 rounded-lg bg-gray-900 dark:bg-gray-800 px-3 py-2 text-left shadow-xl pointer-events-none">
-          <span className="block text-xs font-bold text-white font-jakarta">Domain verified</span>
+          <span className="block text-xs font-bold text-white font-jakarta">{label}</span>
           <span className="mt-0.5 block text-xs font-normal leading-relaxed text-gray-300 font-jakarta">{tooltipText ?? DEFAULT_TOOLTIP}</span>
         </span>
       )}

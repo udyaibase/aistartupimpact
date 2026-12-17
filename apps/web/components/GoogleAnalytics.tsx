@@ -65,7 +65,9 @@ export default function GoogleAnalytics({ measurementId }: GoogleAnalyticsProps)
       {/* Consent init script moved to root layout <head> for Next.js 16 compatibility */}
       <Script
         id="ga-script"
-        strategy="afterInteractive"
+        // After the page has finished loading and the browser is idle: Google's script (about 150 KB) no longer
+        // competes with the page's own scripts for a phone's processor in the first second.
+        strategy="lazyOnload"
         src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
         onLoad={() => {
           if (typeof window !== 'undefined' && (window as any).gtag) {

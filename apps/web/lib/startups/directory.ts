@@ -61,6 +61,9 @@ export interface FundingCounts { all: number; funded: number; unfunded: number }
 export const MAX_PAGE_SIZE = 60;
 
 /** Reads filters from URL params. Unknown values are dropped rather than passed to SQL (where a bad enum cast would fail the whole query). */
+/** The furthest page of the startup list that can be asked for. */
+export const MAX_PAGE = 200;
+
 export function parseDirectoryQuery(get: (key: string) => string | null | undefined): DirectoryQuery {
   const str = (key: string, max = 120) => {
     const v = get(key)?.trim();
@@ -89,7 +92,8 @@ export function parseDirectoryQuery(get: (key: string) => string | null | undefi
     sort: oneOf('sort', SORTS),
     relax: get('relax') === '1',
     facets: get('facets') === '1',
-    page: Math.max(1, int('page', 1)),
+    // Far pages get slower the further they go, and nobody reads page 300: stop at MAX_PAGE (search or filter instead).
+    page: Math.min(MAX_PAGE, Math.max(1, int('page', 1))),
     limit: Math.min(MAX_PAGE_SIZE, Math.max(1, int('limit', 30))),
   };
 }
@@ -117,6 +121,16 @@ const plusJoin = (parts: ReturnType<typeof sql>[]) => parts.reduce((acc, p) => s
 
 const tsWord = (w: string) => w.replace(/[^a-z0-9]/g, '');
 const groupTsQuery = (g: string[]) => g.map(tsWord).filter((w) => w.length > 1).map((w) => `${w}:*`).join(' | ');
+
+/** The similarity limit the index-backed near-miss match needs (the exact rule uses 0.45 for words of 5+ letters). */
+export const NAME_SIMILARITY_LIMIT = 0.45;
+/**
+ * True, inside the query, when the connection answering it has the limit the index-backed pick needs (set for the
+ * database by migration 20261228090000_startup_search_index). It is checked in the same query on purpose:
+ * connections opened before the setting changed still carry the old value, and a check made on one connection
+ * says nothing about another.
+ */
+const limitInPlace = sql`COALESCE(current_setting('pg_trgm.word_similarity_threshold', true)::float8, 1) <= ${NAME_SIMILARITY_LIMIT}`;
 
 /**
  * Relevance for a free-text query. Each concept (word + synonyms) matches through the weighted search index
@@ -147,8 +161,28 @@ function textSearch(u: StartupQuery) {
     ? sql`(CASE WHEN ${orJoin(u.categoryPrefixes.map((c) => sql`s.category ILIKE ${escapeLike(c) + '%'}`))} THEN 4 ELSE 0 END)`
     : sql`0`;
 
+  // First a rough pick that the indexes can answer (any word in the search data, a near-miss of the name, the
+  // category, or the phrase inside the name), then the exact rule on only those rows. Every startup the exact rule
+  // accepts passes the rough pick too, so the results are the same; the database just no longer reads every startup.
+  //
+  // The near-miss part relies on the connection's similarity limit. Where the limit is in place the first branch
+  // runs (through the indexes) and the second is skipped; on a connection without it the second branch passes every
+  // startup on to the exact rule, which is the old behaviour. Either way the answer is the same.
+  const roughPick = orJoin([
+    sql`s."searchVector" @@ to_tsquery('english', ${allTerms})`,
+    ...groups.filter((g) => g[0].length >= 4).map((g) => sql`${g[0]} <% lower(s.name)`),
+    ...groups.flatMap((g) => (startupCategoryFor(g[0]) ?? []).map((c) => sql`s.category ILIKE ${escapeLike(c) + '%'}`)),
+    nameHit,
+  ]);
+  const exact = sql`(${coverage} >= ${need} OR ${nameHit})`;
+  const candidates = sql`s.id IN (
+    SELECT s.id FROM "Startup" s WHERE ${limitInPlace} AND s."deletedAt" IS NULL AND s."isApproved" = true AND (${roughPick})
+    UNION ALL
+    SELECT s.id FROM "Startup" s WHERE NOT (${limitInPlace}) AND s."deletedAt" IS NULL AND s."isApproved" = true
+  )`;
+
   return {
-    where: sql`(${coverage} >= ${need} OR ${nameHit})`,
+    where: sql`(${candidates} AND ${exact})`,
     rank: sql`(
       ${coverage} * 10
       + ts_rank_cd(s."searchVector", to_tsquery('english', ${allTerms})) * 10
@@ -165,7 +199,11 @@ function textSearch(u: StartupQuery) {
  * each filter's counts are a branch of a UNION ALL.
  */
 async function facetCounts(f: DirectoryFilters, text: ReturnType<typeof textSearch>, funding?: FundingFilter): Promise<DirectoryFacets | null> {
-  const without = (key: FacetKey) => sql`${baseWhere({ ...f, [key]: undefined }, text)} ${fundingClause(funding)}`;
+  // With a text search, the startups that match the words are found once and every filter's count reads from that
+  // list. Before, the text match (the costly part) ran again for each of the eight counts.
+  const from = text ? sql`matched s` : sql`"Startup" s`;
+  const matched = text ? sql`WITH matched AS MATERIALIZED (SELECT s.* FROM "Startup" s WHERE s."deletedAt" IS NULL AND s."isApproved" = true AND ${text.where})` : sql``;
+  const without = (key: FacetKey) => sql`${baseWhere({ ...f, [key]: undefined }, null)} ${fundingClause(funding)}`;
   const team = sql`CASE
     WHEN s."employeeCount" IS NULL OR s."employeeCount" BETWEEN 1 AND 10 THEN '1-10'
     WHEN s."employeeCount" BETWEEN 11 AND 50 THEN '11-50'
@@ -174,25 +212,26 @@ async function facetCounts(f: DirectoryFilters, text: ReturnType<typeof textSear
     WHEN s."employeeCount" > 500 THEN '500+' END`;
   try {
     const rows = await sql`
-      (SELECT 'category' AS k, s.category AS v, COUNT(*)::int AS n FROM "Startup" s
+      ${matched}
+      (SELECT 'category' AS k, s.category AS v, COUNT(*)::int AS n FROM ${from}
         WHERE ${without('category')} AND COALESCE(s.category, '') <> '' GROUP BY s.category)
       UNION ALL
-      (SELECT 'stage', s.stage::text, COUNT(*)::int FROM "Startup" s WHERE ${without('stage')} GROUP BY s.stage)
+      (SELECT 'stage', s.stage::text, COUNT(*)::int FROM ${from} WHERE ${without('stage')} GROUP BY s.stage)
       UNION ALL
-      (SELECT 'city', MIN(trim(s."headquartersCity")), COUNT(*)::int FROM "Startup" s
+      (SELECT 'city', MIN(trim(s."headquartersCity")), COUNT(*)::int FROM ${from}
         WHERE ${without('city')} AND COALESCE(trim(s."headquartersCity"), '') <> ''
         GROUP BY lower(trim(s."headquartersCity")) ORDER BY 3 DESC LIMIT 40)
       UNION ALL
-      (SELECT 'employeeRange', ${team}, COUNT(*)::int FROM "Startup" s WHERE ${without('employeeRange')} GROUP BY 2)
+      (SELECT 'employeeRange', ${team}, COUNT(*)::int FROM ${from} WHERE ${without('employeeRange')} GROUP BY 2)
       UNION ALL
-      (SELECT 'country', 'India', COUNT(*)::int FROM "Startup" s WHERE ${without('country')} AND ${hqInIndia('s')})
+      (SELECT 'country', 'India', COUNT(*)::int FROM ${from} WHERE ${without('country')} AND ${hqInIndia('s')})
       UNION ALL
-      (SELECT 'country', 'International', COUNT(*)::int FROM "Startup" s WHERE ${without('country')} AND ${hqOutsideIndia('s')})
+      (SELECT 'country', 'International', COUNT(*)::int FROM ${from} WHERE ${without('country')} AND ${hqOutsideIndia('s')})
       UNION ALL
-      (SELECT 'businessType', s."businessType", COUNT(*)::int FROM "Startup" s
+      (SELECT 'businessType', s."businessType", COUNT(*)::int FROM ${from}
         WHERE ${without('businessType')} AND COALESCE(s."businessType", '') <> '' GROUP BY s."businessType")
       UNION ALL
-      (SELECT 'status', s.status::text, COUNT(*)::int FROM "Startup" s WHERE ${without('status')} GROUP BY s.status)
+      (SELECT 'status', s.status::text, COUNT(*)::int FROM ${from} WHERE ${without('status')} GROUP BY s.status)
     `;
     const out = Object.fromEntries(FACET_KEYS.map((k) => [k, [] as FacetCount[]])) as DirectoryFacets;
     for (const r of rows as any[]) {

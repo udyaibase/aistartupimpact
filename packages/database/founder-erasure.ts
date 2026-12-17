@@ -1,4 +1,5 @@
 import { prisma } from './index';
+import { untagFounder } from './article-mentions';
 
 /**
  * Erases a founder's account (the DPDP right to erasure). The single path for every delete button, in both apps.
@@ -45,6 +46,25 @@ export async function eraseFounderRecords(founderId: string): Promise<{ mediaUrl
       }
     }
 
+    // Articles by others that tagged this person: the tag goes back to plain text, so nothing links to a page that
+    // no longer exists. Their name stays as the author wrote it. The tag rows, the co-founder links and the record
+    // of their old page addresses go with the account.
+    const [self, oldHandles, taggedIn] = await Promise.all([
+      tx.founderUser.findUnique({ where: { id: founderId }, select: { handle: true } }),
+      tx.founderHandleHistory.findMany({ where: { founderId }, select: { handle: true } }),
+      tx.article.findMany({ where: { FounderMentions: { some: { founderId } } }, select: { id: true, content: true } }),
+    ]);
+    const handles = [self?.handle, ...oldHandles.map((h) => h.handle)].filter((h): h is string => !!h);
+    for (const a of taggedIn) {
+      if (typeof a.content !== 'string') continue;
+      const content = untagFounder(a.content, founderId, handles);
+      if (content !== a.content) await tx.article.update({ where: { id: a.id }, data: { content } });
+    }
+    await tx.articleFounderMention.deleteMany({ where: { founderId } });
+    // Also invites sent to their address that they never accepted (those rows carry the email, not the account).
+    await tx.startupCofounder.deleteMany({ where: { OR: [{ founderId }, { invitedById: founderId }, { toEmail: email }] } });
+    await tx.founderHandleHistory.deleteMany({ where: { founderId } });
+
     await tx.article.updateMany({
       where: { OR: [{ submittedById: founderId }, { founderAuthorId: founderId }], type: { in: ['FOUNDER_STORY', 'STARTUP_UPDATE'] } },
       data: { deletedAt: now },
@@ -81,6 +101,13 @@ export async function eraseFounderRecords(founderId: string): Promise<{ mediaUrl
     await tx.newsletterSubscriber.updateMany({ where: { email }, data: { isActive: false, unsubscribedAt: now } });
     await tx.founderTeamMember.deleteMany({ where: { email } });
     await tx.emailLog.deleteMany({ where: { to: email } });
+    // Feedback they sent from the portal stays as feedback, without saying whose it was.
+    await tx.portalFeedback.updateMany({
+      where: { OR: [{ accountId: founderId }, { accountEmail: email }] },
+      data: { accountEmail: 'deleted@deleted.invalid', accountName: 'Deleted founder', canContact: false },
+    });
+    // Requests they sent through the public partner and story forms hold their name, email and phone.
+    await tx.lead.deleteMany({ where: { email } });
     // Tickets stay for the record of what was handled, without saying whose they were.
     await tx.supportTicket.updateMany({
       where: { submitterId: founderId },
@@ -97,7 +124,7 @@ export async function eraseFounderRecords(founderId: string): Promise<{ mediaUrl
         data: {
           email: `deleted-${founderId}@deleted.invalid`, name: 'Deleted founder', passwordHash: null, company: null,
           previousCompany: null, role: null, phone: null, avatar: null, bio: null, linkedin: null, twitter: null,
-          website: null, verifyToken: null, resetToken: null, resetExpiry: null, companyDomain: null, companyEmail: null,
+          website: null, handle: null, headline: null, city: null, expertise: [], github: null, openTo: [], profileHiddenAt: null, profileHiddenReason: null, verifyToken: null, resetToken: null, resetExpiry: null, companyDomain: null, companyEmail: null,
           googleId: null, twoFactorEnabled: false, twoFactorSecret: null, twoFactorBackupCodes: [], pendingEmail: null,
           emailChangeToken: null, emailChangeTokenExpiry: null, unifiedUserId: null, status: 'SUSPENDED',
           deactivatedAt: now, deletedAt: now, sessionsValidAfter: now,

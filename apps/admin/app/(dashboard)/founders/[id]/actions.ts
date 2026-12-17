@@ -12,6 +12,7 @@ import { logAuditEvent, logPersonalDataView } from '@/lib/audit-log';
 import { r2, R2_BUCKET } from '@/lib/media';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
+import { setFounderPageHidden } from '@/lib/founder-page';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -39,6 +40,8 @@ export async function getFounderByIdAction(founderId: string) {
         "emailVerified",
         status,
         "deactivatedAt"::text AS "deactivatedAt",
+        handle, "profileHiddenAt"::text AS "profileHiddenAt", "profileHiddenReason",
+        "accessVerifiedAt"::text AS "accessVerifiedAt", "accessMethod", "accessDomain",
         "onboardingCompleted",
         "onboardingStep",
         avatar,
@@ -181,6 +184,46 @@ export async function deleteFounderAction(founderId: string) {
   }
 }
 
+/** Take a founder's public page down, or put it back. The founder is told in their portal. */
+export async function setFounderPageHiddenAction(founderId: string, hide: boolean, reason?: string) {
+  const { error: authError } = await requireActionAuth(['SUPER_ADMIN', 'EDITOR_IN_CHIEF']);
+  if (authError) return { success: false, error: authError };
+  try {
+    const handle = await setFounderPageHidden(founderId, hide, reason);
+    if (handle === null) return { success: false, error: 'That founder no longer exists.' };
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'FOUNDER', resourceId: founderId, after: { publicPage: hide ? 'taken down' : 'restored' } });
+    return { success: true };
+  } catch (error: any) {
+    console.error('Founder page visibility error:', error);
+    return { success: false, error: publicError(error) || 'Couldn’t change the page.' };
+  }
+}
+
+/**
+ * Open or close the founder portal for one founder by hand. The portal normally opens only after the founder proves
+ * a company domain (a code to a work email on it, or a DNS record); this is for a real founder who can do neither,
+ * after our team has checked the company another way. Closing it puts them back at the proof screen.
+ */
+export async function setFounderAccessAction(founderId: string, grant: boolean) {
+  const { error: authError } = await requireActionAuth(['SUPER_ADMIN', 'EDITOR_IN_CHIEF']);
+  if (authError) return { success: false, error: authError };
+  try {
+    const rows = grant
+      ? await sql`UPDATE "FounderUser" SET "accessVerifiedAt" = NOW(), "accessMethod" = 'ADMIN', "updatedAt" = NOW()
+                  WHERE id = ${founderId} AND "accessVerifiedAt" IS NULL RETURNING id`
+      : await sql`UPDATE "FounderUser" SET "accessVerifiedAt" = NULL, "accessMethod" = NULL, "updatedAt" = NOW()
+                  WHERE id = ${founderId} AND "accessVerifiedAt" IS NOT NULL RETURNING id`;
+    if (rows.length === 0) return { success: false, error: grant ? 'This founder already has portal access.' : 'This founder has no stamped access to remove.' };
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'FOUNDER', resourceId: founderId, after: { portalAccess: grant ? 'approved by hand' : 'removed' } });
+    return { success: true };
+  } catch (error: any) {
+    console.error('Founder access error:', error);
+    return { success: false, error: publicError(error) || 'Couldn’t change portal access.' };
+  }
+}
+
+const FOUNDER_STATUSES = ['ACTIVE', 'SUSPENDED', 'PENDING_VERIFICATION'];
+
 export async function updateFounderStatusAction(founderId: string, newStatus: string) {
   try {
     const session: any = await getServerSession(authOptions);
@@ -188,12 +231,14 @@ export async function updateFounderStatusAction(founderId: string, newStatus: st
     if (!session?.user || session.user.role !== 'SUPER_ADMIN') {
       return { success: false, error: 'Only Super Admins can update founder status' };
     }
+    if (!FOUNDER_STATUSES.includes(newStatus)) return { success: false, error: 'Unknown status' };
 
     await sql`
       UPDATE "FounderUser"
       SET status = ${newStatus}, "updatedAt" = NOW()
       WHERE id = ${founderId}
     `;
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'FOUNDER', resourceId: founderId, after: { status: newStatus } });
 
     return { success: true };
   } catch (error: any) {

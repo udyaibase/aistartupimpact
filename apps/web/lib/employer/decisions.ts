@@ -25,6 +25,25 @@ export function canDecide(session: Pick<EmployerSession, 'role' | 'email'>, job:
   return session.role === 'OWNER' || me === (job.decisionDelegateEmail ?? '').toLowerCase();
 }
 
+export const DECISION_OWNER_ONLY = 'Only this job’s decision owner (or their delegate) records the final decision.';
+
+/**
+ * How many of these candidates this person may not move to that stage. Moving a candidate is the same act as
+ * deciding when it is the decision itself: to Offer, to Hired (unless an offer was already made), or to Rejected
+ * straight from Final decision. Rejecting earlier in the pipeline is ordinary screening and stays open to recruiters.
+ */
+export async function needsDecisionOwner(session: Pick<EmployerSession, 'id' | 'role' | 'email'>, ids: string[], toStatus: string): Promise<number> {
+  if (!['OFFER', 'HIRED', 'REJECTED'].includes(toStatus) || !ids.length) return 0;
+  const apps = await prisma.jobBoardApplication.findMany({
+    where: { id: { in: ids }, Listing: { employerId: session.id } },
+    select: { status: true, Listing: { select: { decisionOwnerEmail: true, decisionDelegateEmail: true } } },
+  });
+  return apps.filter((a) => {
+    const isDecision = toStatus === 'OFFER' || (toStatus === 'HIRED' && a.status !== 'OFFER') || (toStatus === 'REJECTED' && a.status === 'DECISION');
+    return isDecision && a.status !== toStatus && !canDecide(session, a.Listing);
+  }).length;
+}
+
 /** Who the job shows as the decision owner. */
 export function decisionOwnerLabel(job: DecisionJob): string {
   return job.decisionOwnerEmail ?? 'Workspace owners';

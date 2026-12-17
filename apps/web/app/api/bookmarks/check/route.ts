@@ -35,10 +35,13 @@ export async function GET(request: NextRequest) {
 
     // Check saved startups
     if (startupIds.length > 0) {
+      // Saving a startup became following it (lib/startups/follow.ts).
       const savedStartups = await sql`
-        SELECT "startupSlug" FROM "SavedStartup"
-        WHERE "userId" = ${session.id}
-          AND "startupSlug" = ANY(${startupIds})
+        SELECT s.slug AS "startupSlug" FROM "StartupFollow" f
+        JOIN "Startup" s ON s.id = f."startupId"
+        WHERE f."userId" = ${session.id}
+          AND f."confirmedAt" IS NOT NULL AND f."unsubscribedAt" IS NULL
+          AND s.slug = ANY(${startupIds})
       `;
       savedStartups.forEach((row: any) => {
         saved[`startup-${row.startupSlug}`] = true;

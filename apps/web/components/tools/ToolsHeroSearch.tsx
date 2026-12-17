@@ -1,11 +1,11 @@
 'use client';
 
+import { ToolMark } from '@/components/ui/DefaultMarks';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronDown, Loader2, Search, Star, X } from 'lucide-react';
-import { decodeDirectory } from '@/lib/tools/directory-wire';
-import { indexTools, searchTools, type SearchableTool, type ToolIndex } from '@/lib/search/tool-search';
+import type { SearchableTool } from '@/lib/search/tool-search';
 import { understandToolQuery } from '@/lib/search/understand';
 import { PriceChip } from '@/components/tools/ToolMiniCard';
 
@@ -33,8 +33,8 @@ const SHOWN = 5;
  * (price, free trial, the kind of tool) and the best matches, before you leave the page. Enter or "Search"
  * opens the full list with the same search.
  *
- * Runs in the browser over the directory the full list already uses (/api/tools/directory, cached at the edge),
- * fetched the first time the box gets focus. No request per keystroke and nothing typed leaves the browser.
+ * The matches come from the server (/api/tools/search), which searches the whole directory and sends back only the
+ * few shown here, so the box works the same however many tools there are. The search text is not stored.
  */
 export default function ToolsHeroSearch({ categories = [] }: { categories?: { slug: string; name: string }[] }) {
   const router = useRouter();
@@ -47,27 +47,11 @@ export default function ToolsHeroSearch({ categories = [] }: { categories?: { sl
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
   const [promptIdx, setPromptIdx] = useState(0);
-  const [index, setIndex] = useState<ToolIndex<HeroTool> | null>(null);
+  /** The server's answer for a search: the best matches and how many there are in all. */
+  const [found, setFound] = useState<{ key: string; tools: HeroTool[]; total: number; relaxed: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
-  const loadStarted = useRef(false);
-
-  const load = useCallback(() => {
-    if (loadStarted.current) return;
-    loadStarted.current = true;
-    setLoading(true);
-    fetch('/api/tools/directory')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((payload) => {
-        const data = decodeDirectory<HeroTool & Record<string, unknown>>(payload);
-        if (!data) return;
-        const tagName = new Map<string, string>();
-        for (const g of data.tagGroups || []) for (const t of g.tags || []) tagName.set(t.id, t.name);
-        const tags = (t: HeroTool) => (data.toolTagMap[t.id] || []).map((id) => tagName.get(id)).filter(Boolean) as string[];
-        setIndex(indexTools(data.tools as HeroTool[], tags));
-      })
-      .catch(() => { loadStarted.current = false; })
-      .finally(() => setLoading(false));
-  }, []);
+  // Kept for the handlers below: the search itself starts when there is something to search for.
+  const load = useCallback(() => {}, []);
 
   // Rotating placeholder while the box is idle.
   useEffect(() => {
@@ -85,12 +69,27 @@ export default function ToolsHeroSearch({ categories = [] }: { categories?: { sl
 
   const query = value.trim();
   const understood = useMemo(() => (query ? understandToolQuery(query) : null), [query]);
-  const result = useMemo(() => {
-    if (!index || query.length < 2) return null;
-    const r = searchTools(index, query);
-    if (!category) return r;
-    return { ...r, tools: r.tools.filter((t) => (t.parentCategorySlug || t.categorySlug) === category || t.categorySlug === category) };
-  }, [index, query, category]);
+  // Ask the server for the best matches (lib/tools/server-search.ts): a short wait so typing sends one request,
+  // not one per letter, and an answer for an older search is dropped.
+  const searchKey = query.length >= 2 ? `q=${encodeURIComponent(query)}${category ? `&anycat=${encodeURIComponent(category)}` : ''}&pageSize=8` : '';
+  useEffect(() => {
+    if (!searchKey) { setLoading(false); return; }
+    let stale = false;
+    setLoading(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/tools/search?${searchKey}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (stale || !Array.isArray(data?.tools)) return;
+          setFound({ key: searchKey, tools: data.tools as HeroTool[], total: Number(data.total) || 0, relaxed: !!data.relaxed });
+        })
+        .catch(() => {})
+        .finally(() => { if (!stale) setLoading(false); });
+    }, 180);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [searchKey]);
+  // Only the answer to what is in the box now.
+  const result = found && found.key === searchKey ? found : null;
   const matches = result?.tools.slice(0, SHOWN) || [];
 
   // The kind of tool the query seems to be about: the category most of the top matches share.
@@ -229,8 +228,8 @@ export default function ToolsHeroSearch({ categories = [] }: { categories?: { sl
                 </div>
               ) : null}
 
-              {!index ? (
-                <p className="flex items-center gap-2 px-4 py-4 text-sm text-gray-500 font-jakarta"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Reading the directory…</p>
+              {!result ? (
+                <p className="flex items-center gap-2 px-4 py-4 text-sm text-gray-500 font-jakarta"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Searching…</p>
               ) : matches.length === 0 ? (
                 <p className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400 font-jakarta">
                   No tool matches that yet. Try fewer words, or describe the job (“transcribe”, “logo”, “invoices”).
@@ -249,7 +248,7 @@ export default function ToolsHeroSearch({ categories = [] }: { categories?: { sl
                         className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${i === active ? 'bg-gray-50 dark:bg-gray-900' : ''}`}
                       >
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
-                          {t.logoUrl ? <Image src={t.logoUrl} alt="" width={36} height={36} sizes="36px" className="h-full w-full object-cover" /> : <span className="font-sora text-sm font-bold text-gray-500">{t.name.charAt(0).toUpperCase()}</span>}
+                          {t.logoUrl ? <Image src={t.logoUrl} alt="" width={36} height={36} sizes="36px" className="h-full w-full object-cover" /> : <span className="font-sora text-sm font-bold text-gray-500"><ToolMark /></span>}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
@@ -276,7 +275,7 @@ export default function ToolsHeroSearch({ categories = [] }: { categories?: { sl
                 className="flex w-full items-center justify-between gap-3 border-t border-gray-100 dark:border-gray-800 px-4 py-3 text-left text-sm font-semibold text-brand font-jakarta hover:bg-gray-100 dark:hover:bg-gray-900"
               >
                 <span>
-                  {result && result.tools.length > SHOWN ? `See all ${result.tools.length} results` : 'See results in the full list'}
+                  {result && result.total > SHOWN ? `See all ${result.total} results` : 'See results in the full list'}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>

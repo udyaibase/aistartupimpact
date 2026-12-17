@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const calls = vi.hoisted(() => [] as { text: string; values: unknown[] }[]);
 const state = vi.hoisted(() => ({ toolCategories: { Coding: 'cat-coding', Data: 'cat-data' } as Record<string, string>, cities: ['city1'], failOn: '' }));
+vi.mock('@/lib/cache', () => ({ cached: (_k: string, _o: unknown, f: () => unknown) => f(), invalidateCache: async () => {} }));
 vi.mock('@/lib/db', () => ({
   sql: Object.assign(async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const text = strings.join('?');
@@ -13,7 +14,7 @@ vi.mock('@/lib/db', () => ({
     return [];
   }, {}),
 }));
-vi.mock('@/lib/user-session', () => ({ getUserSession: vi.fn(), refreshUserToken: vi.fn(async () => undefined) }));
+vi.mock('@/lib/user-session', () => ({ getUserSession: vi.fn(), refreshUserToken: vi.fn(async () => undefined), verifyUserToken: vi.fn(async () => ({ userId: 'u1', email: 'u1@example.com', sessionId: 's1' })) }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'token' }) }) }));
 vi.mock('jose', () => ({ jwtVerify: async () => ({ payload: { userId: 'u1', sessionId: 's1' } }) }));
 

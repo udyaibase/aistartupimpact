@@ -1,3 +1,4 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT } from 'jose';
 import { randomBytes } from 'crypto';
@@ -23,5 +24,6 @@ export async function startWebUserSession(
   await sql`INSERT INTO "WebUserSession" (id, "webUserId", "refreshToken", "expiresAt", "ipAddress", "userAgent", "createdAt")
     VALUES (${sessionId}, ${user.id}, ${token}, ${expiresAt.toISOString()}, ${clientIp(req)}, ${req.headers.get('user-agent') || 'unknown'}, NOW())`;
   await sql`UPDATE "WebUser" SET "lastLoginAt" = NOW() WHERE id = ${user.id}`;
+  res.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
   res.cookies.set('user-token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: WEEK, path: '/' });
 }

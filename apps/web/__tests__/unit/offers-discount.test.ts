@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(async (..._a: any[]) => 1),
+    jobBoardPayment: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
+    organizerPayment: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
     planOfferRedemption: { findUnique: vi.fn(async (_a: any): Promise<any> => null), create: vi.fn(async (_a: any) => ({})), update: vi.fn(async (_a: any) => ({})), updateMany: vi.fn(async (_a: any) => ({ count: 1 })) },
   };
   return {
     tx,
     prisma: {
       jobBoardEmployer: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
+      jobBoardPayment: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
+      organizerPayment: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
       eventOrganizer: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
       founderUser: { findUnique: vi.fn(async (_a: any): Promise<any> => null) },
       startup: { findFirst: vi.fn(async (_a: any): Promise<any> => null) },
@@ -26,7 +30,7 @@ vi.mock('@/lib/organizer-notify', () => ({ notifyOrganizer: vi.fn(async () => {}
 vi.mock('@/lib/email/send', () => ({ sendEmailFireAndForget: vi.fn() }));
 vi.mock('@/lib/jobs/apply-emails', () => ({ button: () => '', esc: (s: string) => s, shell: (s: string) => s }));
 
-import { confirmDiscount, discountNote, holdDiscount, quoteDiscount, redeemAnyCode } from '@/lib/offers/discount';
+import { confirmDiscount, discountNote, earlierCheckout, holdDiscount, quoteDiscount, redeemAnyCode } from '@/lib/offers/discount';
 import { OFFER_TEMPLATES, applyDiscount, benefitPhrase, validateOfferInput } from '@udyaibase/utils/offers';
 
 const now = new Date('2026-12-05T06:00:00Z');
@@ -110,6 +114,9 @@ describe('a discount code at checkout', () => {
     db.prisma.planOfferRedemption.updateMany.mockResolvedValue({ count: 1 });
     db.tx.$executeRaw.mockResolvedValue(1);
     db.tx.planOfferRedemption.findUnique.mockResolvedValue(null);
+    db.tx.planOfferRedemption.updateMany.mockResolvedValue({ count: 1 });
+    db.tx.jobBoardPayment.findUnique.mockResolvedValue(null);
+    db.prisma.jobBoardPayment.findUnique.mockResolvedValue(null);
     db.prisma.$transaction.mockImplementation(async (arg: any) => (typeof arg === 'function' ? arg(db.tx) : Promise.all(arg)));
   });
 
@@ -154,10 +161,82 @@ describe('a discount code at checkout', () => {
   it('lets the same account reopen checkout without taking a second place', async () => {
     const q = await quoteDiscount('EMPLOYER', 'e1', 'SAVEAB12CD', PRO_MONTH, now);
     if (!q.ok) throw new Error('quote failed');
-    db.tx.planOfferRedemption.findUnique.mockResolvedValue({ id: 'r1', status: 'PENDING' });
+    // The same order again (checkout reopened): the place is kept and the hold starts afresh.
+    db.tx.planOfferRedemption.findUnique.mockResolvedValue({ id: 'r1', status: 'PENDING', paymentRef: 'order_3', createdAt: new Date(now.getTime() - 10 * 60_000) });
     expect(await holdDiscount(q, PRO_MONTH, 'order_3', now)).toEqual({ ok: true });
     expect(db.tx.$executeRaw).not.toHaveBeenCalled();
-    expect(db.tx.planOfferRedemption.update.mock.calls[0][0]).toMatchObject({ where: { id: 'r1' }, data: { paymentRef: 'order_3' } });
+    expect(db.tx.planOfferRedemption.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'r1', paymentRef: 'order_3' }, data: { paymentRef: 'order_3' } });
+  });
+
+  // 17 December 2026: each new checkout used to move the code to a new order while the earlier orders stayed
+  // payable at the reduced price, so a single-use code could be paid with again and again.
+  describe('one code, one open checkout', () => {
+    const TOTAL = 442_382; // what the customer pays for PRO_MONTH with the code, GST included
+    const held = (over: Record<string, unknown> = {}) => ({ id: 'r1', status: 'PENDING', paymentRef: 'order_A', createdAt: new Date(now.getTime() - 10 * 60_000), ...over });
+    const unpaid = (over: Record<string, unknown> = {}) => ({ status: 'PENDING', plan: 'PRO', cycle: 'MONTHLY', totalPaise: TOTAL, ...over });
+    const quote = async () => { const q = await quoteDiscount('EMPLOYER', 'e1', 'SAVEAB12CD', PRO_MONTH, now); if (!q.ok) throw new Error('quote failed'); return q; };
+
+    it('never moves the code to a second order while the first can still be paid', async () => {
+      const q = await quote();
+      db.tx.planOfferRedemption.findUnique.mockResolvedValue(held());
+      db.tx.jobBoardPayment.findUnique.mockResolvedValue(unpaid());
+      const r = await holdDiscount(q, PRO_MONTH, 'order_B', now);
+      expect(r.ok).toBe(false);
+      expect(db.tx.planOfferRedemption.updateMany).not.toHaveBeenCalled();
+      expect(db.tx.planOfferRedemption.update).not.toHaveBeenCalled();
+      // A failed attempt can be retried on the same order, so that order still counts as open.
+      db.tx.jobBoardPayment.findUnique.mockResolvedValue(unpaid({ status: 'FAILED' }));
+      expect((await holdDiscount(q, PRO_MONTH, 'order_B', now)).ok).toBe(false);
+      // The same holds after the 45-minute hold ran out: the order itself never expires.
+      db.tx.planOfferRedemption.findUnique.mockResolvedValue(held({ status: 'RELEASED', createdAt: new Date(now.getTime() - 3 * 60 * 60_000) }));
+      db.tx.jobBoardPayment.findUnique.mockResolvedValue(unpaid());
+      expect((await holdDiscount(q, PRO_MONTH, 'order_B', now)).ok).toBe(false);
+    });
+
+    it('hands back the same order when checkout is opened again for the same purchase', async () => {
+      const q = await quote();
+      db.prisma.planOfferRedemption.findUnique.mockResolvedValue(held());
+      db.prisma.jobBoardPayment.findUnique.mockResolvedValue(unpaid());
+      expect(await earlierCheckout(q, PRO_MONTH, TOTAL, now)).toEqual({ kind: 'reuse', orderId: 'order_A' });
+    });
+
+    it('refuses the code on a different plan, billing cycle or total while that order is open', async () => {
+      const q = await quote();
+      db.prisma.planOfferRedemption.findUnique.mockResolvedValue(held());
+      db.prisma.jobBoardPayment.findUnique.mockResolvedValue(unpaid());
+      expect((await earlierCheckout(q, { ...PRO_MONTH, cycle: 'ANNUAL' }, TOTAL, now)).kind).toBe('blocked');
+      expect((await earlierCheckout(q, { ...PRO_MONTH, plan: 'SCALE' }, TOTAL, now)).kind).toBe('blocked');
+      expect((await earlierCheckout(q, PRO_MONTH, TOTAL - 100, now)).kind).toBe('blocked');
+    });
+
+    it('lets the code be used afresh once that order can no longer be paid', async () => {
+      const q = await quote();
+      // Never used, or already used and paid (a paid one is refused earlier, as "already used").
+      db.prisma.planOfferRedemption.findUnique.mockResolvedValue(null);
+      expect(await earlierCheckout(q, PRO_MONTH, TOTAL, now)).toEqual({ kind: 'none' });
+      // An order that never got a payment record never reached the customer: after a few minutes it is ignored.
+      db.prisma.planOfferRedemption.findUnique.mockResolvedValue(held({ createdAt: new Date(now.getTime() - 20 * 60_000) }));
+      db.prisma.jobBoardPayment.findUnique.mockResolvedValue(null);
+      expect(await earlierCheckout(q, PRO_MONTH, TOTAL, now)).toEqual({ kind: 'none' });
+      db.tx.planOfferRedemption.findUnique.mockResolvedValue(held({ createdAt: new Date(now.getTime() - 20 * 60_000) }));
+      expect(await holdDiscount(q, PRO_MONTH, 'order_B', now)).toEqual({ ok: true });
+      // But one created a moment ago is a checkout still being set up, and is protected.
+      db.prisma.planOfferRedemption.findUnique.mockResolvedValue(held({ createdAt: new Date(now.getTime() - 30_000) }));
+      expect((await earlierCheckout(q, PRO_MONTH, TOTAL, now)).kind).toBe('blocked');
+    });
+
+    it('of two checkouts opened at the same moment, only one gets the code', async () => {
+      const q = await quote();
+      db.tx.planOfferRedemption.findUnique.mockResolvedValue(held({ createdAt: new Date(now.getTime() - 20 * 60_000) }));
+      db.tx.planOfferRedemption.updateMany.mockResolvedValue({ count: 0 }); // the other checkout moved the row first
+      expect((await holdDiscount(q, PRO_MONTH, 'order_B', now)).ok).toBe(false);
+    });
+
+    it('fails closed: if the check itself breaks, the code is not applied', async () => {
+      const q = await quote();
+      db.prisma.planOfferRedemption.findUnique.mockRejectedValue(new Error('db down'));
+      expect((await earlierCheckout(q, PRO_MONTH, TOTAL, now)).kind).toBe('blocked');
+    });
   });
 
   it('refuses a code this account has already paid with, and one its company has used', async () => {

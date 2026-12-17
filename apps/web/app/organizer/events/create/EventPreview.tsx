@@ -27,7 +27,7 @@ export default function EventPreview({ title, subtitle, category, topics, coverI
 
       <div className="max-w-3xl mx-auto px-4 pb-16">
         {/* Cover image */}
-        <div className="relative bg-gray-100 dark:bg-gray-800 rounded-md overflow-hidden mt-6" style={{ aspectRatio: "2/1" }}>
+        <div className="relative bg-gray-100 dark:bg-gray-800 rounded-md overflow-hidden mt-6" style={{ aspectRatio: "16/9" }}>
           {coverImageUrl ? (
             <Image src={coverImageUrl} alt="" fill unoptimized className="object-cover" />
           ) : (

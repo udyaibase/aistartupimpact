@@ -16,6 +16,13 @@ export interface FounderDetail {
   emailVerified: boolean;
   status: string;
   deactivatedAt: string | null;
+  handle: string | null;
+  profileHiddenAt: string | null;
+  profileHiddenReason: string | null;
+  /** When the founder proved a company domain (or staff approved by hand); null while they are still at the gate. */
+  accessVerifiedAt: string | null;
+  accessMethod: string | null;
+  accessDomain: string | null;
   onboardingCompleted: boolean;
   onboardingStep: number;
   avatar: string | null;

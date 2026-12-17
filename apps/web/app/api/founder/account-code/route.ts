@@ -19,7 +19,7 @@ const LABELS: Record<AccountAction, string> = {
  */
 export async function POST(request: NextRequest) {
   try {
-    const guard = await founderApi();
+    const guard = await founderApi({ allowUnproven: true }); // data rights hold before the access gate too
     if (guard.error) return guard.error;
     const session = guard.session;
 

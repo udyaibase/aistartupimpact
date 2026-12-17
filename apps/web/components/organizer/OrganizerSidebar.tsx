@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CreditCard, LayoutDashboard, CalendarDays, Plus, Users, BarChart3, Settings, Send, QrCode, HelpCircle, CodeXml, History, Repeat } from 'lucide-react';
+import { CreditCard, LayoutDashboard, CalendarDays, Plus, Users, BarChart3, Settings, Send, QrCode, HelpCircle, CodeXml, History, Repeat, MessageSquarePlus } from 'lucide-react';
 import CollapsibleSidebar from '@/components/ui/CollapsibleSidebar';
 import SidebarNav, { type NavItem } from '@/components/ui/SidebarNav';
 import { useSidebar } from '@/components/ui/SidebarContext';
@@ -29,6 +29,7 @@ const getNavItems = (eventCount?: number): NavItem[] => [
   { label: 'Settings', href: '/organizer/settings', icon: Settings },
   { label: 'Activity log', href: '/organizer/activity', icon: History },
   { label: 'Help & support', href: '/organizer/support', icon: HelpCircle },
+  { label: 'Feedback', href: '/organizer/feedback', icon: MessageSquarePlus },
 ];
 
 function NewEventButton() {

@@ -1,14 +1,16 @@
 'use client';
 
 import { aiUseProblem, AI_USE_MIN, AI_USE_MAX } from '@udyaibase/utils/startup-review';
-import { founderMustHaveError } from '@udyaibase/utils/tool-required';
+import { founderMustHaveErrors, withHttps } from '@udyaibase/utils/tool-required';
 import { useState, useEffect, useRef } from 'react';
 import { StatusNote } from './Guidance';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Upload, X, Loader2, ArrowLeft, ArrowRight, Check, BadgeCheck, ShieldCheck, Clock, Pencil } from 'lucide-react';
-import { submitStartupAction, updateStartupAction, getStartupCategoriesAction, getStartupTypesAction, checkStartupDomainAction, type DomainCheck } from '@/app/founder/startups/actions';
+import { Upload, X, Loader2, ArrowLeft, ArrowRight, Check, BadgeCheck, ShieldCheck, Clock, Pencil, Megaphone, Flag, PenLine } from 'lucide-react';
+import { emailVerificationDomain } from '@/lib/startups/listing-domain';
+import { submitStartupAction, updateStartupAction, getStartupCategoriesAction, getStartupTypesAction, checkStartupDomainAction, lookUpStartupNameAction, type DomainCheck } from '@/app/founder/startups/actions';
+import { canLookUpName, type NameMatch } from '@/lib/startups/name-lookup';
 import { FormProblemList, SectionLinks, useFormProblems } from '@/components/ui/FormProblems';
 import { STARTUP_DESCRIPTION_MAX, STARTUP_TAGLINE_MAX } from '@/lib/founder/listing-validation';
 import ContactEmailField from './ContactEmailField';
@@ -76,6 +78,14 @@ interface StartupFormProps {
   founderEmail?: string;
   /** New startup already submitted (from ?created=): open on the Verify phase. */
   created?: CreatedStartup | null;
+  /** The signed-in founder's id: the unfinished form is kept for this account only. Without it nothing is kept. */
+  draftOwner?: string;
+  /** A new startup opens with the company name and website the founder gave in onboarding. */
+  initialCompany?: { name: string; websiteUrl: string };
+  /** The company domain the founder already proved at the portal's gate, if that proof still counts. */
+  provenDomain?: string | null;
+  /** Shown on a screen of its own (a first startup): leaving goes to the dashboard with a full page load. */
+  focused?: boolean;
 }
 
 export interface CreatedStartup {
@@ -88,11 +98,9 @@ export interface CreatedStartup {
 }
 
 const STEPS = [
-  { title: 'Basics', hint: 'Start with your website. We use it to check the startup isn’t listed already, and later to verify you own it.' },
-  { title: 'Details', hint: 'What you do, how far along you are, and how we reach you.' },
-  { title: 'Team', hint: 'Who’s building it. You’re already added.' },
-  { title: 'Funding & FAQs', hint: 'Both optional. Skip ahead if you’d rather add them later.' },
-  { title: 'Review', hint: 'Check everything, then submit and verify.' },
+  { title: 'Basics', hint: 'Search your company first. We check it isn’t already listed.' },
+  { title: 'Details', hint: 'Your sector, stage and contact.' },
+  { title: 'Review', hint: 'Check, then submit and verify.' },
 ] as const;
 
 const isWebUrl = (u: string) => /^https?:\/\/[^\s/.]+\.[^\s]{2,}/i.test(u.trim());
@@ -100,8 +108,21 @@ const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e.trim());
 const normEmail = (e: string | null | undefined) => (e ?? '').trim().toLowerCase();
 type DomainState = { status: 'idle' | 'checking' } | (DomainCheck & { url: string });
 
-const NEW_STARTUP: Startup = { id: '', name: '', slug: '', tagline: '', description: '', stage: 'SEED', status: 'ACTIVE' };
-const NEW_DRAFT_KEY = 'draft_founder_new_startup';
+// No stage or year to begin with: a pre-filled "Seed" and this year were wrong for most founders and easy to miss.
+const NEW_STARTUP: Startup = { id: '', name: '', slug: '', tagline: '', description: '', stage: '', status: 'ACTIVE' };
+/** Shown on the success card: the three things a founder can post from the portal (the same as the Content page). */
+const NEXT_STEPS = [
+  { href: '/founder/content/new?type=STARTUP_UPDATE', icon: Megaphone, title: 'Post an update', text: 'Share news or progress.' },
+  { href: '/founder/milestones/new', icon: Flag, title: 'Add a milestone', text: 'Funding, launch or award.' },
+  { href: '/founder/content/new?type=FOUNDER_STORY', icon: PenLine, title: 'Tell your story', text: 'Share your journey.' },
+] as const;
+/** The message for a missing logo. A new startup may leave step 1 without it; it is asked for before submitting. */
+const LOGO_MISSING = 'Upload your logo.';
+const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Active', PUBLIC: 'Public', ACQUIRED: 'Acquired', INACTIVE: 'Inactive' };
+/** The older draft, shared by everyone who used this browser. It is deleted on arrival: nobody can say whose it is. */
+const OLD_SHARED_DRAFT_KEY = 'draft_founder_new_startup';
+/** A new startup's unfinished form, kept in this browser for one account only (the id, never the email). */
+const newDraftKey = (owner: string | undefined) => (owner ? `draft_founder_new_startup:${owner}` : null);
 
 /** The site's host, to warn when an edit moves a verified listing to another domain. The server makes the final call. */
 function hostOf(url: string | null | undefined): string {
@@ -131,8 +152,9 @@ function withCurrent(options: string[], current?: string | null): string[] {
   return current && !options.includes(current) ? [current, ...options] : options;
 }
 
-export default function StartupForm({ startup: existing, existingFaqs = [], existingFundingRounds = [], initialFounder, founderEmail, created }: StartupFormProps) {
+export default function StartupForm({ startup: existing, existingFaqs = [], existingFundingRounds = [], initialFounder, founderEmail, created, draftOwner, initialCompany, provenDomain, focused = false }: StartupFormProps) {
   const isNew = !existing;
+  const draftKey = newDraftKey(draftOwner);
   const startup = existing ?? NEW_STARTUP;
   const [draftLoaded, setDraftLoaded] = useState(!isNew);
   const router = useRouter();
@@ -195,14 +217,14 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
 
 
   const [formData, setFormData] = useState({
-    name: startup.name,
+    name: startup.name || (isNew ? initialCompany?.name ?? '' : ''),
     tagline: startup.tagline,
     description: startup.description,
     aiUseCase: startup.aiUseCase || '',
-    websiteUrl: startup.websiteUrl || '',
+    websiteUrl: startup.websiteUrl || (isNew ? initialCompany?.websiteUrl ?? '' : ''),
     linkedinUrl: startup.linkedinUrl || '',
     twitterUrl: startup.twitterUrl || '',
-    foundedYear: startup.foundedYear || new Date().getFullYear(),
+    foundedYear: (startup.foundedYear || (isNew ? '' : new Date().getFullYear())) as number | string,
     headquartersCity: startup.headquartersCity || '',
     stage: startup.stage,
     status: startup.status || 'ACTIVE',
@@ -224,11 +246,30 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
 
   // ----- Step-by-step flow (new startups only) -----
   const [step, setStep] = useState(1);
+  // The two parts most founders have nothing to add to (they are already on the team; funding and FAQs are
+  // optional) are not steps of their own: they open from the Review step when wanted.
+  const [openPart, setOpenPart] = useState<'team' | 'extras' | null>(null);
+  const showPart = (part: 'team' | 'extras') => {
+    setOpenPart(part);
+    requestAnimationFrame(() => document.getElementById(`startup-part-${part}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  // When the form was first opened in this browser, to record how long adding a startup takes.
+  const startedAt = useRef<number>(Date.now());
   const [phase, setPhase] = useState<'form' | 'verify' | 'done'>(created ? (created.verified ? 'done' : 'verify') : 'form');
   const [createdInfo, setCreatedInfo] = useState<CreatedStartup | null>(created ?? null);
   const [domainState, setDomainState] = useState<DomainState>({ status: 'idle' });
+  // The name lookup that opens step 1: startups already on Udyaibase with this name. A hint, never a block.
+  const [nameLookup, setNameLookup] = useState<{ status: 'idle' | 'checking' } | { status: 'done'; for: string; matches: NameMatch[] }>({ status: 'idle' });
   const submittingRef = useRef(false);
   const topRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // Counts each time Continue is refused, so the list is brought into view and focused even when its text is unchanged.
+  const [errorShown, setErrorShown] = useState(0);
+  useEffect(() => {
+    if (!errorShown) return;
+    errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    errorRef.current?.focus({ preventScroll: true });
+  }, [errorShown]);
 
   // Private contact email. `contact` is the address already confirmed (saved, or proven with a code just now).
   const [contactEmail, setContactEmail] = useState(isNew ? (founderEmail ?? '') : (startup.contactEmail ?? ''));
@@ -239,10 +280,11 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   const domainSeq = useRef(0);
   const runDomainCheck = async (url: string): Promise<DomainState> => {
     const seq = ++domainSeq.current;
-    if (!isWebUrl(url)) { const idle = { status: 'idle' } as const; setDomainState(idle); return idle; }
+    // Typed without https:// is fine: the lookup (and what is saved) uses the completed address.
+    if (!isWebUrl(withHttps(url))) { const idle = { status: 'idle' } as const; setDomainState(idle); return idle; }
     setDomainState({ status: 'checking' });
     try {
-      const r = await checkStartupDomainAction(url);
+      const r = await checkStartupDomainAction(withHttps(url));
       const next = { ...r, url } as DomainState;
       if (seq === domainSeq.current) setDomainState(next);
       return next;
@@ -252,6 +294,22 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       return idle; // the server checks again on submit
     }
   };
+  // Look the company name up as it is typed (debounced; the latest answer wins).
+  const nameSeq = useRef(0);
+  useEffect(() => {
+    if (!isNew || phase !== 'form') return;
+    const name = formData.name;
+    const seq = ++nameSeq.current;
+    if (!canLookUpName(name)) { setNameLookup({ status: 'idle' }); return; }
+    setNameLookup((s) => (s.status === 'done' ? s : { status: 'checking' }));
+    const t = setTimeout(() => {
+      lookUpStartupNameAction(name)
+        .then((matches) => { if (seq === nameSeq.current) setNameLookup({ status: 'done', for: name, matches }); })
+        .catch(() => { if (seq === nameSeq.current) setNameLookup({ status: 'idle' }); });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [formData.name, isNew, phase]);
+
   useEffect(() => {
     if (!isNew || phase !== 'form') return;
     const url = formData.websiteUrl;
@@ -262,19 +320,29 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
 
   // A new startup's form survives a refresh. Saved listings don't need this.
   useEffect(() => {
-    if (!isNew || created) { setDraftLoaded(true); return; }
-    const draft = localStorage.getItem(NEW_DRAFT_KEY);
+    // Another person may have used this browser: their unfinished form must never open in this account.
+    try { localStorage.removeItem(OLD_SHARED_DRAFT_KEY); } catch { /* storage is off */ }
+    if (!isNew || created || !draftKey) { setDraftLoaded(true); return; }
+    // Team size is kept for this tab only (see below), so a refresh doesn't lose it.
+    try {
+      const size = sessionStorage.getItem(`${draftKey}:team-size`);
+      if (size && /^[0-9]{1,7}$/.test(size)) setFormData((prev) => ({ ...prev, employeeCount: size }));
+    } catch { /* storage is off */ }
+    const draft = localStorage.getItem(draftKey);
     if (draft) {
       try {
         const d = JSON.parse(draft);
-        // Merged, because team size isn't in the draft. Founder details from an older draft are ignored.
-        if (d.formData) setFormData((prev) => ({ ...prev, ...d.formData, employeeCount: prev.employeeCount }));
+        // Merged, because team size isn't in this draft. Founder details from an older draft are ignored.
+        // An empty name or website in the draft doesn't wipe the one known from onboarding.
+        if (d.formData) setFormData((prev) => ({ ...prev, ...d.formData, name: d.formData.name || prev.name, websiteUrl: d.formData.websiteUrl || prev.websiteUrl, employeeCount: prev.employeeCount }));
+        // The uploaded logo is in the draft too: show it again, or the form looks as if it had none.
+        if (typeof d.formData?.logoUrl === 'string' && d.formData.logoUrl) setLogoPreview(d.formData.logoUrl);
         if (d.faqs) setFaqs(d.faqs);
         if (d.fundingRounds) setFundingRounds(d.fundingRounds);
         if (d.socialLinks) setSocialLinks(d.socialLinks);
         if (typeof d.step === 'number' && d.step >= 1 && d.step <= STEPS.length) setStep(d.step);
       } catch {
-        localStorage.removeItem(NEW_DRAFT_KEY);
+        localStorage.removeItem(draftKey);
       }
     }
     setDraftLoaded(true);
@@ -283,13 +351,18 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   }, []);
 
   useEffect(() => {
-    if (!isNew || !draftLoaded || phase !== 'form') return;
+    if (!isNew || !draftLoaded || phase !== 'form' || !draftKey) return;
     // Browser storage is readable by anyone using this computer, so the draft holds public company details only:
-    // never people's details or team size.
+    // never people's details or team size. Team size goes to the tab's own storage instead, which the browser
+    // forgets when the tab is closed: enough to survive a refresh, and nothing is left behind afterwards.
+    try {
+      if (formData.employeeCount) sessionStorage.setItem(`${draftKey}:team-size`, String(formData.employeeCount));
+      else sessionStorage.removeItem(`${draftKey}:team-size`);
+    } catch { /* storage is off */ }
     const { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType } = formData;
     const companyDetails = { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType };
-    localStorage.setItem(NEW_DRAFT_KEY, JSON.stringify({ formData: companyDetails, faqs, fundingRounds, socialLinks, step }));
-  }, [isNew, formData, faqs, fundingRounds, socialLinks, draftLoaded, step, phase]);
+    localStorage.setItem(draftKey, JSON.stringify({ formData: companyDetails, faqs, fundingRounds, socialLinks, step }));
+  }, [isNew, formData, faqs, fundingRounds, socialLinks, draftLoaded, step, phase, draftKey]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -366,8 +439,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       tagline: formData.tagline,
       description: formData.description,
       aiUseCase: formData.aiUseCase,
-      websiteUrl: formData.websiteUrl,
-      linkedinUrl: formData.linkedinUrl || undefined,
+      websiteUrl: withHttps(formData.websiteUrl),
+      linkedinUrl: withHttps(formData.linkedinUrl) || undefined,
       twitterUrl: formData.twitterUrl || undefined,
       foundedYear: Number(formData.foundedYear),
       headquartersCity: formData.headquartersCity || undefined,
@@ -393,33 +466,41 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     };
   };
 
-  /** What still blocks a step, in the order the founder sees the fields. */
-  const problemFor = (n: number, domain: DomainState = domainState): string | null => {
+  // Will submitting verify the startup by itself? Yes when its website is on the domain already proven at the gate,
+  // or when the confirmed contact email is on the website's own domain (the server applies the same two rules).
+  // Then there is no Verify step to show or promise.
+  const siteDomain = emailVerificationDomain(withHttps(formData.websiteUrl));
+  const autoVerify = isNew && !!siteDomain && (siteDomain === provenDomain || (contactConfirmed && contactEmail.trim().toLowerCase().endsWith(`@${siteDomain}`)));
+
+  /** Everything that still blocks a step, in the order the founder sees the fields. */
+  const problemsFor = (n: number, domain: DomainState = domainState): string[] => {
+    const found: string[] = [];
     if (n === 1) {
-      if (!isWebUrl(formData.websiteUrl)) return 'Add your website, starting with https://';
-      if (domain.status === 'listed' || domain.status === 'yours') return 'This startup is already listed. See the note under Website.';
-      if (!formData.logoUrl) return 'Upload your logo.';
-      if (formData.name.trim().length < 2) return 'Add your startup’s name.';
-      if (!formData.tagline.trim()) return 'Add a tagline.';
-      if (!formData.description.trim()) return 'Add a description.';
+      if (formData.name.trim().length < 2) found.push('Add your startup’s name.');
+      if (!isWebUrl(withHttps(formData.websiteUrl))) found.push('Add your website, like yourcompany.com');
+      if (domain.status === 'listed' || domain.status === 'yours') found.push('This startup is already listed. See the note under Website.');
+      if (!formData.logoUrl) found.push(LOGO_MISSING);
+      if (!formData.tagline.trim()) found.push('Add a tagline.');
+      if (!formData.description.trim()) found.push('Add a description.');
       const aiProblem = aiUseProblem(formData.aiUseCase);
-      if (aiProblem) return aiProblem;
+      if (aiProblem) found.push(aiProblem);
     }
     if (n === 2) {
-      if (!formData.category) return 'Choose a category.';
-      if (!formData.businessType) return 'Choose a business model.';
-      if (!formData.stage) return 'Choose a funding stage.';
+      if (!formData.category) found.push('Choose a category.');
+      if (!formData.businessType) found.push('Choose a business model.');
+      if (!formData.stage) found.push('Choose a funding stage.');
       const y = Number(formData.foundedYear);
-      if (!y || y < 1900 || y > new Date().getFullYear()) return 'Enter the year you were founded.';
-      if (!formData.employeeCount || parseInt(formData.employeeCount) < 1) return 'Enter your team size.';
-      if (!isEmail(contactEmail)) return 'Add a contact email.';
-      if (!contactConfirmed) return 'Confirm your contact email with the 6-digit code.';
-      const mustHave = founderMustHaveError({ linkedinUrl: formData.linkedinUrl, headquarters: formData.headquartersCity });
-      if (mustHave) return mustHave;
+      if (!y || y < 1900 || y > new Date().getFullYear()) found.push('Enter the year you were founded.');
+      if (!formData.employeeCount || parseInt(formData.employeeCount) < 1) found.push('Enter your team size.');
+      if (!isEmail(contactEmail)) found.push('Add a contact email.');
+      if (!contactConfirmed) found.push('Confirm your contact email with the 6-digit code.');
+      // Every missing must-have, not just the first. A LinkedIn link typed without https:// counts as complete.
+      found.push(...founderMustHaveErrors({ linkedinUrl: withHttps(formData.linkedinUrl), headquarters: formData.headquartersCity }));
     }
-    if (n === 3 && !foundersDetails.some(f => f.name.trim())) return 'Add at least one founder.';
-    return null;
+    if (n === 3 && !foundersDetails.some(f => f.name.trim())) found.push('Add at least one founder.');
+    return found;
   };
+  const problemFor = (n: number, domain: DomainState = domainState): string | null => problemsFor(n, domain)[0] ?? null;
 
   const scrollTop = () => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -430,23 +511,30 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     let domain = domainState;
     // Make sure the duplicate check ran for the website as typed now.
     if (step === 1 && (!('url' in domain) || domain.url !== formData.websiteUrl)) domain = await runDomainCheck(formData.websiteUrl);
-    const problem = problemFor(step, domain);
-    if (problem) { setError(problem); return; }
+    // The logo is the one thing a founder may not have at hand: it doesn't hold them on step 1. Submitting still needs it.
+    const problems = problemsFor(step, domain).filter((p) => p !== LOGO_MISSING);
+    // Every missing field at once, shown beside the button and announced, so a tap never looks like it did nothing.
+    if (problems.length) { setError(problems.join('\n')); setErrorShown((n) => n + 1); return; }
     goTo(step + 1);
   };
 
-  /** Step 5: create the startup, then move to the Verify phase. Safe to tap twice. */
+  /** The Review step: create the startup, then move to the Verify phase. Safe to tap twice. */
   const submitNew = async () => {
     if (submittingRef.current) return;
-    for (let n = 1; n <= 3; n++) {
-      const problem = problemFor(n);
+    for (let n = 1; n <= 2; n++) {
+      const problem = problemsFor(n).find((p) => p !== LOGO_MISSING);
       if (problem) { setError(problem); setStep(n); scrollTop(); return; }
     }
+    // The team lives on this same screen: open it when a founder is missing.
+    const teamProblem = problemsFor(3)[0];
+    if (teamProblem) { setError(teamProblem); setErrorShown((n) => n + 1); showPart('team'); return; }
+    // The logo is asked for last, on this same screen (the Review step shows the uploader when it is missing).
+    if (!formData.logoUrl) { setError(LOGO_MISSING); setErrorShown((n) => n + 1); scrollTop(); return; }
     submittingRef.current = true;
     setLoading(true);
     setError('');
     try {
-      const res = await submitStartupAction(buildPayload());
+      const res = await submitStartupAction(buildPayload(), { seconds: Math.round((Date.now() - startedAt.current) / 1000) });
       if (!res.success) {
         if (res.duplicate) {
           setDomainState({ status: 'listed', ...res.duplicate, url: formData.websiteUrl });
@@ -456,9 +544,9 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         scrollTop();
         return;
       }
-      localStorage.removeItem(NEW_DRAFT_KEY);
+      if (draftKey) { localStorage.removeItem(draftKey); try { sessionStorage.removeItem(`${draftKey}:team-size`); } catch { /* storage is off */ } }
       const info: CreatedStartup = {
-        startupId: res.startupId, slug: res.slug, name: res.name, websiteUrl: formData.websiteUrl,
+        startupId: res.startupId, slug: res.slug, name: res.name, websiteUrl: withHttps(formData.websiteUrl),
         verified: res.verified, workEmailHint: res.workEmailHint,
       };
       setCreatedInfo(info);
@@ -507,7 +595,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   const sectionCls = isNew ? '' : 'border-t border-gray-200 dark:border-gray-800 pt-6';
 
   const domainNote = domainState.status === 'checking' ? (
-    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gray-500"><Loader2 className="w-3 h-3 animate-spin" aria-hidden /> Checking if it’s already listed…</p>
+    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gray-500"><Loader2 className="w-3 h-3 animate-spin" aria-hidden /> Checking…</p>
   ) : domainState.status === 'yours' ? (
     <div role="alert" className="mt-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-900 dark:text-amber-200">
       You’ve already added <strong>{domainState.name}</strong>.{' '}
@@ -522,6 +610,9 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         ? <>It’s verified by its founder. Ask them to add you to their team, or <Link href="/founder/support" className="font-semibold underline">contact support</Link>.</>
         : <Link href={`/founder/claim/${domainState.id}`} className="font-semibold underline">Claim it instead →</Link>}
     </div>
+  ) : domainState.status === 'free' && isNew ? (
+    // The other answer of the lookup: nobody has listed this website, so the founder can carry on.
+    <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-green-700 dark:text-green-400"><Check className="w-3.5 h-3.5" aria-hidden /> Not listed yet. You can add it.</p>
   ) : null;
 
   const contactBlock = (
@@ -535,8 +626,17 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   );
 
   const errorBanner = error ? (
-    <div role="alert" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-      <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+    <div ref={errorRef} tabIndex={-1} role="alert" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400">
+      {error.includes('\n') ? (
+        <>
+          <p className="text-sm font-semibold text-red-700 dark:text-red-300">Before you continue:</p>
+          <ul className="mt-1.5 list-disc pl-5 space-y-0.5 text-sm text-red-700 dark:text-red-300">
+            {error.split('\n').map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </>
+      ) : (
+        <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+      )}
     </div>
   ) : null;
 
@@ -546,6 +646,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Logo <span className="text-red-500">*</span>
+          {isNew && <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">You can add it later.</span>}
         </label>
         <div className="flex items-center gap-4">
           {logoPreview ? (
@@ -581,12 +682,39 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       </div>
     </>
   );
+  const nameNote = nameLookup.status === 'checking' ? (
+    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-gray-500"><Loader2 className="w-3 h-3 animate-spin" aria-hidden /> Checking…</p>
+  ) : nameLookup.status === 'done' && nameLookup.matches.length === 0 ? (
+    <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-green-700 dark:text-green-400"><Check className="w-3.5 h-3.5" aria-hidden /> No startup with this name yet.</p>
+  ) : nameLookup.status === 'done' ? (
+    // Found by name: show them, so a founder whose company is already here claims it instead of adding it twice.
+    <div role="status" className="mt-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Already on Udyaibase?</p>
+      <ul className="mt-2 divide-y divide-amber-200/70 dark:divide-amber-800/60">
+        {nameLookup.matches.map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0">
+              <a href={`/startups/${m.slug}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 dark:text-white hover:underline">{m.name}</a>
+              <span className="block truncate text-xs text-gray-600 dark:text-gray-400">{[m.domain, m.city].filter(Boolean).join(' · ') || 'Listed startup'}</span>
+            </span>
+            {m.mine
+              ? <Link href={`/founder/startups/${m.slug}`} className="shrink-0 font-semibold text-amber-900 dark:text-amber-200 underline">Open it</Link>
+              : m.verified
+              ? <span className="shrink-0 text-xs text-gray-600 dark:text-gray-400">Verified by its founder</span>
+              : <Link href={`/founder/claim/${m.id}`} className="shrink-0 font-semibold text-amber-900 dark:text-amber-200 underline">This is mine</Link>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">Not yours? Carry on.</p>
+    </div>
+  ) : null;
+
   const nameBlock = (
     <>
       {/* Company Name */}
       <div>
         <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Company Name <span className="text-red-500">*</span>
+          Company name <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
@@ -596,8 +724,10 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           onChange={handleChange}
           required
           className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
-          placeholder="e.g. OpenAI"
+          placeholder={isNew ? 'Search your company name' : 'e.g. OpenAI'}
+          autoComplete="organization"
         />
+        {isNew && nameNote}
       </div>
     </>
   );
@@ -607,9 +737,6 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       <div>
         <label htmlFor="tagline" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Tagline <span className="text-red-500">*</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
-            ({taglineCharsRemaining} characters remaining)
-          </span>
         </label>
         <input
           type="text"
@@ -624,7 +751,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         />
         <div className="flex justify-between items-center mt-1">
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Keep it concise and compelling
+            One short line.
           </p>
           <p className={`text-xs font-medium ${
             taglineCharsRemaining < 10 ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'
@@ -643,9 +770,6 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       <div>
         <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
           Description <span className="text-red-500">*</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
-            ({descriptionCharsRemaining} characters remaining)
-          </span>
         </label>
         <textarea
           id="description"
@@ -660,7 +784,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         />
         <div className="flex justify-between items-center mt-1">
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Provide a clear and compelling description of your startup
+            What you do and who it’s for.
           </p>
           <p className={`text-xs font-medium ${
             descriptionCharsRemaining < 50 ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'
@@ -689,7 +813,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           placeholder="For example: our product reads medical scans with our own vision model and flags likely fractures for the radiologist."
         />
         <p id="aiUseCase-help" className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Udyaibase lists companies whose product is built on AI. This answer is only for our review team and is not shown on your page. A clear answer gets you approved faster. {formData.aiUseCase.length} / {AI_USE_MAX}
+          Only our review team sees this. {formData.aiUseCase.length} / {AI_USE_MAX}
         </p>
       </div>
     </>
@@ -717,7 +841,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           ))}
         </select>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Choose the primary sector your startup operates in
+          Your main sector.
         </p>
       </div>
     </>
@@ -745,7 +869,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           ))}
         </select>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Select your primary business model (B2B, B2C, B2G, etc.)
+          Who you sell to.
         </p>
       </div>
     </>
@@ -763,9 +887,11 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           name="websiteUrl"
           value={formData.websiteUrl}
           onChange={handleChange}
+          // "acme.ai" is completed to a full address on leaving the field, so the founder sees what is saved.
+          onBlur={() => setFormData((f) => (f.websiteUrl.trim() && withHttps(f.websiteUrl) !== f.websiteUrl ? { ...f, websiteUrl: withHttps(f.websiteUrl) } : f))}
           required
           className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
-          placeholder="https://yourcompany.com"
+          placeholder="yourcompany.com"
         />
         {startup.isVerified && hostOf(formData.websiteUrl) !== hostOf(startup.websiteUrl) && (
           <p role="status" className="text-sm text-amber-700 dark:text-amber-400 mt-1.5">
@@ -790,8 +916,10 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
             name="linkedinUrl"
             value={formData.linkedinUrl}
             onChange={handleChange}
+            // "linkedin.com/company/x" is completed to a full link on leaving the field, so the founder sees what is saved.
+            onBlur={() => setFormData((f) => (f.linkedinUrl.trim() && withHttps(f.linkedinUrl) !== f.linkedinUrl ? { ...f, linkedinUrl: withHttps(f.linkedinUrl) } : f))}
             className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
-            placeholder="https://linkedin.com/company/..."
+            placeholder="linkedin.com/company/name"
             required
           />
         </div>
@@ -833,6 +961,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
             onChange={handleChange}
             min="1900"
             max={new Date().getFullYear()}
+            placeholder={`e.g. ${new Date().getFullYear() - 2}`}
             required
             className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
           />
@@ -850,6 +979,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
             required
             className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
           >
+            {isNew && <option value="">Choose stage</option>}
             {STARTUP_STAGES.map(stage => (
               <option key={stage} value={stage}>
                 {stageLabel(stage)}
@@ -916,7 +1046,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     <>
       {/* Founders Details Section */}
       <div className={sectionCls}>
-        <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">Only add details and photos of people who’ve agreed to appear on your profile.</p>
+        <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">Only add people who’ve agreed to be listed.</p>
         <FoundersDetailsManager founders={foundersDetails} onChange={setFoundersDetails} maxFounders={5} />
       </div>
     </>
@@ -945,7 +1075,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         const form = e.currentTarget;
         if (!formProblems.check(form)) { e.preventDefault(); return; }
         // Required parts that aren't plain fields (a button group, an upload, a list).
-        const missing = !formData.logoUrl ? 'Upload your logo.' : !formData.stage ? 'Choose a funding stage.' : !foundersDetails.some((f) => f.name.trim()) ? 'Add at least one founder.' : founderMustHaveError({ linkedinUrl: formData.linkedinUrl, headquarters: formData.headquartersCity });
+        const missing = !formData.logoUrl ? 'Upload your logo.' : !formData.stage ? 'Choose a funding stage.' : !foundersDetails.some((f) => f.name.trim()) ? 'Add at least one founder.' : founderMustHaveErrors({ linkedinUrl: withHttps(formData.linkedinUrl), headquarters: formData.headquartersCity })[0];
         if (missing) { e.preventDefault(); setError(missing); form.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
         handleSubmit(e);
       }} className="bg-white dark:bg-gray-900 -mx-4 sm:mx-0 rounded-none sm:rounded-2xl border-y sm:border border-gray-200 dark:border-gray-800 px-4 py-5 sm:p-6 space-y-6">
@@ -995,10 +1125,10 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           // Only while saving. It used to stay greyed out, with no reason given, until every required field was filled;
           // now a tap lists what's missing.
           disabled={loading}
-          className="w-full sm:w-auto min-h-[44px] justify-center px-6 py-2 bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-semibold rounded-[10px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="w-full sm:w-auto min-h-[44px] justify-center px-6 py-2 bg-brand hover:bg-brand-600 active:bg-brand-700 text-white font-semibold rounded-[10px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          {loading ? (isNew ? 'Submitting...' : 'Saving...') : isNew ? 'Submit Startup' : 'Save changes'}
+          {loading ? (isNew ? 'Submitting...' : 'Saving...') : isNew ? 'Submit startup' : 'Save changes'}
         </button>
       </div>
       </form>
@@ -1010,7 +1140,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     const verified = phase === 'done' && createdInfo.verified;
     return (
       <div ref={topRef} className="space-y-4 scroll-mt-24">
-        <PhaseBar phase={verified ? 'done' : 'verify'} />
+        {/* Already verified: nothing is left to do, so no progress bar with a "Verify" step, just the result. */}
+        {!verified && <PhaseBar phase="verify" />}
         {phase === 'verify' ? (
           <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-4 sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-700 dark:text-green-400 mb-1">Submitted · one last step</p>
@@ -1042,7 +1173,23 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
               {verified ? `${createdInfo.name} is submitted and verified` : `${createdInfo.name} is submitted`}
             </h2>
             {verified ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">You’re confirmed as the owner. Our team reviews verified startups first, and we’ll email you once it’s live.</p>
+              <>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">We’ll review it, usually within 2–3 business days, and email you when it’s live.</p>
+                {/* What the founder can do now, so the wait for review is not a dead end. */}
+                <div className="mb-6 text-left">
+                  <p className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">While you wait</p>
+                  <ul className="grid gap-2 sm:grid-cols-3">
+                    {NEXT_STEPS.map((n) => (
+                      <li key={n.href}>
+                        <Link href={n.href} className="flex h-full flex-col gap-1 rounded-xl border border-gray-200 dark:border-gray-800 p-3 hover:border-gray-900 dark:hover:border-white transition-colors">
+                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white"><n.icon className="w-4 h-4 shrink-0" aria-hidden /> {n.title}</span>
+                          <span className="text-xs text-gray-600 dark:text-gray-400">{n.text}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
             ) : (
               <>
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 mb-3">Not verified yet</p>
@@ -1053,8 +1200,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
               {!verified && (
                 <button type="button" onClick={() => { setPhase('verify'); scrollTop(); }} className="btn-brand h-11 px-6">Verify now</button>
               )}
-              <button type="button" onClick={() => router.push('/founder/startups')} className={`h-11 px-6 rounded-lg font-semibold text-sm ${verified ? 'bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900' : 'border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-                Go to My startups
+              <button type="button" onClick={() => { if (focused) window.location.assign('/founder/dashboard'); else router.push('/founder/startups'); }} className={`h-11 px-6 rounded-lg font-semibold text-sm ${verified ? 'bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900' : 'border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                {focused ? 'Go to your dashboard' : 'Go to My startups'}
               </button>
             </div>
           </div>
@@ -1063,41 +1210,42 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     );
   }
 
-  // ----- New startup: the five steps -----
-  const reviewRows: { step: number; label: string; value: React.ReactNode }[] = [
-    { step: 1, label: 'Website', value: formData.websiteUrl },
+  // ----- New startup: the three steps -----
+  const reviewRows: { step: number; part?: 'team' | 'extras'; label: string; value: React.ReactNode }[] = [
     { step: 1, label: 'Name', value: formData.name },
+    { step: 1, label: 'Website', value: formData.websiteUrl },
     { step: 1, label: 'Tagline', value: formData.tagline },
     { step: 1, label: 'Description', value: <span className="line-clamp-3 whitespace-pre-line">{formData.description}</span> },
     { step: 2, label: 'Category', value: [formData.category, formData.businessType].filter(Boolean).join(' · ') },
-    { step: 2, label: 'Stage', value: `${(formData.stage || '').replace(/_/g, ' ')} · ${formData.status} · founded ${formData.foundedYear}` },
+    { step: 1, label: 'Logo', value: formData.logoUrl ? 'Added' : <span className="font-semibold text-red-700 dark:text-red-400">Not added</span> },
+    { step: 2, label: 'Stage', value: `${formData.stage ? stageLabel(formData.stage) : '—'} · ${STATUS_LABELS[formData.status] ?? formData.status} · founded ${formData.foundedYear || '—'}` },
     { step: 2, label: 'Team size', value: formData.employeeCount },
     { step: 2, label: 'Headquarters', value: formData.headquartersCity || '—' },
     { step: 2, label: 'Contact email', value: <>{contactEmail} <span className="text-xs text-gray-500">(private)</span></> },
-    { step: 3, label: 'Founders', value: foundersDetails.filter(f => f.name.trim()).map(f => f.name.trim()).join(', ') || '—' },
-    { step: 4, label: 'Funding rounds', value: fundingRounds.length ? `${fundingRounds.length} round${fundingRounds.length === 1 ? '' : 's'}` : 'None added' },
-    { step: 4, label: 'FAQs', value: faqs.length ? `${faqs.length}` : 'None added' },
+    { step: 3, part: 'team' as const, label: 'Founders', value: foundersDetails.filter(f => f.name.trim()).map(f => f.name.trim()).join(', ') || '—' },
+    { step: 3, part: 'extras' as const, label: 'Funding rounds', value: fundingRounds.length ? `${fundingRounds.length} round${fundingRounds.length === 1 ? '' : 's'}` : 'None added' },
+    { step: 3, part: 'extras' as const, label: 'FAQs', value: faqs.length ? `${faqs.length}` : 'None added' },
   ];
 
   return (
     <div ref={topRef} className="scroll-mt-24">
       <div className="max-w-3xl mx-auto">
-      <PhaseBar phase="form" step={step} onStep={(n) => { if (n < step) goTo(n); }} />
+      <PhaseBar phase="form" step={step} onStep={(n) => { if (n < step) goTo(n); }} noVerify={autoVerify} />
 
       <div className="mt-5 bg-white dark:bg-gray-900 rounded-[14px] border border-gray-200 dark:border-gray-800 p-5 sm:p-8 space-y-6">
         <div>
           <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400">Step {step} of {STEPS.length}</p>
           <h2 className="mt-0.5 text-xl sm:text-[22px] font-bold font-sora text-gray-900 dark:text-white">{STEPS[step - 1].title}</h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{STEPS[step - 1].hint}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{autoVerify && step === 3 ? 'Check, then submit.' : STEPS[step - 1].hint}</p>
         </div>
 
-        {errorBanner}
 
         {step === 1 && (
           <>
+            {/* Name first, then website: both are looked up, so a duplicate is caught before any typing is wasted. */}
+            {nameBlock}
             {websiteBlock}
             {logoBlock}
-            {nameBlock}
             {taglineBlock}
             {descriptionBlock}
           </>
@@ -1112,14 +1260,14 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
             {socialBlock}
           </>
         )}
-        {step === 3 && teamBlock}
-        {step === 4 && (
-          <>
-            {fundingBlock}
-            <div className="border-t border-gray-200 dark:border-gray-800 pt-6">{faqsBlock}</div>
-          </>
+        {step === 3 && !formData.logoUrl && (
+          // The one thing still missing can be added here, with no trip back to step 1.
+          <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 p-4">
+            <p className="mb-3 text-sm font-semibold text-amber-900 dark:text-amber-200">Add your logo to submit.</p>
+            {logoBlock}
+          </div>
         )}
-        {step === 5 && (
+        {step === 3 && (
           <dl className="divide-y divide-gray-100 dark:divide-gray-800 rounded-lg border border-gray-200 dark:border-gray-800">
             {logoPreview && (
               <div className="flex items-center gap-3 p-3">
@@ -1128,40 +1276,55 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
               </div>
             )}
             {reviewRows.map((r) => (
-              <div key={r.label} className="grid grid-cols-[7rem_1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-start p-3 text-sm">
+              <div key={r.label} className="grid grid-cols-[6.5rem_1fr_auto] sm:grid-cols-[9rem_1fr_auto] gap-2 items-start p-3 text-sm">
                 <dt className="text-gray-500 dark:text-gray-400">{r.label}</dt>
                 <dd className="text-gray-900 dark:text-white min-w-0 break-words">{r.value}</dd>
-                <button type="button" onClick={() => goTo(r.step)} className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:underline" aria-label={`Edit ${r.label}`}>
-                  <Pencil className="w-3 h-3" aria-hidden /> Edit
+                <button type="button" onClick={() => (r.part ? showPart(r.part) : goTo(r.step))} className="inline-flex items-center justify-center gap-1 -my-2 -mr-2 min-h-[40px] min-w-[40px] sm:min-w-0 sm:px-1 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:underline" aria-label={`Edit ${r.label}`}>
+                  <Pencil className="w-3.5 h-3.5 sm:w-3 sm:h-3" aria-hidden /> <span className="hidden sm:inline">Edit</span>
                 </button>
               </div>
             ))}
           </dl>
         )}
+        {step === 3 && (
+          <div className="space-y-3">
+            {([
+              ['team', 'Team', `${foundersDetails.filter((f) => f.name.trim()).length} founder${foundersDetails.filter((f) => f.name.trim()).length === 1 ? '' : 's'} added`, teamBlock],
+              ['extras', 'Funding and FAQs', 'Optional', <>{fundingBlock}<div className="border-t border-gray-200 dark:border-gray-800 pt-6 mt-6">{faqsBlock}</div></>],
+            ] as const).map(([key, title, note, body]) => (
+              <details key={key} id={`startup-part-${key}`} open={openPart === key} onToggle={(e) => { const on = (e.currentTarget as HTMLDetailsElement).open; setOpenPart((cur) => (on ? key : cur === key ? null : cur)); }}
+                className="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-800">
+                <summary className="flex cursor-pointer items-center justify-between gap-3 p-3 text-sm">
+                  <span className="shrink-0 font-semibold text-gray-900 dark:text-white">{title}</span>
+                  <span className="min-w-0 truncate text-xs text-gray-600 dark:text-gray-400">{note}</span>
+                </summary>
+                <div className="border-t border-gray-200 dark:border-gray-800 p-3 sm:p-4">{body}</div>
+              </details>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Back / Continue: an ordinary row at the end of the step, so people see every field before moving on. */}
       <div className="mt-5 mb-2">
+        {errorBanner && <div className="mb-3">{errorBanner}</div>}
         <div className="flex items-center gap-2">
           {step > 1 ? (
             <button type="button" onClick={() => goTo(step - 1)} disabled={loading} className="h-11 px-4 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50">
               <ArrowLeft className="w-4 h-4" aria-hidden /> Back
             </button>
           ) : (
-            <button type="button" onClick={() => router.back()} className="h-11 px-4 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800">Cancel</button>
+            focused ? <span /> : <button type="button" onClick={() => router.back()} className="h-11 px-4 rounded-lg text-sm font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800">Cancel</button>
           )}
           <div className="flex-1" />
-          {step === 4 && fundingRounds.length === 0 && faqs.length === 0 && (
-            <button type="button" onClick={() => goTo(5)} className="h-11 px-3 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">Skip</button>
-          )}
           {step < STEPS.length ? (
-            <button type="button" onClick={goNext} disabled={domainState.status === 'checking' && step === 1} className="h-11 px-5 inline-flex items-center gap-1.5 rounded-[10px] bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-sm font-semibold disabled:opacity-60">
+            <button type="button" onClick={goNext} disabled={domainState.status === 'checking' && step === 1} className="h-11 px-5 inline-flex items-center gap-1.5 rounded-[10px] bg-brand hover:bg-brand-600 active:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60">
               Continue <ArrowRight className="w-4 h-4" aria-hidden />
             </button>
           ) : (
-            <button type="button" onClick={submitNew} disabled={loading} aria-busy={loading} className="h-11 px-5 inline-flex items-center gap-1.5 rounded-[10px] bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-sm font-semibold disabled:opacity-60">
+            <button type="button" onClick={submitNew} disabled={loading} aria-busy={loading} className="h-11 px-5 inline-flex items-center gap-1.5 rounded-[10px] bg-brand hover:bg-brand-600 active:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60">
               {loading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Check className="w-4 h-4" aria-hidden />}
-              {loading ? 'Submitting…' : 'Submit & verify'}
+              {loading ? 'Submitting…' : autoVerify ? 'Submit startup' : 'Submit & verify'}
             </button>
           )}
         </div>
@@ -1172,7 +1335,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
 }
 
 /** Two phases: "Add startup" (5 steps) then "Verify". Earlier steps can be tapped to go back. */
-function PhaseBar({ phase, step = 1, onStep }: { phase: 'form' | 'verify' | 'done'; step?: number; onStep?: (n: number) => void }) {
+function PhaseBar({ phase, step = 1, onStep, noVerify = false }: { phase: 'form' | 'verify' | 'done'; step?: number; onStep?: (n: number) => void; /** The startup will be verified on submit: there is no Verify step to show. */ noVerify?: boolean }) {
   const formDone = phase !== 'form';
   return (
     <nav aria-label="Progress" className="flex items-center gap-3">
@@ -1200,11 +1363,15 @@ function PhaseBar({ phase, step = 1, onStep }: { phase: 'form' | 'verify' | 'don
           })}
         </ol>
       </div>
+      {!noVerify && (
+        <>
       <span aria-hidden className="text-gray-300 dark:text-gray-600">→</span>
       <div className="w-20 sm:w-28 shrink-0">
         <p className={`text-xs font-semibold mb-1.5 ${phase === 'form' ? 'text-gray-400' : 'text-gray-900 dark:text-white'}`}>Verify</p>
         <div className={`h-1.5 rounded-full ${phase === 'form' ? 'bg-gray-200 dark:bg-gray-700' : 'bg-gray-900 dark:bg-white'}`} />
       </div>
+        </>
+      )}
     </nav>
   );
 }

@@ -32,9 +32,9 @@ function NewContentInner() {
   if (startups.length === 0) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-16 text-center">
-        <p className="text-[15px] font-semibold font-jakarta text-gray-900 dark:text-white">List your startup first</p>
+        <p className="text-[15px] font-semibold font-jakarta text-gray-900 dark:text-white">Add your startup first</p>
         <p className="text-sm font-jakarta text-gray-600 dark:text-gray-400 mt-1">Every post is published under a startup, so list yours first. It only takes a few minutes.</p>
-        <button onClick={() => router.push("/founder/startups/new")} className="mt-4 px-4 py-2 bg-brand text-white text-sm font-jakarta font-bold rounded-lg">List your startup</button>
+        <button onClick={() => router.push("/founder/startups/new")} className="mt-4 px-4 py-2 bg-brand text-white text-sm font-jakarta font-bold rounded-lg">Add your startup</button>
       </div>
     );
   }

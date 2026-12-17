@@ -298,6 +298,7 @@ model Article {
   ArticleTag                                    ArticleTag[]
   StartupMentions                               ArticleStartupMention[]
   ToolMentions                                  ArticleToolMention[]
+  FounderMentions                               ArticleFounderMention[]
   ArticleVersion                                ArticleVersion[]
   Comment                                       Comment[]
   ContentActivityLog                            ContentActivityLog[]
@@ -319,6 +320,8 @@ model Article {
   @@index([founderAuthorId])
   @@index([moderationStatus])
   @@index([type, moderationStatus, status])
+  @@index([startupId])
+  @@index([toolId])
   @@index([primaryTagId])
 }
 
@@ -332,6 +335,21 @@ model ArticleCoAuthor {
 }
 
 /// Startups @-tagged (or linked) in an article's body. Kept in sync on every admin save; read by startup profiles.
+/// A founder @-tagged in an article. `removedAt`: the founder took the tag off themselves; the row stays so a later
+/// save of the article doesn't quietly tag them again. `notifiedAt`: when they were told (once, when it went live).
+model ArticleFounderMention {
+  articleId  String
+  founderId  String
+  createdAt  DateTime    @default(now())
+  notifiedAt DateTime?
+  removedAt  DateTime?
+  Article    Article     @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  Founder    FounderUser @relation(fields: [founderId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, founderId])
+  @@index([founderId])
+}
+
 model ArticleStartupMention {
   articleId String
   startupId String
@@ -362,6 +380,7 @@ model ArticleTag {
   Tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([articleId, tagId])
+  @@index([tagId])
 }
 
 model ArticleVersion {
@@ -698,6 +717,12 @@ model FounderUser {
   googleId               String?           @unique
   onboardingCompleted    Boolean           @default(false)
   onboardingStep         Int               @default(0)
+  /// Set once the founder proved they control a company domain (work-email code, or a DNS record). No portal access before it.
+  accessVerifiedAt       DateTime?
+  /// EMAIL, DNS, STARTUP (owned a verified startup when the rule began) or ADMIN.
+  accessMethod           String?
+  /// The domain being proven (before accessVerifiedAt) or proven (after).
+  accessDomain           String?
   twoFactorEnabled       Boolean           @default(false)
   twoFactorSecret        String?
   twoFactorBackupCodes   String[]
@@ -711,6 +736,19 @@ model FounderUser {
 
   // Sessions issued before this moment are no longer valid (set when a password changes)
   sessionsValidAfter DateTime?
+
+  // Public founder page (/founders/<handle>). Shown only while founder_settings.public_profile is on and the
+  // founder has something public (an approved startup or tool, or a published story).
+  handle    String?  @unique
+  headline  String?
+  city      String?
+  expertise String[] @default([])
+  github    String?
+  /// What they welcome contact about, from a fixed list (see apps/web/lib/founder/handle.ts): HIRING, FUNDRAISING, ...
+  openTo    String[] @default([])
+  /// Set by our team to take the public page down (after a report, say). The founder's own switch is founder_settings.public_profile.
+  profileHiddenAt     DateTime?
+  profileHiddenReason String?
 
   // Account lifecycle
   deactivatedAt DateTime?
@@ -732,6 +770,8 @@ model FounderUser {
   teamMembers                            FounderTeamMember[]
   submittedArticles                      Article[]                @relation("ArticleSubmittedBy")
   authoredArticles                       Article[]                @relation("ArticleFounderAuthor")
+  articleMentions                        ArticleFounderMention[]
+  cofounderOf                            StartupCofounder[]
   milestones                             FounderMilestone[]
   contentActivityLogs                    ContentActivityLog[]
   advPackages                            AdvPackage[]
@@ -1086,12 +1126,35 @@ model NewsletterCampaign {
   bounces               Int                      @default(0)
   uniqueClicks          Int                      @default(0)
   uniqueOpens           Int                      @default(0)
+  /// When sending first started. Links in every copy are signed from this time, so a repeated batch is identical.
+  sendStartedAt         DateTime?
+  /// One sender holds the campaign until this time, so two presses of Send never run together.
+  sendLockUntil         DateTime?
   NewsletterClick       NewsletterClick[]
   NewsletterOpen        NewsletterOpen[]
   NewsletterUnsubscribe NewsletterUnsubscribe[]
+  NewsletterSend        NewsletterSend[]
 
   @@index([sentAt])
   @@index([status])
+}
+
+/// One row per campaign and subscriber, marked when their copy went out: a send that stops can carry on, and
+/// nobody gets a campaign twice.
+model NewsletterSend {
+  id           String    @id @default(dbgenerated("gen_random_uuid()"))
+  campaignId   String
+  subscriberId String
+  sentAt       DateTime?
+  error        String?
+  createdAt    DateTime  @default(now())
+
+  NewsletterCampaign   NewsletterCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  NewsletterSubscriber NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, subscriberId])
+  @@index([campaignId, sentAt])
+  @@index([subscriberId])
 }
 
 model NewsletterClick {
@@ -1145,6 +1208,8 @@ model NewsletterSubscriber {
   /// The subscriber asked us not to count their opens and clicks: campaigns to them carry no pixel and plain links.
   trackingOptOut      Boolean   @default(false)
   trackingOptOutAt    DateTime?
+
+  NewsletterSend      NewsletterSend[]
 
   @@index([isActive])
 }
@@ -1449,6 +1514,8 @@ model Startup {
   ContentMedia                               ContentMedia[]
 
   siteAnnouncements SiteAnnouncement[]
+  Cofounders                                 StartupCofounder[]
+  Followers                                  StartupFollow[]
 
   @@index([category])
   @@index([cityId])
@@ -1795,6 +1862,7 @@ model WebUser {
   WebUserSession  WebUserSession[]
   SavedTool       SavedTool[]
   SavedStartup    SavedStartup[]
+  StartupFollow          StartupFollow[]
   JobBoardSaved   JobBoardSaved[]
   SavedEvent      SavedEvent[]
   SavedArticle    SavedArticle[]
@@ -1809,11 +1877,20 @@ model WebUser {
   @@index([referralSource])
 }
 
+/// A signed-in visitor's saved AI tool, which is also how they follow it (the Follow button on a tool's page; the
+/// bookmark on tool cards). Following with emails on means the tool's news joins their weekly email, the same one
+/// that covers the startups they follow. Saves made before following existed have emails off.
 model SavedTool {
-  id        String   @id @default(cuid())
-  userId    String
-  toolSlug  String
-  createdAt DateTime @default(now())
+  id           String    @id @default(cuid())
+  userId       String
+  toolSlug     String
+  /// Whether they agreed to the weekly email about this tool. The words they agreed to are in consentText.
+  emailUpdates Boolean   @default(false)
+  consentText  String?
+  consentAt    DateTime?
+  /// What was new after this has been sent to them already (for the weekly email).
+  lastSentAt   DateTime?
+  createdAt    DateTime  @default(now())
   WebUser   WebUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
   AiTool    AiTool   @relation(fields: [toolSlug], references: [slug], onDelete: Cascade)
 
@@ -1821,6 +1898,37 @@ model SavedTool {
   @@index([userId])
   @@index([toolSlug])
   @@index([createdAt])
+}
+
+/// Someone following a startup: they want to hear when it posts, hires or raises. One row per startup and email
+/// address. A signed-in visitor follows in one tap (userId set, confirmed at once); a signed-out visitor gives an
+/// email and confirms from a link (confirmedAt null until then). Replaces saving a startup: older saves were copied
+/// here with `source` SAVED and `emailUpdates` off, because saving never asked for email.
+/// Founders see how many follow, never who.
+model StartupFollow {
+  id             String    @id @default(cuid())
+  startupId      String
+  userId         String?
+  email          String
+  /// FOLLOW (pressed Follow), EMAIL (followed by email, signed out) or SAVED (copied from an older save).
+  source         String    @default("FOLLOW")
+  /// Whether they agreed to the weekly email about this startup. The words they agreed to are in consentText.
+  emailUpdates   Boolean   @default(true)
+  consentText    String?
+  consentAt      DateTime?
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  /// What was new after this has been sent to them already (for the weekly email).
+  lastSentAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  Startup Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  WebUser WebUser? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([startupId, email])
+  @@index([startupId, confirmedAt, unsubscribedAt])
+  @@index([userId])
+  @@index([email])
 }
 
 model SavedStartup {
@@ -2598,6 +2706,8 @@ model EventOrganizer {
   /// Where invoices, receipts and credit notes are emailed (plus up to 3 CC).
   billingEmail        String?
   billingCcEmails     String[]             @default([])
+  /// People who asked to hear about this host's new events.
+  followers           EventOrganizerFollower[]
   /// The free Event Boost on the first published event.
   freeBoostUsedAt     DateTime?
   planGraceNoticeAt   DateTime?
@@ -2812,6 +2922,41 @@ model TeamActivityLog {
   @@index([teamMemberId, createdAt])
   @@index([organizerId, createdAt])
   @@index([eventId, createdAt])
+}
+
+/// A co-founder linked to a startup: the owner invites them by email, they accept while signed in to a founder
+/// account with that email, and from then on their name on the startup's page links to their own founder page and
+/// the startup shows on it. `name` is the entry in the startup's founders list this link stands for.
+model StartupCofounder {
+  id          String    @id @default(cuid())
+  startupId   String
+  name        String
+  /// Which person of that name in the startup's Founders list: 0 for the first, 1 for the second (same names happen).
+  nameIndex   Int       @default(0)
+  toEmail     String
+  tokenHash   String    @unique
+  /// PENDING, ACCEPTED, DECLINED, CANCELLED (by the owner before an answer) or REMOVED (after it was accepted).
+  status      String    @default("PENDING")
+  invitedById String
+  founderId   String?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  Startup Startup      @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  Founder FounderUser? @relation(fields: [founderId], references: [id], onDelete: Cascade)
+
+  @@index([startupId, status])
+  @@index([founderId, status])
+}
+
+/// A handle a founder used before changing it, so the old public address keeps redirecting to the new one.
+model FounderHandleHistory {
+  handle    String   @id
+  founderId String
+  createdAt DateTime @default(now())
+
+  @@index([founderId])
 }
 
 model FounderTeamMember {
@@ -3041,6 +3186,11 @@ model Event {
   coverImageUrl               String?
   galleryImageUrls            String[]        @default([])
   description                 Json? // Rich text (Tiptap JSON)
+  /// Short lines for the public page: "What you'll get" and "Who should attend". Empty means the section is not shown.
+  highlights                  String[]        @default([])
+  audience                    String[]        @default([])
+  /// Questions and answers the host wrote for the public page: [{ q, a }].
+  faqs                        Json?
   // Capacity & Registration
   capacity                    Int?
   /// Featured on Udyaibase Events until this time (Event Boost or Pro plan).
@@ -3112,6 +3262,8 @@ model Event {
   series              EventSeries?          @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   /// When followers of the series were emailed about this event (once).
   seriesAnnouncedAt   DateTime?
+  /// When people who follow the host were emailed about this event (once).
+  hostAnnouncedAt     DateTime?
   /// Meeting made through a connected Zoom or Google account ("zoom" | "google"), so it can follow time changes.
   meetingProvider     String?
   meetingExternalId   String?
@@ -3292,6 +3444,9 @@ model EventRegistration {
 
   @@unique([eventId, guestEmail]) // Prevent duplicate registrations by email per event
   @@index([eventId])
+  // For the organizer's attendee list (by status, newest first). Made by hand in 20261227090000_list_indexes;
+  // declared here so a later schema change does not propose dropping it.
+  @@index([eventId, status, registeredAt])
   @@index([embedWidgetId])
   @@index([userId])
   @@index([qrToken])
@@ -3429,6 +3584,21 @@ model EventSeriesFollower {
 
   @@unique([seriesId, email])
   @@index([seriesId])
+}
+
+/// Someone who follows a host: one email when the host publishes a new public event. Double opt-in, like a series.
+model EventOrganizerFollower {
+  id             String    @id @default(cuid())
+  organizerId    String
+  email          String
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  organizer EventOrganizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+
+  @@unique([organizerId, email])
+  @@index([organizerId])
 }
 
 model EventRegistrationAnswer {
@@ -5555,4 +5725,79 @@ model PrivacyRequest {
 
   @@index([status, dueAt])
   @@index([email])
+}
+
+/// A request sent from the public "Partner with us" or "Feature your story" form. Read by the team in the admin
+/// (Leads). Never shown publicly. The rules for each field live in packages/utils/leads.ts.
+model Lead {
+  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  /// PARTNER | STORY
+  kind            String
+  /// NEW | CONTACTED | IN_PROGRESS | WON | DECLINED
+  status          String    @default("NEW")
+  name            String
+  email           String
+  phone           String?
+  role            String?
+  company         String
+  website         String?
+  /// The main text: the message (partner) or the story (story feature).
+  message         String
+  /// The other answers, by form: partnerType, budget, timeline, or channel, stage, city, headline, traction, links.
+  details         Json      @default("{}")
+  /// They ticked "you may contact me about this". Always true: the form cannot be sent without it.
+  canContact      Boolean   @default(true)
+  /// For the team only.
+  staffNote       String?
+  assignedToEmail String?
+  /// How many times the same person sent this form again while it was still open (the newest answers are kept).
+  resubmissions   Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now())
+
+  @@index([kind, status, createdAt])
+  @@index([email, kind, createdAt])
+}
+
+/// Feedback and feature requests sent from inside a portal (founder, hiring, events). Not a support ticket: no
+/// reply is promised, but each one has a status and may get a short reply the sender can see in their portal.
+model PortalFeedback {
+  id             String    @id @default(dbgenerated("gen_random_uuid()"))
+  /// FOUNDER | EMPLOYER | ORGANIZER
+  portal         String
+  /// FEATURE | IMPROVEMENT | PROBLEM | PRAISE (see packages/utils/portal-feedback.ts)
+  kind           String
+  message        String
+  /// How the portal feels overall, 1 to 5; optional.
+  rating         Int?
+  /// The portal page the person was on before opening the form.
+  fromPath       String?
+  /// The portal account that sent it (FounderUser, JobBoardEmployer or organizer id).
+  accountId      String
+  accountEmail   String
+  accountName    String
+  /// Whether we may write to them about it.
+  canContact     Boolean   @default(true)
+  /// NEW | REVIEWING | PLANNED | DONE | NOT_PLANNED
+  status         String    @default("NEW")
+  /// For the team only.
+  staffNote      String?
+  /// Shown to the sender in their portal.
+  reply          String?
+  repliedAt      DateTime?
+  repliedByEmail String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([portal, accountId, createdAt])
+  @@index([accountEmail])
+}
+
+/// Email domains nobody may sign up or verify with, added by staff on top of the built-in throwaway list.
+model BlockedEmailDomain {
+  domain    String   @id
+  reason    String?
+  createdBy String?
+  createdAt DateTime @default(now())
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cleanPersonName, personNameProblem } from '@/lib/security/person-name';
 
 // Auth validation schemas
 export const signupSchema = z.object({
@@ -10,7 +11,7 @@ export const signupSchema = z.object({
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number'),
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100, 'Name too long'),
+  name: z.string().superRefine((v, ctx) => { const problem = personNameProblem(v); if (problem) ctx.addIssue({ code: 'custom', message: problem }); }).transform(cleanPersonName),
 });
 
 export const loginSchema = z.object({

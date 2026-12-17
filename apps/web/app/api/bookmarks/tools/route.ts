@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserSession } from '@/lib/user-session';
 import { sql } from '@/lib/db';
+import { setToolEmailUpdatesAsUser } from '@/lib/tools/follow';
+import { apiRateLimit, checkRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 // GET - Get all saved tools for current user
@@ -16,6 +18,7 @@ export async function GET(request: NextRequest) {
       SELECT 
         st.id as "savedId",
         st."createdAt"::text as "savedAt",
+        st."emailUpdates",
         t.id,
         t.name,
         t.slug,
@@ -76,6 +79,24 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error saving tool:', error);
     return NextResponse.json({ error: 'Failed to save tool' }, { status: 500 });
+  }
+}
+
+// PATCH - weekly email on or off: for one tool they follow (`toolId` = its slug), or for all of them
+export async function PATCH(request: NextRequest) {
+  try {
+    const session = await getUserSession();
+    if (!session?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const limit = await checkRateLimit(apiRateLimit, `tool-follow:user:${session.id}`);
+    if (!limit.success) return NextResponse.json({ error: 'Too many requests. Try again in a minute.' }, { status: 429 });
+    const body = await request.json().catch(() => ({}));
+    if (typeof body?.emailUpdates !== 'boolean') return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+    if (body.toolId != null && typeof body.toolId !== 'string') return NextResponse.json({ error: 'Tool slug required' }, { status: 400 });
+    const changed = await setToolEmailUpdatesAsUser(session.id, body.emailUpdates, body.toolId ? String(body.toolId).slice(0, 200) : undefined);
+    return NextResponse.json({ success: true, emailUpdates: body.emailUpdates, changed });
+  } catch (error) {
+    console.error('Error changing tool follow emails:', error);
+    return NextResponse.json({ error: 'Failed to change emails' }, { status: 500 });
   }
 }
 

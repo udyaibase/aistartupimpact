@@ -1,3 +1,4 @@
+import { recordTags } from "@/lib/founder/record-tags";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@udyaibase/database";
 import { founderApi, tooMany } from "@/lib/founder/api-session";
@@ -180,6 +181,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         },
       });
     }
+
+    // Founders, startups and tools tagged in it. Background saves of a draft are left alone until it's sent.
+    if (!isAutoSave && typeof updated.content === "string" && updated.status !== "DRAFT") await recordTags(id, updated.content);
 
     // Anything that is, or just became, public: show the change now, not when the hourly cache runs out.
     if (article.status === "PUBLISHED" || updated.status === "PUBLISHED") await refreshPublicContent(article.startupId, article.slug);

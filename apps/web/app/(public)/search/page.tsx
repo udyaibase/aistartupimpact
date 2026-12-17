@@ -318,7 +318,12 @@ export default function SearchPage() {
               {total !== 1 ? 's' : ''} for &quot;{query}&quot;
             </>
           ) : (
-            <>No results found for &quot;{query}&quot;</>
+            <>
+              No results found for &quot;{query}&quot;.
+              <span className="mt-1.5 block">
+                Looking for your own startup or tool? <Link href="/submit-startup" className="font-semibold text-gray-900 dark:text-white underline underline-offset-2">Add your startup</Link> or <Link href="/submit-tool" className="font-semibold text-gray-900 dark:text-white underline underline-offset-2">add your AI tool</Link>. It’s free.
+              </span>
+            </>
           )}
         </div>
       )}

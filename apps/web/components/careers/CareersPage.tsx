@@ -1,3 +1,4 @@
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import type { ApplyFormConfig } from '@/lib/jobs/apply-form';
 import {
   TEMPLATE_INFO, visibleSections, type CareersContent, type CareersTemplate, type NameText, type Quote, type VisibleSection,
@@ -160,7 +161,7 @@ function Logo({ data, size }: { data: CareersPageData; size: number }) {
     return (
       <span aria-hidden className="inline-flex items-center justify-center rounded-xl font-sora font-bold shrink-0"
         style={{ width: size, height: size, background: 'var(--embed-accent)', color: 'var(--embed-on-accent)', fontSize: size * 0.42 }}>
-        {data.name.trim().charAt(0).toUpperCase()}
+        <CompanyMark />
       </span>
     );
   }

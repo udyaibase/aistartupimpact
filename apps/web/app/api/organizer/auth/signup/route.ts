@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cleanPersonName, personNameProblem } from '@/lib/security/person-name';
+import { isBlockedEmail } from '@/lib/security/email-domains';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms-version';
 import { passwordProblem } from "@/lib/password-rules";
 import { verifyTurnstileToken } from "@/lib/turnstile";
@@ -11,7 +13,6 @@ import { checkRateLimit, getClientIdentifier } from "@/lib/rate-limit";
 import { authRateLimit, strictRateLimit } from "@/lib/rate-limit";
 
 const SIGNED_UP_MESSAGE = "Check your email. We sent a link to confirm your address: open it, then sign in.";
-import { isDisposableEmail } from "@udyaibase/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Name, email, and password are required." }, { status: 400 });
     }
 
+    const nameProblem = personNameProblem(name);
+    if (nameProblem) return NextResponse.json({ success: false, error: nameProblem }, { status: 400 });
+
     if (password.length < 8) {
       return NextResponse.json({ success: false, error: "Password must be at least 8 characters." }, { status: 400 });
     }
@@ -61,7 +65,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid email address." }, { status: 400 });
     }
 
-    if (isDisposableEmail(email)) {
+    if (await isBlockedEmail(email)) {
       return NextResponse.json({ success: false, error: "Disposable email addresses are not allowed. Please use a permanent email." }, { status: 400 });
     }
 
@@ -87,7 +91,7 @@ export async function POST(request: NextRequest) {
     const passwordHash = await hashPassword(password);
     // The time is part of the token, so the link can expire; only a hash is stored (see ../verify).
     const { link: verifyLink, stored: verifyToken } = newVerifyToken();
-    const cleanName = name.trim().slice(0, 100);
+    const cleanName = cleanPersonName(name);
     const cleanCompany = typeof company === 'string' && company.trim() ? company.trim().slice(0, 100) : null;
 
     if (existing) {

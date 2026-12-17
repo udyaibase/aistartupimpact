@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mockSession = vi.fn();
-vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession() }));
+vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession(), getFounderSessionAnyAccess: async () => { const s = await (mockSession()); return s ? { ...s, accessProven: true } : s; } }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }), headers: async () => new Map() }));
 
 const limit = vi.hoisted(() => ({ check: vi.fn() }));
@@ -57,7 +57,7 @@ describe('founder API: one guard, right answers', () => {
 
   describe('founderApi', () => {
     it('gives the session when signed in', async () => {
-      expect(await founderApi()).toEqual({ session: SESSION });
+      expect(await founderApi()).toEqual({ session: { ...SESSION, accessProven: true } });
     });
 
     it('gives a ready 401 when signed out', async () => {

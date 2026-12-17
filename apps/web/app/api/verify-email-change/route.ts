@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logWebUserActivity } from '@/lib/user-activity';
 import { prisma } from '@udyaibase/database';
+import { endAccountSessions } from '@/lib/auth/sessions';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,11 +71,20 @@ export async function GET(request: NextRequest) {
         return redirectWithMessage('Verification link has expired. Please request a new one.');
       }
 
+      // Every device signed in under the old address is signed out first (the message below says "log in again").
+      // Otherwise an old cookie, which still names the old address, kept working for days.
+      await endAccountSessions(user.email).catch((e) => console.error('[email change] could not end sessions', e instanceof Error ? e.message : e));
+
       await prisma.$transaction(async (tx) => {
         await tx.newsletterSubscriber.updateMany({
           where: { email: user.email },
           data: { email: user.pendingEmail! },
         });
+        // Two-step sign-in is stored by address: it moves with the account, or changing the email would switch it off.
+        const oldKey = user.email.toLowerCase(), newKey = user.pendingEmail!.toLowerCase();
+        if (!(await tx.accountTwoFactor.findFirst({ where: { email: newKey }, select: { email: true } }))) {
+          await tx.accountTwoFactor.updateMany({ where: { email: oldKey }, data: { email: newKey } });
+        }
         await tx.webUser.update({
           where: { id: user.id },
           data: {

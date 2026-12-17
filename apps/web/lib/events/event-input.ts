@@ -3,6 +3,7 @@
  * were sent are touched (undefined stays undefined, so "leave as is" still works). Links must be http(s): a
  * `javascript:` link saved here would run on the public event page when someone clicks it.
  */
+import { cleanFaqs, cleanLines, EXTRAS_LIMITS } from './page-extras';
 
 const CATEGORIES = ['CONFERENCE', 'HACKATHON', 'SUMMIT', 'WORKSHOP', 'MEETUP', 'DEMO_DAY', 'WEBINAR', 'NETWORKING'];
 const FORMATS = ['IN_PERSON', 'VIRTUAL', 'HYBRID'];
@@ -55,6 +56,9 @@ export function cleanEventInput(input: unknown): { ok: true; data: Raw } | Probl
   if (data.title !== undefined) data.title = text(data.title, 200);
   if (data.slug !== undefined) data.slug = cleanSlug(data.slug) || undefined;
   if (data.subtitle !== undefined) data.subtitle = optionalText(data.subtitle, 300);
+  if (data.highlights !== undefined) data.highlights = cleanLines(data.highlights, EXTRAS_LIMITS.highlights, EXTRAS_LIMITS.highlightChars);
+  if (data.audience !== undefined) data.audience = cleanLines(data.audience, EXTRAS_LIMITS.audience, EXTRAS_LIMITS.audienceChars);
+  if (data.faqs !== undefined) data.faqs = cleanFaqs(data.faqs);
   if (data.venueName !== undefined) data.venueName = optionalText(data.venueName, 200);
   if (data.address !== undefined) data.address = optionalText(data.address, 500);
   if (data.seoTitle !== undefined) data.seoTitle = optionalText(data.seoTitle, 200);

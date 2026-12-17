@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Search, LayoutDashboard, Rocket, Wrench, Briefcase, BarChart3, Users, User, Settings, History, HelpCircle, Plus, FileText, CalendarDays, Megaphone } from 'lucide-react';
+import { Search, LayoutDashboard, Rocket, Wrench, Briefcase, BarChart3, Users, User, Settings, History, HelpCircle, Plus, FileText, CalendarDays, Megaphone, MessageSquarePlus } from 'lucide-react';
 import NotificationDropdown from './NotificationDropdown';
 import ProfileDropdown from '@/components/ProfileDropdown';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -28,13 +28,14 @@ const PAGES: SearchResult[] = [
   { id: 'settings', label: 'Settings', description: 'Notifications, privacy and security', href: '/founder/settings', icon: <Settings className="w-4 h-4" />, category: 'page' },
   { id: 'activity', label: 'Activity log', description: 'Sign-ins and changes on your account', href: '/founder/activity', icon: <History className="w-4 h-4" />, category: 'page' },
   { id: 'support', label: 'Help & support', description: 'Get help from our team', href: '/founder/support', icon: <HelpCircle className="w-4 h-4" />, category: 'page' },
+  { id: 'feedback', label: 'Feedback', description: 'Ideas and feature requests', href: '/founder/feedback', icon: <MessageSquarePlus className="w-4 h-4" />, category: 'page' },
 ];
 
 const ACTIONS: SearchResult[] = [
-  { id: 'create', label: 'Create', description: 'Share a story, update or milestone', href: '/founder/content', icon: <FileText className="w-4 h-4" />, category: 'action' },
-  { id: 'new-startup', label: 'Submit a startup', description: 'List your startup in the directory', href: '/founder/startups/new', icon: <Plus className="w-4 h-4" />, category: 'action' },
+  { id: 'create', label: 'Create a post', description: 'Share a story, update or milestone', href: '/founder/content', icon: <FileText className="w-4 h-4" />, category: 'action' },
+  { id: 'new-startup', label: 'Add your startup', description: 'Put your startup in the directory', href: '/founder/startups/new', icon: <Plus className="w-4 h-4" />, category: 'action' },
   ...(PROMOTE_OPEN ? [{ id: 'promote', label: 'Promote your startup or tool', description: 'Homepage, newsletter and featured spots', href: '/advertise', icon: <Megaphone className="w-4 h-4" />, category: 'action' as const }] : []),
-  { id: 'new-tool', label: 'Submit an AI tool', description: 'List your tool in the directory', href: '/founder/tools/new', icon: <Plus className="w-4 h-4" />, category: 'action' },
+  { id: 'new-tool', label: 'Add your AI tool', description: 'Put your tool in the directory', href: '/founder/tools/new', icon: <Plus className="w-4 h-4" />, category: 'action' },
 ];
 
 export default function FounderHeader({ session, shell }: Props) {

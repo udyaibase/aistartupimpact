@@ -19,6 +19,7 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@/lib/founder-auth', () => ({
   getFounderSession: vi.fn(() => Promise.resolve(null)),
+  getFounderSessionAnyAccess: vi.fn(() => Promise.resolve(null)),
   requireFounderAuth: vi.fn(() => Promise.reject(new Error('FOUNDER_AUTH_REQUIRED'))),
 }));
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useUser } from '@/components/UserProvider';
 import { useRouter } from 'next/navigation';
 import WorkspaceUnlockModal from '@/components/auth/WorkspaceUnlockModal';
 import SignInModal from '@/components/auth/SignInModal';
@@ -22,38 +23,29 @@ interface FounderActionButtonProps {
  */
 export default function FounderActionButton({ href, children, className }: FounderActionButtonProps) {
   const router = useRouter();
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  // Who is signed in comes from the page's shared sign-in state (UserProvider): one question per page, not one
+  // (or two) per button. Someone signed in only to a portal is looked up when they press the button.
+  const { user: siteUser, loading } = useUser();
+  const [portalUser, setPortalUser] = useState<any>(null);
+  const user: any = siteUser ?? portalUser;
   const [showUnlock, setShowUnlock] = useState(false);
   const [showSignIn, setShowSignIn] = useState(false);
 
-  useEffect(() => {
-    const fetchUser = async () => {
+  const handleClick = async () => {
+    let who = user;
+    if (!who) {
+      // Not signed in to the website: perhaps to a portal (the unified sign-in).
       try {
-        // Try legacy session first
-        const res = await fetch('/api/user/session');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) { setUser(data.user); setLoading(false); return; }
-        }
-        // Try unified session
-        const unifiedRes = await fetch('/api/auth/session');
-        if (unifiedRes.ok) {
-          const data = await unifiedRes.json();
-          if (data.user) { setUser(data.user); setLoading(false); return; }
-        }
-      } catch {}
-      setLoading(false);
-    };
-    fetchUser();
-  }, []);
-
-  const handleClick = () => {
-    if (!user) {
+        const res = await fetch('/api/auth/session');
+        const data = res.ok ? await res.json() : null;
+        if (data?.user) { who = data.user; setPortalUser(data.user); }
+      } catch { /* treated as not signed in */ }
+    }
+    if (!who) {
       setShowSignIn(true);
       return;
     }
-    if (user.founderId) {
+    if (who.founderId) {
       router.push(href);
       return;
     }

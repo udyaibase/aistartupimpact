@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -34,7 +35,7 @@ function Logo({ src, name }: { src: string | null; name: string }) {
   return (
     <span className="w-11 h-11 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center overflow-hidden shrink-0">
       {/* eslint-disable-next-line @next/next/no-img-element -- logos come from many hosts */}
-      {src ? <img src={src} alt="" width={44} height={44} className="w-full h-full object-cover" loading="lazy" /> : <span className="font-sora font-bold text-brand">{name.charAt(0)}</span>}
+      {src ? <img src={src} alt="" width={44} height={44} className="w-full h-full object-cover" loading="lazy" /> : <span className="font-sora font-bold text-brand"><CompanyMark /></span>}
     </span>
   );
 }

@@ -74,14 +74,22 @@ describe('tool pages in source', () => {
   const hub = readFileSync(join(__dirname, '../../app/(public)/tools/page.tsx'), 'utf8');
   const db = readFileSync(join(__dirname, '../../lib/db.ts'), 'utf8');
 
-  it('labels the editor score and keeps it out of user-rating data', () => {
-    expect(page).toContain('Editor rating');
+  it('shows no score of our own: zero stars until real reviews, and an Editor’s pick chip for tools our team added', () => {
+    expect(page).not.toContain('Editor rating');
+    expect(page).toContain('0 reviews');
+    expect(page).toContain('{!tool.submittedBy && (');
+    expect(page).toContain('Editor’s pick');
     expect(page).toContain('<ToolSchema tool={{ ...tool, ...reviewFacts }} />');
     expect(page).toContain('generateToolFAQs({ ...tool, ...reviewFacts })');
   });
 
   it('has a sidebar card so the column is never empty', () => {
-    expect(page).toContain('At a glance');
+    // The action card (visit, follow, upvote) is always drawn in the side column on a computer, whatever the tool has.
+    const aside = page.slice(page.indexOf('<aside'));
+    expect(aside).toMatch(/<div className="card hidden p-4 lg:block">/);
+    expect(aside).toMatch(/Visit \{tool\.name\}/);
+    // The facts the old "At a glance" list held are in the quick facts strip, which phones get too.
+    expect(page).toContain('Works with');
   });
 
   it('hub: no hand-typed tool count, and no "Read the review" without a review', () => {
@@ -111,9 +119,11 @@ describe('AI Tools home', () => {
     expect(hub).not.toMatch(/blur-3xl|bg-gradient-to-r from-brand/);
   });
 
-  it('searches in the browser, with no request per keystroke', () => {
-    expect(search).toContain("fetch('/api/tools/directory')");
-    expect(search).toContain('loadStarted.current');
-    expect(search).toContain('searchTools(index, query)');
+  it('asks the server for the best matches, once typing pauses, without downloading the whole directory', () => {
+    expect(search).toContain('fetch(`/api/tools/search?${searchKey}`)');
+    expect(search).not.toContain('/api/tools/directory');
+    // A short wait so typing sends one request, not one per letter; an answer for an older search is dropped.
+    expect(search).toContain('}, 180);');
+    expect(search).toContain('return () => { stale = true; clearTimeout(timer); };');
   });
 });

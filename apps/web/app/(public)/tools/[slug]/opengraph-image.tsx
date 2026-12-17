@@ -7,7 +7,10 @@
 import { ImageResponse } from 'next/og';
 import { sql } from '@/lib/db';
 
-export const runtime = 'edge';
+// Built once per page and kept for an hour. It used to be drawn again (with a database query) for every
+// request from a social network or crawler, which costs function time and database time for the same picture.
+export const revalidate = 3600;
+export const generateStaticParams = async () => [];
 export const alt = 'AI Tool Profile';
 export const size = {
   width: 1200,
@@ -15,12 +18,15 @@ export const size = {
 };
 export const contentType = 'image/png';
 
-export default async function Image({ params }: { params: { slug: string } }) {
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  // params is a promise in this version of Next; read without await the slug was empty and every card was the fallback.
+  const { slug } = await params;
   try {
     const tool = await sql`
-      SELECT name, tagline, "logoUrl", "pricingModel", "avgRating", "categoryName"
-      FROM "AiTool"
-      WHERE slug = ${params.slug} AND status = 'APPROVED' AND "deletedAt" IS NULL
+      SELECT t.name, t.tagline, t."logoUrl", t."pricingModel", t."avgRating", c.name AS "categoryName"
+      FROM "AiTool" t
+      LEFT JOIN "ToolCategory" c ON c.id = t."categoryId"
+      WHERE t.slug = ${slug} AND t.status IN ('APPROVED', 'FEATURED') AND t."deletedAt" IS NULL
       LIMIT 1
     `;
 
@@ -144,7 +150,7 @@ export default async function Image({ params }: { params: { slug: string } }) {
                 {pricingLabels[t.pricingModel] || t.pricingModel}
               </div>
             )}
-            {t.avgRating && t.avgRating > 0 && (
+            {Number(t.avgRating) > 0 && (
               <div style={{ 
                 fontSize: 24, 
                 color: 'rgba(255,255,255,0.8)', 

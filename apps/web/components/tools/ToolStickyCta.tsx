@@ -1,5 +1,6 @@
 'use client';
 
+import { ToolMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Star } from 'lucide-react';
@@ -40,7 +41,7 @@ export default function ToolStickyCta({ toolId, name, logoUrl, rating, anchorId 
         <span className="w-9 h-9 shrink-0 rounded-lg overflow-hidden border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800 flex items-center justify-center">
           {logoUrl
             ? <Image src={logoUrl} alt="" width={36} height={36} sizes="36px" className="w-full h-full object-cover" />
-            : <span className="text-sm font-bold text-brand">{name.charAt(0).toUpperCase()}</span>}
+            : <span className="text-sm font-bold text-brand"><ToolMark /></span>}
         </span>
         <span className="flex-1 min-w-0">
           <span className="block text-sm font-semibold text-navy dark:text-white truncate font-jakarta">{name}</span>

@@ -85,7 +85,7 @@ describe('IDOR — User A cannot access User B resources', () => {
         return undefined;
       });
       mockJwtVerify.mockResolvedValue({
-        payload: { userId: 'user-a', email: 'a@example.com' },
+        payload: { userId: 'user-a', email: 'a@example.com', sessionId: 'session-a' },
       });
       // sql calls: UPDATE WebUser, then SELECT WebUser (must return a user)
       mockSql.mockResolvedValue([{ id: 'user-a', email: 'a@example.com', name: 'Updated' }]);
@@ -129,7 +129,7 @@ describe('IDOR — User A cannot access User B resources', () => {
         return undefined;
       });
       mockJwtVerify.mockResolvedValue({
-        payload: { userId: 'user-a', email: 'a@example.com' },
+        payload: { userId: 'user-a', email: 'a@example.com', sessionId: 'session-a' },
       });
       mockSql.mockResolvedValue([{ id: 'user-a', email: 'a@example.com', name: 'Hacker' }]);
       const { PUT } = await import('@/app/api/user/profile/route');

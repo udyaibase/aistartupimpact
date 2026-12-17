@@ -27,7 +27,7 @@ interface SupportTicketListProps {
 }
 
 const STATUS_TABS = ['ALL', 'OPEN', 'IN_PROGRESS', 'AWAITING_USER', 'RESOLVED', 'CLOSED'];
-const STATUS_LABELS: Record<string, string> = { ALL: 'All', OPEN: 'Open', IN_PROGRESS: 'In Progress', AWAITING_USER: 'Awaiting Reply', RESOLVED: 'Resolved', CLOSED: 'Closed' };
+const STATUS_LABELS: Record<string, string> = { ALL: 'All', OPEN: 'Open', IN_PROGRESS: 'In progress', AWAITING_USER: 'Awaiting reply', RESOLVED: 'Resolved', CLOSED: 'Closed' };
 const STATUS_COLORS: Record<string, string> = {
   OPEN: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
   IN_PROGRESS: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
@@ -118,7 +118,7 @@ export default function SupportTicketList({ apiBasePath, portalPath, newTicketHr
           </Link>
         ) : (
           <button onClick={() => setShowNew(true)} className="flex items-center gap-2 px-4 py-2 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity">
-            <Plus className="w-4 h-4" /> New Ticket
+            <Plus className="w-4 h-4" /> New ticket
           </button>
         )}
       </div>

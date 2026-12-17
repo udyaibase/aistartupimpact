@@ -977,9 +977,13 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
               ? `No results for "${query}"${activeFiltersCount > 0 ? ' with the active filters' : ''}. Try a different search term or adjust your filters.`
               : 'No startups match your current filters. Try broadening your search.'}
           </p>
-          <button onClick={clearSearch} className="inline-flex items-center gap-1.5 text-sm text-brand font-semibold hover:underline font-jakarta mb-6">
+          <button onClick={clearSearch} className="inline-flex items-center gap-1.5 text-sm text-brand font-semibold hover:underline font-jakarta mb-4">
             <X className="w-3.5 h-3.5" /> Clear all filters
           </button>
+          {/* They looked for a startup and it isn't here: the best moment to offer adding it. */}
+          <p className="text-sm text-gray-600 dark:text-gray-400 font-jakarta mb-6">
+            Can’t find your startup? <a href="/submit-startup" className="font-semibold text-gray-900 dark:text-white underline underline-offset-2">Add your startup</a>. It’s free.
+          </p>
 
           {/* Suggested categories */}
           <div className="border-t border-gray-100 dark:border-gray-800 pt-5 mt-2">
