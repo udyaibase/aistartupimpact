@@ -64,3 +64,11 @@ describe('speed', () => {
     expect(src('apps/web/lib/founder/public-profile.ts')).toContain('export const getPublicFounder = cache(loadPublicFounder);');
   });
 });
+
+describe('deploying', () => {
+  // 17 December 2026: the Vercel build stopped at /founders because its database did not have the new tables yet.
+  it('the founders list is built empty, not as a failed build, when the database cannot answer during a build', () => {
+    const list = src('apps/web/app/(public)/founders/FoundersList.tsx');
+    expect(list).toContain(".catch(buildFallback({ founders: [], total: 0, cities: [] }, 'founders list'))");
+  });
+});

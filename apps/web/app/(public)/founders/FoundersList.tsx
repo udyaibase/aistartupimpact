@@ -1,3 +1,4 @@
+import { buildFallback } from '@/lib/build-fallback';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -54,7 +55,11 @@ export function foundersMetadata(sp: Query): Metadata {
  */
 export default async function FoundersList({ sp }: { sp: Query }) {
   const p = read(sp);
-  const { founders, total, cities } = await listPublicFounders({ q: p.q, city: p.city, topic: p.topic, page: p.pageNo });
+  // During a build the database may be out of reach, or not yet have the newest tables: the page is then built
+  // empty and fills in on its next refresh, like the site's other lists. (Without this, one failed read here
+  // stopped the whole deployment.) At runtime an error still shows as an error, never as an empty list.
+  const { founders, total, cities } = await listPublicFounders({ q: p.q, city: p.city, topic: p.topic, page: p.pageNo })
+    .catch(buildFallback({ founders: [], total: 0, cities: [] }, 'founders list'));
   const pages = Math.max(1, Math.ceil(total / FOUNDERS_PER_PAGE));
   const filtered = !!(p.q || p.city || p.topic);
 
