@@ -17,7 +17,8 @@ export const metadata = { title: 'Dashboard' };
 export const dynamic = "force-dynamic";
 
 function getGreeting(): string {
-  const h = new Date().getHours();
+  // The time in India, not the server's clock: the server runs on UTC, so this said "Good morning" in the afternoon.
+  const h = Number(new Intl.DateTimeFormat('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()));
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";

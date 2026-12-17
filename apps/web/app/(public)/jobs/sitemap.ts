@@ -20,7 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       sql`
         SELECT slug, "updatedAt", "createdAt"
         FROM "JobBoardListing"
-        WHERE status = 'OPEN' AND "moderationHold" = false AND "deletedAt" IS NULL
+        -- A company's "general application" entry has no page of its own, so it is not listed.
+        WHERE status = 'OPEN' AND "moderationHold" = false AND "deletedAt" IS NULL AND "isGeneral" = false
           AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
         ORDER BY "publishedAt" DESC NULLS LAST, id
         LIMIT ${SITEMAP_PART_SIZE}

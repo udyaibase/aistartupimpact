@@ -177,7 +177,7 @@ async function loadStartupsHub(): Promise<StartupsHub> {
         FROM "JobBoardListing" jl
         JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
         JOIN "Startup" s ON s.id = e."startupId"
-        WHERE ${LIVE} AND jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
+        WHERE ${LIVE} AND jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL AND jl."isGeneral" = false
           AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW())
         GROUP BY e.slug, s.id
         ORDER BY "openJobs" DESC, MAX(jl."publishedAt") DESC NULLS LAST LIMIT 6`;

@@ -68,7 +68,7 @@ async function part<T>(label: string, fallback: T, run: () => Promise<T>): Promi
 }
 
 const OPEN_JOB = sql`jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
-  AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true`;
+  AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true AND jl."isGeneral" = false`;
 
 // The dot map of India (public/home/india-dots.svg) is a plain latitude/longitude grid, so a city's place on it is a
 // straight-line fit. Returned as percentages of the map's width and height.

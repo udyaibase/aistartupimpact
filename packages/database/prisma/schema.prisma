@@ -543,7 +543,8 @@ model Comment {
   Article       Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
   Comment       Comment?      @relation("CommentToComment", fields: [parentId], references: [id])
   other_Comment Comment[]     @relation("CommentToComment")
-  User          User?         @relation(fields: [userId], references: [id])
+  /// The reader who wrote it: a website account, not a staff account.
+  WebUser       WebUser?      @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([articleId, status])
   @@index([parentId])
@@ -1784,7 +1785,6 @@ model User {
   Article              Article[]
   ArticleCoAuthor      ArticleCoAuthor[]
   AuditLog             AuditLog[]
-  Comment              Comment[]
   MediaAsset           MediaAsset[]
   UserSession          UserSession[]
 
@@ -1875,6 +1875,7 @@ model WebUser {
   @@index([deactivatedAt])
   @@index([cityId])
   @@index([referralSource])
+  Comment         Comment[]
 }
 
 /// A signed-in visitor's saved AI tool, which is also how they follow it (the Follow button on a tool's page; the

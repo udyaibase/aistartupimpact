@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       SELECT jl.title, jl.slug, jl.city, e."companyName", e."logoUrl"
       FROM "JobBoardListing" jl JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
       WHERE jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
-        AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true
+        AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true AND jl."isGeneral" = false
         -- Each half can use its own "contains" index (a plain OR across the two tables could use neither).
         AND (jl.title ILIKE ${contains} OR jl."employerId" IN (SELECT c.id FROM "JobBoardEmployer" c WHERE c."companyName" ILIKE ${contains}))
       ORDER BY (jl.title ILIKE ${starts}) DESC, jl."publishedAt" DESC NULLS LAST

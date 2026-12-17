@@ -13,7 +13,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       SELECT DISTINCT u.slug, MAX(a."updatedAt") as "lastModified"
       FROM "User" u
       JOIN "Article" a ON a."authorId" = u.id
+      -- Only pages that open: an inactive author has none, and an address starting "founder-" is treated as a
+      -- founder's old address by the page (it answers "not found").
       WHERE a.status = 'PUBLISHED' AND a."deletedAt" IS NULL AND u.slug IS NOT NULL
+        AND u."isActive" = true AND u.slug NOT LIKE 'founder-%'
       GROUP BY u.slug
     `;
 
