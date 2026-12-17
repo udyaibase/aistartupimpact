@@ -1651,6 +1651,8 @@ model ToolCategory {
   id               String            @id
   name             String
   slug             String            @unique
+  /// Links this category had before (after a merge or a corrected link): /tools/category/<old> redirects here.
+  previousSlugs    String[]          @default([])
   description      String?
   icon             String?
   parentId         String?
@@ -1666,6 +1668,7 @@ model ToolCategory {
 
   @@index([parentId])
   @@index([level, sortOrder])
+  @@index([previousSlugs], type: Gin)
 }
 
 model ToolCon {

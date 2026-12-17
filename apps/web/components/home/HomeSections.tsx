@@ -5,10 +5,7 @@ import EventCarousel from '@/components/home/EventCarousel';
 // on a phone that was dozens of background downloads on each page view.
 import Link from '@/components/IntentLink';
 import Image from 'next/image';
-import {
-  ArrowRight, BarChart3, Briefcase, CalendarDays, ChevronRight, Code2, GraduationCap, Headphones, Image as ImageIcon, LayoutGrid, Mail, MapPin,
-  Megaphone, Mic, Newspaper, Palette, PenLine, Rocket, Search, Star, Users, Video, Wrench, Zap, type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, BarChart3, Briefcase, CalendarDays, ChevronRight, Code2, GraduationCap, Headphones, Image as ImageIcon, LayoutGrid, Mail, MapPin, Megaphone, Mic, Newspaper, Palette, PenLine, Rocket, Search, Star, Users, Video, Wrench, Zap, type LucideIcon, MessagesSquare } from 'lucide-react';
 import SectionIcon from '@/components/startups/SectionIcon';
 import BrandLogo from '@/components/Logo';
 import UpvoteButton from '@/components/tools/UpvoteButton';
@@ -431,6 +428,8 @@ function ToolCard({ tool, className = '' }: { tool: HomeTool; className?: string
 /* A small picture for each category, picked from words in its name. It is decoration only: a category
    whose name matches nothing gets the plain grid icon. */
 const CATEGORY_ICONS: [RegExp, LucideIcon][] = [
+  // First on purpose: "AI Assistants & Chat" also contains "chat", which would give it the customer support icon.
+  [/assistant/i, MessagesSquare],
   [/cod|develop|program/i, Code2], [/support|service|chat/i, Headphones], [/data|analytic/i, BarChart3],
   [/design/i, Palette], [/product|automat|workflow/i, Zap], [/video/i, Video], [/voice|audio|speech|music/i, Mic],
   [/writ|content|copy/i, PenLine], [/image|photo|art/i, ImageIcon], [/market|sales|seo/i, Megaphone], [/search|research/i, Search],

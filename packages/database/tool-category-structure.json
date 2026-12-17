@@ -1,0 +1,1964 @@
+{
+ "about": "The standard AI tool category structure, approved 17 December 2026. Read by tool-category-structure.mjs. A category is found by its link (slug); \"from\" is the link it had before; \"absorbs\" lists categories that meant the same thing and are folded into it; \"retire\" lists main categories that are switched off, with the category their link now leads to.",
+ "mains": [
+  {
+   "slug": "ai-assistants-chat",
+   "name": "AI Assistants & Chat",
+   "about": "General chat assistants and the apps built around them"
+  },
+  {
+   "slug": "search-research",
+   "name": "Search & Research",
+   "about": "Finding answers, sources and knowledge",
+   "icon": "🔎",
+   "new": true
+  },
+  {
+   "slug": "writing-content",
+   "name": "Writing & Content",
+   "about": "Creating and improving written text"
+  },
+  {
+   "slug": "image-generation-editing",
+   "name": "Image Generation & Editing",
+   "about": "Creating and editing still images"
+  },
+  {
+   "slug": "video",
+   "name": "Video",
+   "about": "Creating, editing and understanding video"
+  },
+  {
+   "slug": "audio-music",
+   "name": "Audio, Voice & Music",
+   "about": "Speech, voice, sound and music"
+  },
+  {
+   "slug": "design-creative",
+   "name": "Design & Creative",
+   "about": "Visual and product design"
+  },
+  {
+   "slug": "3d-games-immersive",
+   "name": "3D, Games & Immersive",
+   "about": "3D content, games, and augmented or virtual reality",
+   "icon": "🎮",
+   "new": true
+  },
+  {
+   "slug": "code-development",
+   "name": "Code & Development",
+   "about": "Building software"
+  },
+  {
+   "slug": "ai-agents-automation",
+   "name": "AI Agents & Automation",
+   "about": "Software that carries out tasks by itself",
+   "icon": "🤖",
+   "new": true
+  },
+  {
+   "slug": "ai-agents-infrastructure",
+   "name": "AI Infrastructure & Models",
+   "about": "The building blocks for making AI products"
+  },
+  {
+   "slug": "data-analytics",
+   "name": "Data & Analytics",
+   "about": "Collecting, preparing and understanding data"
+  },
+  {
+   "slug": "productivity-workspace",
+   "name": "Productivity & Collaboration",
+   "about": "Getting work done, alone and in a team"
+  },
+  {
+   "slug": "marketing-advertising",
+   "name": "Marketing & Advertising",
+   "about": "Reaching and winning an audience"
+  },
+  {
+   "slug": "sales-crm",
+   "name": "Sales & CRM",
+   "about": "Finding, winning and keeping customers"
+  },
+  {
+   "slug": "customer-experience",
+   "name": "Customer Support",
+   "about": "Helping customers after the sale"
+  },
+  {
+   "slug": "e-commerce",
+   "name": "E-Commerce & Retail",
+   "about": "Selling products online and in stores"
+  },
+  {
+   "slug": "finance-accounting",
+   "name": "Finance & Accounting",
+   "about": "Money, books and risk"
+  },
+  {
+   "slug": "hr-recruiting",
+   "name": "HR & Recruiting",
+   "about": "Hiring and managing people"
+  },
+  {
+   "slug": "legal-compliance",
+   "name": "Legal & Compliance",
+   "about": "Law, contracts and regulation"
+  },
+  {
+   "slug": "security-it",
+   "name": "Security & IT",
+   "about": "Protecting and running systems"
+  },
+  {
+   "slug": "education-research",
+   "name": "Education & Learning",
+   "about": "Teaching, studying and training"
+  },
+  {
+   "slug": "healthcare-medical",
+   "name": "Healthcare & Life Sciences",
+   "about": "Health, medicine and biology"
+  },
+  {
+   "slug": "industry-solutions",
+   "name": "Industry Solutions",
+   "about": "Tools made for one industry that has no main category of its own",
+   "icon": "🏭",
+   "new": true
+  },
+  {
+   "slug": "lifestyle-personal",
+   "name": "Lifestyle & Entertainment",
+   "about": "Everyday life and fun"
+  }
+ ],
+ "subs": [
+  {
+   "main": "ai-assistants-chat",
+   "name": "General AI Assistants",
+   "slug": "general-ai-assistants"
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Multi-Model Chat Apps",
+   "slug": "multi-model-chat-apps"
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Browser Sidebars & AI Browsers",
+   "slug": "browser-sidebars-ai-browsers"
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Personal AI Assistants",
+   "slug": "personal-ai-assistants"
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "AI Companions & Roleplay",
+   "slug": "ai-roleplay-companions"
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Voice Assistants",
+   "slug": "voice-assistants",
+   "new": true
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Custom Assistant & GPT Builders",
+   "slug": "custom-assistant-gpt-builders",
+   "new": true
+  },
+  {
+   "main": "ai-assistants-chat",
+   "name": "Desktop & Mobile AI Apps",
+   "slug": "desktop-mobile-ai-apps",
+   "new": true
+  },
+  {
+   "main": "search-research",
+   "name": "AI Search Engines",
+   "slug": "search-engines-ai-search"
+  },
+  {
+   "main": "search-research",
+   "name": "Research & Paper Analysis",
+   "slug": "research-paper-analysis"
+  },
+  {
+   "main": "search-research",
+   "name": "Web Research & OSINT",
+   "slug": "web-research-osint"
+  },
+  {
+   "main": "search-research",
+   "name": "Knowledge Discovery",
+   "slug": "knowledge-discovery"
+  },
+  {
+   "main": "search-research",
+   "name": "Library & Citation Management",
+   "slug": "library-citation-management"
+  },
+  {
+   "main": "search-research",
+   "name": "Document Chat & PDF Tools",
+   "slug": "document-chat-pdf-tools",
+   "new": true
+  },
+  {
+   "main": "search-research",
+   "name": "Enterprise Search",
+   "slug": "enterprise-search",
+   "new": true
+  },
+  {
+   "main": "search-research",
+   "name": "Fact-Checking & Verification",
+   "slug": "fact-checking-verification",
+   "new": true
+  },
+  {
+   "main": "writing-content",
+   "name": "Blog & Article Writing",
+   "slug": "blog-article-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Copywriting",
+   "slug": "copywriting"
+  },
+  {
+   "main": "writing-content",
+   "name": "Email Writing",
+   "slug": "email-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Creative & Story Writing",
+   "slug": "creative-story-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Script & Screenplay Writing",
+   "slug": "script-screenplay-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Ghostwriting & Book Writing",
+   "slug": "ghostwriting-book-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Academic & Research Writing",
+   "slug": "academic-research-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Technical Writing",
+   "slug": "technical-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Speech Writing",
+   "slug": "speech-writing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Grammar & Editing",
+   "slug": "grammar-editing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Paraphrasing & Rewriting",
+   "slug": "paraphrasing-rewriting"
+  },
+  {
+   "main": "writing-content",
+   "name": "Summarization",
+   "slug": "summarization"
+  },
+  {
+   "main": "writing-content",
+   "name": "Translation & Localization",
+   "slug": "translation-localization"
+  },
+  {
+   "main": "writing-content",
+   "name": "AI Text Humanizers",
+   "slug": "ai-text-humanizers"
+  },
+  {
+   "main": "writing-content",
+   "name": "AI Content Detection",
+   "slug": "ai-content-detection"
+  },
+  {
+   "main": "writing-content",
+   "name": "Resume & Cover Letter",
+   "slug": "resume-cover-letter"
+  },
+  {
+   "main": "writing-content",
+   "name": "Content Repurposing",
+   "slug": "content-repurposing"
+  },
+  {
+   "main": "writing-content",
+   "name": "Content Strategy & Planning",
+   "slug": "content-strategy-planning"
+  },
+  {
+   "main": "writing-content",
+   "name": "AI Keyboards & Message Replies",
+   "slug": "ai-keyboards-message-replies"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "AI Image Generation",
+   "slug": "ai-image-generation"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Image Editing & Enhancement",
+   "slug": "image-editing-enhancement"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Image Upscaling & Restoration",
+   "slug": "image-upscaling-restoration"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Background Removal & Replacement",
+   "slug": "background-removal-replacement"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Photo & Avatar Creation",
+   "slug": "photo-avatar-creation"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Face Swap & Morphing",
+   "slug": "face-swap-morphing"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Art Style Transfer",
+   "slug": "art-style-transfer"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Logo & Icon Generation",
+   "slug": "logo-icon-generation"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Stock Photo & Asset Generation",
+   "slug": "stock-photo-asset-generation"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Image Recognition & OCR",
+   "slug": "ocr-image-recognition"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Meme & Sticker Generators",
+   "slug": "meme-sticker-generators"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Coloring & Sketch Tools",
+   "slug": "coloring-sketch-tools"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "QR Code & Barcode Generation",
+   "slug": "qr-code-barcode-generation"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Image Compression & Optimization",
+   "slug": "image-compression-optimization"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Watermark Tools",
+   "slug": "watermark-tools"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Batch Image Processing",
+   "slug": "batch-image-processing"
+  },
+  {
+   "main": "image-generation-editing",
+   "name": "Virtual Try-On",
+   "slug": "virtual-try-on",
+   "new": true
+  },
+  {
+   "main": "video",
+   "name": "AI Video Generation",
+   "slug": "ai-video-generation"
+  },
+  {
+   "main": "video",
+   "name": "Short-Form & Clips Generation",
+   "slug": "short-form-clips-generation"
+  },
+  {
+   "main": "video",
+   "name": "Video Editing",
+   "slug": "video-editing"
+  },
+  {
+   "main": "video",
+   "name": "Video Translation & Dubbing",
+   "slug": "video-translation-dubbing"
+  },
+  {
+   "main": "video",
+   "name": "Subtitle & Caption Generation",
+   "slug": "subtitle-caption-generation"
+  },
+  {
+   "main": "video",
+   "name": "AI Talking Avatars & Presenters",
+   "slug": "ai-talking-avatars-presenters"
+  },
+  {
+   "main": "video",
+   "name": "Explainer & Animated Videos",
+   "slug": "explainer-animated-videos"
+  },
+  {
+   "main": "video",
+   "name": "Video Enhancement & Upscaling",
+   "slug": "video-enhancement-upscaling"
+  },
+  {
+   "main": "video",
+   "name": "Video Background & Effects",
+   "slug": "video-background-effects"
+  },
+  {
+   "main": "video",
+   "name": "Video Summarization",
+   "slug": "video-summarization"
+  },
+  {
+   "main": "video",
+   "name": "Video Analytics",
+   "slug": "video-analytics"
+  },
+  {
+   "main": "video",
+   "name": "Video Personalization",
+   "slug": "video-personalization"
+  },
+  {
+   "main": "video",
+   "name": "Screen Recording & Tutorials",
+   "slug": "screen-recording-tutorials"
+  },
+  {
+   "main": "video",
+   "name": "Live Streaming Tools",
+   "slug": "live-streaming-tools"
+  },
+  {
+   "main": "video",
+   "name": "Webcam & Camera Tools",
+   "slug": "webcam-camera-tools"
+  },
+  {
+   "main": "video",
+   "name": "Video Compression & Conversion",
+   "slug": "video-compression-conversion"
+  },
+  {
+   "main": "video",
+   "name": "Lip Sync & Face Animation",
+   "slug": "lip-sync-face-animation",
+   "new": true
+  },
+  {
+   "main": "audio-music",
+   "name": "Text-to-Speech",
+   "slug": "text-to-speech"
+  },
+  {
+   "main": "audio-music",
+   "name": "Speech-to-Text & Transcription",
+   "slug": "speech-to-text",
+   "absorbs": [
+    {
+     "slug": "audio-transcription",
+     "name": "Audio Transcription"
+    },
+    {
+     "slug": "transcription-captions",
+     "name": "Transcription & Captions"
+    }
+   ]
+  },
+  {
+   "main": "audio-music",
+   "name": "Voice Cloning",
+   "slug": "voice-cloning"
+  },
+  {
+   "main": "audio-music",
+   "name": "Voice Changers & Modifiers",
+   "slug": "voice-changers-modifiers"
+  },
+  {
+   "main": "audio-music",
+   "name": "Music Generation",
+   "slug": "music-generation"
+  },
+  {
+   "main": "audio-music",
+   "name": "Singing & Vocal Tools",
+   "slug": "singing-vocal-tools"
+  },
+  {
+   "main": "audio-music",
+   "name": "Sound Effects & Foley",
+   "slug": "sound-effects-foley"
+  },
+  {
+   "main": "audio-music",
+   "name": "Audio Editing & Enhancement",
+   "slug": "audio-editing-enhancement"
+  },
+  {
+   "main": "audio-music",
+   "name": "Noise Removal & Restoration",
+   "slug": "noise-removal-restoration"
+  },
+  {
+   "main": "audio-music",
+   "name": "Audio Separation & Stem Splitting",
+   "slug": "audio-separation-stem-splitting"
+  },
+  {
+   "main": "audio-music",
+   "name": "Podcast Tools",
+   "slug": "podcast-tools"
+  },
+  {
+   "main": "audio-music",
+   "name": "Audiobook Creation",
+   "slug": "audiobook-creation"
+  },
+  {
+   "main": "audio-music",
+   "name": "Audio Analytics & Monitoring",
+   "slug": "audio-analytics-monitoring"
+  },
+  {
+   "main": "audio-music",
+   "name": "Dictation & Voice Typing",
+   "slug": "dictation-voice-typing",
+   "new": true
+  },
+  {
+   "main": "design-creative",
+   "name": "Graphic Design",
+   "slug": "graphic-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "UI/UX Design",
+   "slug": "ui-ux-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Mockup & Prototyping",
+   "slug": "mockup-prototyping"
+  },
+  {
+   "main": "design-creative",
+   "name": "Presentation Design",
+   "slug": "presentation-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Brand Identity Design",
+   "slug": "brand-identity-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Infographic & Chart Design",
+   "slug": "infographic-chart-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Document Design & Formatting",
+   "slug": "document-design-formatting"
+  },
+  {
+   "main": "design-creative",
+   "name": "Print & Packaging Design",
+   "slug": "print-packaging-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Color & Font Tools",
+   "slug": "color-font-tools"
+  },
+  {
+   "main": "design-creative",
+   "name": "Fashion & Clothing Design",
+   "slug": "fashion-clothing-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Product & Industrial Design",
+   "slug": "jewelry-product-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "CAD & Engineering Design",
+   "slug": "cad-engineering-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Architecture & Interior Design",
+   "slug": "architecture-interior-design"
+  },
+  {
+   "main": "design-creative",
+   "name": "Motion Graphics",
+   "slug": "motion-graphics"
+  },
+  {
+   "main": "design-creative",
+   "name": "Texture & Pattern Generation",
+   "slug": "texture-pattern-generation"
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "3D Modeling",
+   "slug": "3d-modeling"
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "3D Animation",
+   "slug": "3d-animation"
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "Game Development",
+   "slug": "game-development",
+   "absorbs": [
+    {
+     "slug": "gaming-game-dev",
+     "name": "Gaming & Game Dev"
+    }
+   ]
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "Game Asset Design",
+   "slug": "game-asset-design"
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "AR, VR & Spatial",
+   "slug": "ar-vr-design"
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "Virtual Characters & NPCs",
+   "slug": "virtual-characters-npcs",
+   "new": true
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "Motion Capture",
+   "slug": "motion-capture",
+   "new": true
+  },
+  {
+   "main": "3d-games-immersive",
+   "name": "Digital Humans & Avatars (3D)",
+   "slug": "digital-humans-avatars-3d",
+   "new": true
+  },
+  {
+   "main": "code-development",
+   "name": "Code Generation & Completion",
+   "slug": "code-generation-completion"
+  },
+  {
+   "main": "code-development",
+   "name": "AI Coding Agents",
+   "slug": "ai-coding-agents",
+   "new": true
+  },
+  {
+   "main": "code-development",
+   "name": "Code Review & Debugging",
+   "slug": "code-review-debugging"
+  },
+  {
+   "main": "code-development",
+   "name": "Testing & QA",
+   "slug": "testing-qa"
+  },
+  {
+   "main": "code-development",
+   "name": "Documentation Generation",
+   "slug": "documentation-generation"
+  },
+  {
+   "main": "code-development",
+   "name": "Code Translation & Migration",
+   "slug": "code-translation-migration"
+  },
+  {
+   "main": "code-development",
+   "name": "Security & Code Scanning",
+   "slug": "security-code-scanning"
+  },
+  {
+   "main": "code-development",
+   "name": "DevOps & Infrastructure",
+   "slug": "devops-infrastructure"
+  },
+  {
+   "main": "code-development",
+   "name": "API Development & Management",
+   "slug": "api-development-management"
+  },
+  {
+   "main": "code-development",
+   "name": "Database & Backend Tools",
+   "slug": "database-backend-tools"
+  },
+  {
+   "main": "code-development",
+   "name": "Frontend & Component Builders",
+   "slug": "frontend-component-builders"
+  },
+  {
+   "main": "code-development",
+   "name": "Mobile App Development",
+   "slug": "mobile-app-development"
+  },
+  {
+   "main": "code-development",
+   "name": "Website Builders",
+   "slug": "website-builders"
+  },
+  {
+   "main": "code-development",
+   "name": "No-Code App Builders",
+   "slug": "no-code-app-builders"
+  },
+  {
+   "main": "code-development",
+   "name": "Low-Code Platforms",
+   "slug": "low-code-platforms"
+  },
+  {
+   "main": "code-development",
+   "name": "Browser Extensions & Plugins",
+   "slug": "browser-extensions-plugins"
+  },
+  {
+   "main": "code-development",
+   "name": "CLI & Terminal Tools",
+   "slug": "cli-terminal-tools"
+  },
+  {
+   "main": "code-development",
+   "name": "Repo & Version Control Tools",
+   "slug": "repo-version-control-tools"
+  },
+  {
+   "main": "code-development",
+   "name": "Data Science & ML Tools",
+   "slug": "data-science-ml-tools"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Autonomous AI Agents",
+   "slug": "autonomous-ai-agents"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Multi-Agent Frameworks",
+   "slug": "multi-agent-frameworks"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Agent Builders & Platforms",
+   "slug": "agent-builders-platforms",
+   "new": true
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Browser & Computer-Use Agents",
+   "slug": "browser-computer-use-agents",
+   "new": true
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Workflow Automation",
+   "slug": "automation-workflows"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "RPA & Process Automation",
+   "slug": "rpa-process-automation"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Agent Integrations & Access Control",
+   "slug": "agent-integrations-access-control"
+  },
+  {
+   "main": "ai-agents-automation",
+   "name": "Agent Marketplaces",
+   "slug": "agent-marketplaces",
+   "new": true
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "AI Models & APIs",
+   "slug": "ai-models-apis"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Open Source Model Hubs",
+   "slug": "open-source-model-hubs"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Model Comparison & Routing",
+   "slug": "model-comparison-routing"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "LLM Orchestration & RAG",
+   "slug": "llm-orchestration-rag"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Vector Databases & Retrieval",
+   "slug": "vector-databases-retrieval",
+   "new": true
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Prompt Engineering & Management",
+   "slug": "prompt-management-optimization",
+   "absorbs": [
+    {
+     "slug": "prompt-engineering",
+     "name": "Prompt Engineering"
+    }
+   ]
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Fine-Tuning & Training",
+   "slug": "fine-tuning-training"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "AI Deployment & Serving",
+   "slug": "ai-deployment-serving"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "GPU & Compute",
+   "slug": "gpu-compute",
+   "new": true
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "AI Evaluation & Benchmarking",
+   "slug": "ai-evaluation-benchmarking"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "AI Observability & Logging",
+   "slug": "ai-observability-logging"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "AI Safety & Guardrails",
+   "slug": "ai-safety-guardrails"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Data Labeling & Annotation",
+   "slug": "data-labeling-annotation"
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "Synthetic Data",
+   "slug": "synthetic-data",
+   "new": true
+  },
+  {
+   "main": "ai-agents-infrastructure",
+   "name": "On-Device & Local AI",
+   "slug": "on-device-local-ai",
+   "new": true
+  },
+  {
+   "main": "data-analytics",
+   "name": "Business Intelligence & Dashboards",
+   "slug": "business-intelligence-dashboards"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Data Visualization",
+   "slug": "data-visualization"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Data Extraction & Scraping",
+   "slug": "data-extraction-scraping"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Document Data Extraction",
+   "slug": "document-data-extraction",
+   "new": true
+  },
+  {
+   "main": "data-analytics",
+   "name": "ETL & Data Pipelines",
+   "slug": "etl-data-pipelines"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Data Cleaning & Preparation",
+   "slug": "data-cleaning-preparation"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Predictive Analytics",
+   "slug": "predictive-analytics"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Text & Sentiment Analysis",
+   "slug": "text-sentiment-analysis"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Geospatial & Location Analytics",
+   "slug": "geospatial-location-analytics"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Survey & Poll Analytics",
+   "slug": "survey-poll-analytics"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Market Research & Analysis",
+   "slug": "market-research-analysis"
+  },
+  {
+   "main": "data-analytics",
+   "name": "Competitive Intelligence",
+   "slug": "competitor-market-analysis",
+   "absorbs": [
+    {
+     "slug": "competitive-intelligence",
+     "name": "Competitive Intelligence"
+    }
+   ]
+  },
+  {
+   "main": "data-analytics",
+   "name": "SQL & Database Querying",
+   "slug": "sql-database-querying",
+   "new": true
+  },
+  {
+   "main": "data-analytics",
+   "name": "Spreadsheet AI",
+   "slug": "spreadsheets-data-tools"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Personal Productivity",
+   "slug": "personal-productivity"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Task & Project Management",
+   "slug": "task-project-management"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Note-Taking & Second Brain",
+   "slug": "note-taking-second-brain"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Meeting Notes & Summaries",
+   "slug": "meeting-notes-summaries"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Scheduling & Calendar",
+   "slug": "meeting-scheduling",
+   "absorbs": [
+    {
+     "slug": "calendar-time-management",
+     "name": "Calendar & Time Management"
+    }
+   ]
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Email Management & Triage",
+   "slug": "email-management-triage"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "File & Document Management",
+   "slug": "file-document-management"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Forms & Surveys",
+   "slug": "forms-surveys"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Mind Mapping & Brainstorming",
+   "slug": "mind-mapping-brainstorming"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Daily Planners & Journaling",
+   "slug": "daily-planners-journaling"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Goal & Habit Tracking",
+   "slug": "goal-habit-tracking"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Bookmark & Read-Later Tools",
+   "slug": "bookmark-read-later-tools"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Clipboard & Snippet Managers",
+   "slug": "clipboard-snippet-managers"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Workspace & Dashboard Builders",
+   "slug": "workspace-dashboard-builders"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Team Collaboration",
+   "slug": "team-collaboration",
+   "absorbs": [
+    {
+     "slug": "collaboration-platforms",
+     "name": "Collaboration Platforms"
+    }
+   ]
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Business Messaging & Chat",
+   "slug": "business-messaging-chat"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Internal Communications",
+   "slug": "internal-communications"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Video Conferencing",
+   "slug": "video-conferencing"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Whiteboard & Visual Collaboration",
+   "slug": "whiteboard-visual-collaboration"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Documentation & Wiki",
+   "slug": "documentation-wiki"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Public Speaking & Communication Coaching",
+   "slug": "presentation-public-speaking"
+  },
+  {
+   "main": "productivity-workspace",
+   "name": "Live Translation & Interpretation",
+   "slug": "translation-interpretation-live"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "SEO Tools",
+   "slug": "seo-tools"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "AI Search Visibility (GEO)",
+   "slug": "ai-search-visibility-geo",
+   "new": true
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Content Marketing",
+   "slug": "content-marketing"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Social Media Management",
+   "slug": "social-media-management"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Social Media Content Creation",
+   "slug": "social-media-content-creation",
+   "absorbs": [
+    {
+     "slug": "social-media-copy",
+     "name": "Social Media Copy"
+    }
+   ]
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Advertising & Ad Creative",
+   "slug": "advertising-ad-creative"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "SEM & Paid Search",
+   "slug": "sem-paid-search"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Email Marketing",
+   "slug": "email-marketing"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Marketing Automation",
+   "slug": "marketing-automation"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Influencer Marketing",
+   "slug": "influencer-marketing"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Affiliate Marketing",
+   "slug": "affiliate-marketing"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "SMS & Push Marketing",
+   "slug": "sms-push-marketing"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Brand Strategy & Positioning",
+   "slug": "brand-strategy-positioning"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Business Naming & Domains",
+   "slug": "business-naming-domains",
+   "new": true
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Conversion Rate Optimization",
+   "slug": "conversion-rate-optimization"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Landing Page Builders",
+   "slug": "landing-page-builders"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Marketing Analytics & Attribution",
+   "slug": "marketing-analytics-attribution"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "PR & Media Outreach",
+   "slug": "pr-media-outreach"
+  },
+  {
+   "main": "marketing-advertising",
+   "name": "Event Marketing",
+   "slug": "event-marketing"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Lead Generation & Prospecting",
+   "slug": "lead-generation-prospecting"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Sales Outreach & Sequencing",
+   "slug": "sales-outreach-sequencing"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Sales Intelligence & Enrichment",
+   "slug": "sales-intelligence-enrichment"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Conversational Sales",
+   "slug": "conversational-sales"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Sales Coaching & Enablement",
+   "slug": "sales-coaching-enablement"
+  },
+  {
+   "main": "sales-crm",
+   "name": "CRM & Pipeline Management",
+   "slug": "crm-pipeline-management"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Proposal & Quote Generation",
+   "slug": "proposal-quote-generation"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Revenue Operations",
+   "slug": "revenue-operations"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Sales Analytics & Forecasting",
+   "slug": "sales-analytics-forecasting"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Account Management",
+   "slug": "account-management"
+  },
+  {
+   "main": "sales-crm",
+   "name": "Contract & Deal Management",
+   "slug": "contract-deal-management"
+  },
+  {
+   "main": "sales-crm",
+   "name": "CPQ & Pricing Tools",
+   "slug": "cpq-pricing-tools"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Customer Support Chatbots",
+   "slug": "ai-chatbots"
+  },
+  {
+   "main": "customer-experience",
+   "name": "AI Voice & Phone Agents",
+   "slug": "virtual-assistants"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Help Desk & Ticketing",
+   "slug": "help-desk-ticketing"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Omnichannel Support",
+   "slug": "omnichannel-support"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Live Chat & Messaging",
+   "slug": "live-chat-messaging"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Knowledge Base & FAQ Builders",
+   "slug": "knowledge-base-faq-builders"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Self-Service Portals",
+   "slug": "self-service-portals"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Community Management",
+   "slug": "community-management"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Review Management",
+   "slug": "review-management"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Voice of Customer Analytics",
+   "slug": "voice-of-customer-analytics"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Customer Feedback & Surveys",
+   "slug": "feedback-surveys"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Onboarding & Guided Tours",
+   "slug": "onboarding-guided-tours"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Loyalty & Retention",
+   "slug": "loyalty-retention"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Customer Success",
+   "slug": "customer-success"
+  },
+  {
+   "main": "customer-experience",
+   "name": "Client Portals & Communication",
+   "slug": "customer-client-communication"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Storefront & Shop Builders",
+   "slug": "storefront-shop-builders"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Product Descriptions & Listings",
+   "slug": "product-descriptions-listings",
+   "absorbs": [
+    {
+     "slug": "product-description-writing",
+     "name": "Product Description Writing"
+    }
+   ]
+  },
+  {
+   "main": "e-commerce",
+   "name": "Product Photography & Visuals",
+   "slug": "product-photography-visuals",
+   "absorbs": [
+    {
+     "slug": "product-photography",
+     "name": "Product Photography"
+    }
+   ]
+  },
+  {
+   "main": "e-commerce",
+   "name": "Personalization & Recommendations",
+   "slug": "personalization-recommendations"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Inventory & Supply Chain",
+   "slug": "inventory-supply-chain"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Marketplace & Multi-Channel",
+   "slug": "marketplace-multi-channel"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Subscription & Recurring Commerce",
+   "slug": "subscription-recurring-commerce"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Pricing & Revenue Optimization",
+   "slug": "pricing-revenue-optimization"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Customer Reviews & UGC",
+   "slug": "customer-reviews-ugc"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Dropshipping & Sourcing",
+   "slug": "dropshipping-sourcing"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Returns & Logistics",
+   "slug": "returns-logistics"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Checkout & Payment Optimization",
+   "slug": "checkout-payment-optimization"
+  },
+  {
+   "main": "e-commerce",
+   "name": "Shopping Assistants",
+   "slug": "gift-ideas-shopping"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Accounting & Bookkeeping",
+   "slug": "accounting-bookkeeping"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Invoicing & Billing",
+   "slug": "invoicing-billing"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Expense Management",
+   "slug": "expense-management"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Tax Preparation",
+   "slug": "tax-preparation"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Payroll & Compensation",
+   "slug": "payroll-compensation"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Budgeting & Forecasting",
+   "slug": "budgeting-forecasting"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Financial Analysis & Modeling",
+   "slug": "financial-analysis-modeling"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Financial Planning & Advisory",
+   "slug": "financial-planning-advisory"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Investment & Trading",
+   "slug": "investment-trading"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Crypto & Blockchain Analytics",
+   "slug": "crypto-blockchain-analytics"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Fraud Detection & AML",
+   "slug": "fraud-detection-aml"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Insurance & Risk Analysis",
+   "slug": "insurance-risk-analysis"
+  },
+  {
+   "main": "finance-accounting",
+   "name": "Banking & Lending",
+   "slug": "banking-lending",
+   "new": true
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Talent Sourcing",
+   "slug": "talent-sourcing"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Resume Screening & Parsing",
+   "slug": "resume-screening-parsing"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Interview & Assessment Tools",
+   "slug": "interview-assessment-tools"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Candidate Engagement & Recruiting CRM",
+   "slug": "candidate-engagement-recruiting-crm"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Job Description & Posting",
+   "slug": "job-description-posting"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Job Search & Auto-Apply",
+   "slug": "job-search-auto-apply"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Employee Onboarding",
+   "slug": "employee-onboarding"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Employee Engagement",
+   "slug": "employee-engagement"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Performance Management",
+   "slug": "performance-management"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Learning & Development",
+   "slug": "learning-development"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Workforce Analytics",
+   "slug": "workforce-analytics"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "Compensation & Benefits",
+   "slug": "compensation-benefits"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "HR Compliance & Policy",
+   "slug": "hr-compliance-policy"
+  },
+  {
+   "main": "hr-recruiting",
+   "name": "DEI & Culture Tools",
+   "slug": "dei-culture-tools"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Contract Analysis & Review",
+   "slug": "contract-analysis-review"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Legal Document Drafting",
+   "slug": "legal-document-drafting",
+   "absorbs": [
+    {
+     "slug": "legal-writing",
+     "name": "Legal Writing"
+    }
+   ]
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Legal Research",
+   "slug": "legal-research"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "E-Discovery",
+   "slug": "e-discovery"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Legal Practice Management",
+   "slug": "legal-practice-management"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Legal Billing & Time Tracking",
+   "slug": "legal-billing-time-tracking"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "IP & Patent",
+   "slug": "ip-patent"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Compliance & Regulatory",
+   "slug": "compliance-regulatory"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Regulatory Filing & Reporting",
+   "slug": "regulatory-filing-reporting"
+  },
+  {
+   "main": "legal-compliance",
+   "name": "Privacy & Data Protection",
+   "slug": "privacy-data-protection"
+  },
+  {
+   "main": "security-it",
+   "name": "Cybersecurity & Threat Detection",
+   "slug": "cybersecurity-threat-detection"
+  },
+  {
+   "main": "security-it",
+   "name": "Vulnerability & Penetration Testing",
+   "slug": "vulnerability-penetration-testing"
+  },
+  {
+   "main": "security-it",
+   "name": "Identity & Access Management",
+   "slug": "identity-access-management"
+  },
+  {
+   "main": "security-it",
+   "name": "Network Security",
+   "slug": "network-security"
+  },
+  {
+   "main": "security-it",
+   "name": "Cloud Security",
+   "slug": "cloud-security"
+  },
+  {
+   "main": "security-it",
+   "name": "Endpoint Security",
+   "slug": "endpoint-security"
+  },
+  {
+   "main": "security-it",
+   "name": "Email & Phishing Protection",
+   "slug": "email-phishing-protection"
+  },
+  {
+   "main": "security-it",
+   "name": "Data Loss Prevention",
+   "slug": "data-loss-prevention"
+  },
+  {
+   "main": "security-it",
+   "name": "Compliance & Audit",
+   "slug": "compliance-audit"
+  },
+  {
+   "main": "security-it",
+   "name": "IT Operations & Monitoring",
+   "slug": "it-operations-monitoring"
+  },
+  {
+   "main": "security-it",
+   "name": "Deepfake & Fraud Detection",
+   "slug": "deepfake-fraud-detection",
+   "new": true
+  },
+  {
+   "main": "education-research",
+   "name": "Study & Homework Help",
+   "slug": "study-homework-help"
+  },
+  {
+   "main": "education-research",
+   "name": "Online Learning & Tutoring",
+   "slug": "online-learning-tutoring"
+  },
+  {
+   "main": "education-research",
+   "name": "Language Learning",
+   "slug": "language-learning"
+  },
+  {
+   "main": "education-research",
+   "name": "Teacher & Instructor Tools",
+   "slug": "teacher-instructor-tools"
+  },
+  {
+   "main": "education-research",
+   "name": "Course & Curriculum Creation",
+   "slug": "course-curriculum-creation"
+  },
+  {
+   "main": "education-research",
+   "name": "Quiz & Assessment",
+   "slug": "quiz-assessment"
+  },
+  {
+   "main": "education-research",
+   "name": "Coaching & Mentoring",
+   "slug": "coaching-mentoring"
+  },
+  {
+   "main": "education-research",
+   "name": "Interactive Learning & Gamification",
+   "slug": "interactive-learning-gamification"
+  },
+  {
+   "main": "education-research",
+   "name": "Special Education & Accessibility",
+   "slug": "special-education-accessibility"
+  },
+  {
+   "main": "education-research",
+   "name": "Certification & Credentialing",
+   "slug": "certification-credentialing"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Healthcare Administration",
+   "slug": "healthcare-administration"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Medical Documentation",
+   "slug": "medical-documentation"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Medical Imaging & Diagnostics",
+   "slug": "medical-imaging-diagnostics"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Clinical Decision Support",
+   "slug": "clinical-decision-support"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Patient Communication",
+   "slug": "patient-communication"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Telemedicine Tools",
+   "slug": "telemedicine-tools"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Drug Discovery & Biotech",
+   "slug": "drug-discovery-biotech"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Clinical Trial Management",
+   "slug": "clinical-trial-management"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Mental Health & Wellness",
+   "slug": "mental-health-wellness"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Fitness & Nutrition",
+   "slug": "fitness-nutrition",
+   "absorbs": [
+    {
+     "slug": "sports-fitness",
+     "name": "Sports & Fitness"
+    }
+   ]
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Health Monitoring & Wearables",
+   "slug": "health-monitoring-wearables"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Elder Care & Assisted Living",
+   "slug": "elder-care-assisted-living"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Dental & Vision Tools",
+   "slug": "dental-vision-tools"
+  },
+  {
+   "main": "healthcare-medical",
+   "name": "Medical Education & Training",
+   "slug": "medical-education-training"
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Real Estate",
+   "slug": "real-estate"
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Construction",
+   "slug": "construction",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Manufacturing & Industrial",
+   "slug": "manufacturing-industrial",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Agriculture & Farming",
+   "slug": "agriculture-farming",
+   "from": "conversational-ai-vernacular-voice-assistants"
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Logistics & Transportation",
+   "slug": "logistics-transportation",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Travel & Hospitality",
+   "slug": "travel-hospitality",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Restaurants & Food Service",
+   "slug": "restaurants-food-service",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Energy & Climate",
+   "slug": "energy-climate",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Government & Public Sector",
+   "slug": "government-public-sector",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Automotive & Mobility",
+   "slug": "automotive-mobility",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Media & Publishing",
+   "slug": "media-publishing",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Telecommunications",
+   "slug": "telecommunications",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Nonprofit & Social Impact",
+   "slug": "nonprofit-social-impact",
+   "new": true
+  },
+  {
+   "main": "industry-solutions",
+   "name": "Science & R&D",
+   "slug": "scientific-computing"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Travel Planning & Booking",
+   "slug": "travel-planning-booking"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Entertainment & Fun",
+   "slug": "entertainment-fun"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Astrology & Horoscopes",
+   "slug": "astrology-horoscopes"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Dating & Relationships",
+   "slug": "dating-relationships"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Parenting & Family",
+   "slug": "parenting-family"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Home & Garden",
+   "slug": "home-garden"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Food & Recipe",
+   "slug": "food-recipe"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Fashion & Style",
+   "slug": "fashion-style"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Religion & Spirituality",
+   "slug": "religion-spirituality"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Pet Care",
+   "slug": "pet-care"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "News & Content Curation",
+   "slug": "news-content-curation"
+  },
+  {
+   "main": "lifestyle-personal",
+   "name": "Sports",
+   "slug": "sports",
+   "new": true
+  }
+ ],
+ "retire": [
+  {
+   "slug": "communication-collaboration",
+   "to": "productivity-workspace"
+  },
+  {
+   "slug": "agritech-smart-farming",
+   "to": "agriculture-farming"
+  }
+ ]
+}
