@@ -11,10 +11,18 @@ import HomeSearch from '@/components/home/HomeSearch';
 type Layer = 'jobs' | 'startups' | 'funding';
 
 const LAYERS: Record<Layer, { name: string; legend: string; unit: string }> = {
-  jobs: { name: 'Jobs', legend: 'open AI jobs', unit: 'open jobs' },
   startups: { name: 'Startups', legend: 'AI startups', unit: 'startups' },
   funding: { name: 'Funding', legend: 'money raised, last 90 days', unit: 'raised, 90 days' },
+  jobs: { name: 'Jobs', legend: 'open AI jobs', unit: 'open jobs' },
 };
+/** The order of the map's tabs: startups first (it opens on them), then funding, then jobs. */
+const LAYER_ORDER = ['startups', 'funding', 'jobs'] as const;
+
+/** "Mysuru, Mangaluru and 3 more": the nearby places a city's numbers include. */
+function nearbyLine(names: string[]): string {
+  if (names.length <= 3) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
 
 const valueOf = (c: HomeCity, layer: Layer) => (layer === 'jobs' ? c.jobs : layer === 'startups' ? c.startups : c.fundingPaise);
 const show = (layer: Layer, v: number) => (layer === 'funding' ? inrLabel(v) ?? '₹0' : v.toLocaleString('en-IN'));
@@ -55,7 +63,7 @@ function RotatingLine() {
 
 export default function HomeHero({ cities }: { cities: HomeCity[] }) {
   const id = useId();
-  const layers = (['jobs', 'startups', 'funding'] as const).filter((l) => cities.some((c) => valueOf(c, l) > 0));
+  const layers = LAYER_ORDER.filter((l) => cities.some((c) => valueOf(c, l) > 0));
   const [layer, setLayer] = useState<Layer>(layers[0] ?? 'startups');
   const top = (l: Layer) => [...cities].sort((a, b) => valueOf(b, l) - valueOf(a, l));
   const [cityName, setCityName] = useState<string>(top(layers[0] ?? 'startups')[0]?.name ?? '');
@@ -175,6 +183,9 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
                 <p className="mt-1 font-jakarta text-xs text-gray-500 dark:text-gray-400">
                   {LAYERS[layer].unit}{ranked.some((c) => c.name === city.name) ? ` · #${ranked.findIndex((c) => c.name === city.name) + 1}` : ''}
                 </p>
+                {city.includes && city.includes.length > 0 && (
+                  <p className="mt-1 font-jakarta text-xs text-gray-500 dark:text-gray-400" title={city.includes.join(', ')}>Includes {nearbyLine(city.includes)}</p>
+                )}
               </div>
               {others.map((l) => (
                 <div key={l}>

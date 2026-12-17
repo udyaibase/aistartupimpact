@@ -4,6 +4,7 @@ import { eventCity } from '@/lib/events/public-place';
 import { loadFundingRounds } from '@/lib/funding/rounds';
 import { inrPaiseOf } from '@/lib/funding/insights';
 import { CITY_DATABASE, standardizeCityName } from '@udyaibase/utils/src/cities';
+import { hubCity } from '@/lib/home-hubs';
 
 /**
  * Everything the home page shows that comes from the database, in one cached bundle. Every number on the page is
@@ -30,7 +31,11 @@ export type HomeTool = {
 export type HomeToolCategory = { name: string; slug: string; count: number };
 export type HomeStartup = { name: string; slug: string; logoUrl: string | null; stage: string; city: string | null; category: string | null; openJobs: number };
 export type HomeRound = { startupName: string; startupSlug: string; roundType: string; paise: number; announcedAt: string; slug: string | null };
-export type HomeCity = { name: string; x: number; y: number; jobs: number; startups: number; fundingPaise: number };
+export type HomeCity = {
+  name: string; x: number; y: number; jobs: number; startups: number; fundingPaise: number;
+  /** Nearby places counted under this city on the map (see lib/home-hubs.ts), busiest first. */
+  includes?: string[];
+};
 /** A real startup shown in the founder tools block as the example of a startup page. All of it is already public on its profile. */
 export type HomeSpotlight = { name: string; slug: string; logoUrl: string | null; category: string | null; city: string | null; stage: string;
   impactScore: number; isVerified: boolean; openJobs: number; followers: number; lastRound: { label: string; paise: number } | null };
@@ -208,20 +213,33 @@ async function load(): Promise<HomeData> {
     fundingMonths.push({ label: d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }), paise });
   }
 
-  // The map: one entry per Indian city that has at least one startup, open job or recent round.
+  // The map: one entry per well-known city. A smaller place is counted under its state's hub (lib/home-hubs.ts),
+  // and the hub remembers which places it took in, so its card can say so.
   const byCity = new Map<string, HomeCity>();
-  const cityOf = (raw: string | null): HomeCity | null => {
-    const name = raw ? standardizeCityName(raw.split(',')[0].trim()) : '';
-    const place = name ? INDIA_CITIES.get(name.toLowerCase()) : undefined;
+  const nearby = new Map<string, Map<string, number>>();
+  const cityOf = (raw: string | null, weight: number): HomeCity | null => {
+    const own = raw ? standardizeCityName(raw.split(',')[0].trim()) : '';
+    if (!own || !INDIA_CITIES.has(own.toLowerCase())) return null;
+    const name = hubCity(own);
+    const place = INDIA_CITIES.get(name.toLowerCase());
     if (!place) return null;
     let city = byCity.get(name);
     if (!city) { city = { name, ...mapPosition(place.lat, place.lng), jobs: 0, startups: 0, fundingPaise: 0 }; byCity.set(name, city); }
+    if (own !== name) {
+      const seen = nearby.get(name) ?? new Map<string, number>();
+      seen.set(own, (seen.get(own) ?? 0) + weight);
+      nearby.set(name, seen);
+    }
     return city;
   };
-  for (const row of jobCities) { const c = cityOf(row.city); if (c) c.jobs += Number(row.c) || 0; }
-  for (const row of startupCities) { const c = cityOf(row.city); if (c) c.startups += Number(row.c) || 0; }
+  for (const row of jobCities) { const n = Number(row.c) || 0; const c = cityOf(row.city, n); if (c) c.jobs += n; }
+  for (const row of startupCities) { const n = Number(row.c) || 0; const c = cityOf(row.city, n); if (c) c.startups += n; }
   const since = now.getTime() - 90 * 86400000;
-  for (const x of withMoney) { if (x.at.getTime() >= since) { const c = cityOf(x.r.city); if (c) c.fundingPaise += x.paise; } }
+  for (const x of withMoney) { if (x.at.getTime() >= since) { const c = cityOf(x.r.city, 1); if (c) c.fundingPaise += x.paise; } }
+  for (const [name, seen] of nearby) {
+    const city = byCity.get(name);
+    if (city) city.includes = [...seen.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n]) => n);
+  }
   const cities = [...byCity.values()].filter((c) => c.x >= 2 && c.x <= 98 && c.y >= 2 && c.y <= 98);
 
   return {
@@ -234,7 +252,7 @@ async function load(): Promise<HomeData> {
 
 export async function getHomeData(): Promise<HomeData> {
   try {
-    return await cached('homepage:v4:data', { ttl: 300, staleTtl: 900 }, load);
+    return await cached('homepage:v5:data', { ttl: 300, staleTtl: 900 }, load);
   } catch (e) {
     console.error('getHomeData error:', e);
     return EMPTY;
