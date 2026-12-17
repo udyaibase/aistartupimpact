@@ -16,6 +16,10 @@ interface RealIndiaMapProps {
   data: MapData;
   /** All-India live totals shown above the map (from the page; null when unavailable). */
   headline?: { startups: string; startupsThisMonth: string | null; funding: string; fundingThisMonth: string | null } | null;
+  /** Opens on this city and layer (the home page sheet passes these; the India AI page uses its link instead). */
+  initial?: { city?: string | null; layer?: string | null };
+  /** Shown inside the home page sheet, which has its own full-screen size: the map's own full-screen button is left out. */
+  embedded?: boolean;
 }
 
 // State outlines, simplified for display and bundled with this component (see india-states.geo.json).
@@ -45,7 +49,7 @@ const STATE_BY_SLUG = new Map(STATE_FEATURES.map((f) => [stateSlug(f.properties.
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function RealIndiaMap({ data: rawData, headline = null }: RealIndiaMapProps) {
+export default function RealIndiaMap({ data: rawData, headline = null, initial, embedded = false }: RealIndiaMapProps) {
   // Only cities inside the drawn states (abroad or mis-geocoded cities would be stray dots).
   const data = useMemo(() => ({ ...rawData, cities: rawData.cities.filter((c) => c.state && MAP_STATES.has(normalizeStateName(c.state))) }), [rawData]);
   const [metric, setMetric] = useState<Metric>('startups');
@@ -204,9 +208,9 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
     if (openedFromLink.current || rows.length === 0) return;
     openedFromLink.current = true;
     const params = new URLSearchParams(window.location.search);
-    const layer = params.get('layer');
+    const layer = initial?.layer ?? params.get('layer');
     if (layer === 'startups' || layer === 'funding' || layer === 'jobs' || layer === 'events') setMetric(layer);
-    const want = params.get('city')?.trim().toLowerCase();
+    const want = (initial?.city ?? params.get('city'))?.trim().toLowerCase();
     if (!want) return;
     const c = rows.find((r) => r.cityName.toLowerCase() === want) ?? rows.find((r) => r.aliases?.some((x) => x.toLowerCase() === want));
     if (c) selectPoint({ id: c.id, name: c.cityName, coordinates: [c.longitude, c.latitude], metrics: c.metrics, cities: [c], cluster: false });
@@ -256,6 +260,10 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, rows, data.startups, stateTotals]);
   const pick = (r: { run: () => void }) => { r.run(); setQuery(''); setSearchOpen(false); setMode('map'); };
+
+  // In the home page sheet on a phone the map has to come first: search, the live ticker, sector chips and the
+  // time-lapse (all still on the India AI page, and in the sheet on a larger screen) are left out there.
+  const compact = embedded ? 'max-lg:hidden' : '';
 
   // ── Map / list view, and full screen ──
   const [mode, setMode] = useState<'map' | 'list'>('map');
@@ -310,35 +318,35 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
         <div role="tablist" aria-label="Map shows" className="inline-flex rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-1 shadow-sm overflow-x-auto max-w-full">
           {METRICS.map((m) => (
             <button key={m.key} role="tab" aria-selected={metric === m.key} onClick={() => setMetric(m.key)}
-              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold font-jakarta whitespace-nowrap transition-colors ${metric === m.key ? 'bg-brand text-white shadow' : 'text-gray-600 dark:text-gray-300 hover:text-navy dark:hover:text-white'}`}>
+              className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold font-jakarta whitespace-nowrap transition-colors ${metric === m.key ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow' : 'text-gray-600 dark:text-gray-300 hover:text-navy dark:hover:text-white'}`}>
               {m.label}
             </button>
           ))}
         </div>
         <button onClick={() => setShowFilters(!showFilters)}
-          className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${showFilters || activeFiltersCount > 0 ? 'bg-brand text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+          className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${showFilters || activeFiltersCount > 0 ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
           <Filter className="w-4 h-4" aria-hidden /> Filters
           {activeFiltersCount > 0 && <span className="px-1.5 py-0.5 bg-white/20 rounded text-xs">{activeFiltersCount}</span>}
         </button>
         {activeFiltersCount > 0 && (
-          <button onClick={() => { setSectorFilter('All Sectors'); setStageFilter('All Stages'); setYearFilter('All Years'); }} className="text-sm text-gray-600 dark:text-gray-400 hover:text-brand transition-colors">
+          <button onClick={() => { setSectorFilter('All Sectors'); setStageFilter('All Stages'); setYearFilter('All Years'); }} className="text-sm text-gray-600 dark:text-gray-400 hover:underline transition-colors">
             Clear filters
           </button>
         )}
         {/* Search: a city, state or startup */}
-        <div className="relative w-full sm:w-auto sm:ml-auto order-last sm:order-none">
+        <div className={`relative w-full sm:w-auto sm:ml-auto order-last sm:order-none ${compact}`}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden />
           <input value={query} onChange={(e) => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)}
             onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
             onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) pick(results[0]); if (e.key === 'Escape') setSearchOpen(false); }}
             placeholder="Find a city or startup" aria-label="Find a city, state or startup on the map" role="combobox" aria-expanded={searchOpen && results.length > 0} aria-controls="map-search-results"
-            className="w-full sm:w-56 pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-sm text-navy dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand" />
+            className="w-full sm:w-56 pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-sm text-navy dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white" />
           {searchOpen && results.length > 0 && (
             <ul id="map-search-results" role="listbox" className="absolute left-0 right-0 sm:right-auto z-30 mt-1 sm:w-72 max-h-80 overflow-auto rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-2xl py-1">
               {results.map((r) => (
                 <li key={`${r.kind}-${r.label}-${r.sub}`} role="option" aria-selected={false}>
                   <button onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)} className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
-                    <span className={`text-[10px] font-bold uppercase rounded px-1.5 py-0.5 ${r.kind === 'startup' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'}`}>{r.kind}</span>
+                    <span className={`text-[10px] font-bold uppercase rounded px-1.5 py-0.5 ${r.kind === 'startup' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'}`}>{r.kind}</span>
                     <span className="text-sm font-semibold text-navy dark:text-white truncate">{r.label}</span>
                     <span className="ml-auto text-xs text-gray-400 shrink-0">{r.sub}</span>
                   </button>
@@ -355,7 +363,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
 
       {/* Live activity ticker */}
       {activity.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-2 overflow-hidden"
+        <div className={`mb-3 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-2 overflow-hidden ${compact}`}
           onMouseEnter={() => setTickerPaused(true)} onMouseLeave={() => setTickerPaused(false)} aria-live="polite">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-red-500 shrink-0">
             <span className="relative flex w-2 h-2"><span className="absolute inline-flex w-full h-full rounded-full bg-red-500 opacity-60 animate-ping motion-reduce:animate-none" /><span className="relative inline-flex w-2 h-2 rounded-full bg-red-500" /></span>
@@ -364,8 +372,8 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
           {(() => {
             const a = activity[tick % activity.length];
             return (
-              <a key={tick} href={a.href} className="flex-1 min-w-0 truncate text-sm font-jakarta text-gray-700 dark:text-gray-200 hover:text-brand animate-fade-in">
-                {(() => { const Icon = a.kind === 'round' ? TrendingUp : a.kind === 'job' ? Briefcase : Rocket; return <Icon className={`inline w-3.5 h-3.5 mr-1.5 -mt-0.5 ${a.kind === 'round' ? 'text-emerald-500' : a.kind === 'job' ? 'text-blue-500' : 'text-brand'}`} aria-hidden />; })()}{a.text}
+              <a key={tick} href={a.href} className="flex-1 min-w-0 truncate text-sm font-jakarta text-gray-700 dark:text-gray-200 hover:underline animate-fade-in">
+                {(() => { const Icon = a.kind === 'round' ? TrendingUp : a.kind === 'job' ? Briefcase : Rocket; return <Icon className={`inline w-3.5 h-3.5 mr-1.5 -mt-0.5 ${'text-gray-500 dark:text-gray-400'}`} aria-hidden />; })()}{a.text}
                 <span className="ml-2 text-xs text-gray-400">{new Date(a.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })}</span>
               </a>
             );
@@ -376,7 +384,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
 
       {/* Sector chips: recolour the map by sector (same as the Sector filter) */}
       {topSectors.length > 0 && (metric === 'startups' || metric === 'funding') && (
-        <div className="mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Sector">
+        <div className={`mb-3 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 ${compact}`} role="group" aria-label="Sector">
           {[['All Sectors', data.startups.length] as [string, number], ...topSectors].map(([name, n]) => (
             <button key={name} onClick={() => setSectorFilter(name)} aria-pressed={sectorFilter === name}
               className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold font-jakarta border transition-colors ${sectorFilter === name ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-gray-400'}`}>
@@ -388,15 +396,15 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
 
       {/* Time-lapse (startups founded / funding raised over the years) */}
       {timelapse && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-2">
+        <div className={`mb-4 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-2 ${compact}`}>
           <button onClick={() => (playing ? setPlaying(false) : play())} aria-label={playing ? 'Pause time-lapse' : 'Play time-lapse'}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand text-white px-3 py-1.5 text-xs sm:text-sm font-semibold shrink-0">
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gray-900 text-white dark:bg-white dark:text-gray-900 px-3 py-1.5 text-xs sm:text-sm font-semibold shrink-0">
             {playing ? <Pause className="w-3.5 h-3.5" aria-hidden /> : <Play className="w-3.5 h-3.5" aria-hidden />}
             <span className="hidden sm:inline">{playing ? 'Pause' : `Watch ${TIMELAPSE_FROM}–${nowYear}`}</span>
           </button>
           <input type="range" min={TIMELAPSE_FROM} max={nowYear} step={1} value={year ?? nowYear}
             onChange={(e) => { setPlaying(false); const v = Number(e.target.value); setYear(v >= nowYear ? null : v); }}
-            aria-label="Year" className="flex-1 accent-[var(--brand-color)]" />
+            aria-label="Year" className="flex-1 accent-gray-900 dark:accent-white" />
           <span className="font-sora font-bold text-sm text-navy dark:text-white w-14 text-right">{year ?? 'Today'}</span>
         </div>
       )}
@@ -406,7 +414,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
           {([['Sector', Tag, sectorFilter, setSectorFilter, sectors], ['Stage', DollarSign, stageFilter, setStageFilter, STAGES], ['Year founded', Calendar, yearFilter, setYearFilter, YEARS]] as const).map(([label, Icon, value, set, options]) => (
             <div key={label}>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-2"><Icon className="w-4 h-4" aria-hidden /> {label}</label>
-              <select value={value} onChange={(e) => set(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand">
+              <select value={value} onChange={(e) => set(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-gray-900 dark:focus:ring-white">
                 {options.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </div>
@@ -426,7 +434,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                 { icon: IndianRupee, value: headline.funding, label: 'Funding tracked', change: headline.fundingThisMonth },
               ]).map(({ icon: Icon, value, label, change }) => (
                 <div key={label} className="flex items-center gap-2.5 px-3 sm:px-4 py-2.5 min-w-0">
-                  <span className="hidden sm:flex w-8 h-8 rounded-[10px] bg-brand/10 dark:bg-brand/20 items-center justify-center shrink-0" aria-hidden><Icon className="w-4 h-4 text-brand" /></span>
+                  <span className="hidden sm:flex w-8 h-8 rounded-[10px] bg-gray-100 dark:bg-gray-800 items-center justify-center shrink-0" aria-hidden><Icon className="w-4 h-4 text-gray-700 dark:text-gray-300" /></span>
                   <div className="min-w-0">
                     <dd className="font-sora font-extrabold text-base sm:text-lg leading-tight text-navy dark:text-white tabular-nums">{value}</dd>
                     <dt className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 leading-tight">
@@ -450,7 +458,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                       <tr key={c.id} className="hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
                         <td className="px-3 py-2 text-gray-400 font-bold">{i + 1}</td>
                         <th scope="row" className="px-3 py-2 text-left font-normal">
-                          <button onClick={() => { setMode('map'); selectPoint({ id: c.id, name: c.cityName, coordinates: [c.longitude, c.latitude], metrics: c.metrics, cities: [c], cluster: false }); }} className="font-sora font-bold text-navy dark:text-white hover:text-brand">{c.cityName}</button>
+                          <button onClick={() => { setMode('map'); selectPoint({ id: c.id, name: c.cityName, coordinates: [c.longitude, c.latitude], metrics: c.metrics, cities: [c], cluster: false }); }} className="font-sora font-bold text-navy dark:text-white hover:underline">{c.cityName}</button>
                           <span className="block text-xs text-gray-500">{titleCase(c.state)}</span>
                         </th>
                         <td className="px-3 py-2 font-semibold">{c.metrics.startups}</td>
@@ -471,7 +479,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
             {timelapse && year != null && (
               <div className="pointer-events-none absolute top-3 left-4 z-10 font-sora font-extrabold text-4xl sm:text-6xl text-white/90 tracking-tight drop-shadow-lg" aria-live="polite">
                 {year}
-                <span className="block text-xs sm:text-sm font-jakarta font-semibold text-cyan-300 tracking-normal">
+                <span className="block text-xs sm:text-sm font-jakarta font-semibold text-gray-300 tracking-normal">
                   {metric === 'funding' ? `${rupees(rows.reduce((n, r) => n + r.metrics.fundingPaise, 0))} raised so far` : `${rows.reduce((n, r) => n + r.metrics.startups, 0).toLocaleString('en-IN')} AI startups founded`}
                 </span>
               </div>
@@ -487,10 +495,12 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                 className="w-9 h-9 flex items-center justify-center text-white border-t border-white/10 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                 <Minus className="w-4 h-4" aria-hidden />
               </button>
+              {!embedded && (
               <button type="button" onClick={() => setFullscreen((f) => !f)} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
                 className="w-9 h-9 flex items-center justify-center text-white border-t border-white/10 hover:bg-white/10 transition-colors">
                 {fullscreen ? <Minimize2 className="w-4 h-4" aria-hidden /> : <Maximize2 className="w-4 h-4" aria-hidden />}
               </button>
+              )}
               <button type="button" onClick={resetView} disabled={!moved} aria-label="Reset map view" title="Reset view"
                 className="w-9 h-9 flex items-center justify-center text-white border-t border-white/10 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                 <RotateCcw className="w-4 h-4" aria-hidden />
@@ -545,16 +555,16 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                           aria-label={`${p.name}: ${formatMetric(v, metric)}${p.cities.some((c) => pulsing.has(c.id)) ? ', new activity this fortnight' : ''}`}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPoint(p); } }}
                           onFocus={() => setHover({ kind: 'point', point: p })} onBlur={() => setHover(null)}>
-                          {isSelected && <circle r={r + 10} fill="rgba(34, 211, 238, 0.18)" className="animate-ping" />}
+                          {isSelected && <circle r={r + 10} fill="rgba(56, 189, 248, 0.22)" className="animate-ping" />}
                           {/* Pulse: new startups, rounds or jobs here in the last two weeks */}
                           {!isSelected && p.cities.some((c) => pulsing.has(c.id)) && !reducedMotion() && (
-                            <circle r={r} fill="none" stroke="#f472b6" strokeWidth={2}>
+                            <circle r={r} fill="none" stroke="#ffffff" strokeWidth={2}>
                               <animate attributeName="r" from={r} to={r + 14} dur="2s" repeatCount="indefinite" />
                               <animate attributeName="opacity" from="0.9" to="0" dur="2s" repeatCount="indefinite" />
                             </circle>
                           )}
                           <circle r={isSelected || isHovered ? r + 2 : r}
-                            fill={p.cluster ? '#f59e0b' : isSelected ? '#22d3ee' : isHovered ? '#67e8f9' : '#38bdf8'}
+                            fill={p.cluster || isSelected || isHovered ? '#ffffff' : '#38bdf8'}
                             fillOpacity={0.92} stroke="white" strokeWidth={isSelected || isHovered ? 2.5 : 1.4}
                             style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.45))', transition: 'r 200ms ease' }} />
                           {showLabel && (
@@ -562,7 +572,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                               <text textAnchor="middle" y={r + 13} style={{ fontSize: isSelected || isHovered ? '11.5px' : '10.5px', fontWeight: 700, fill: 'white', paintOrder: 'stroke', stroke: 'rgba(2,6,23,0.85)', strokeWidth: 3, pointerEvents: 'none' }}>
                                 {p.name}
                               </text>
-                              <text textAnchor="middle" y={r + 25} style={{ fontSize: '9.5px', fontWeight: 700, fill: '#67e8f9', paintOrder: 'stroke', stroke: 'rgba(2,6,23,0.85)', strokeWidth: 3, pointerEvents: 'none' }}>
+                              <text textAnchor="middle" y={r + 25} style={{ fontSize: '9.5px', fontWeight: 700, fill: '#bae6fd', paintOrder: 'stroke', stroke: 'rgba(2,6,23,0.85)', strokeWidth: 3, pointerEvents: 'none' }}>
                                 {formatMetric(v, metric)}
                               </text>
                             </>
@@ -599,7 +609,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                       <span className="shrink-0 max-w-[55%] truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{card.tag}</span>
                     </div>
                     <p className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="font-sora text-xl font-extrabold leading-none text-brand">{lead.value}</span>
+                      <span className="font-sora text-xl font-extrabold leading-none text-gray-900">{lead.value}</span>
                       <span className="text-[11px] font-medium text-slate-500">{lead.label.toLowerCase()}</span>
                     </p>
                   </div>
@@ -627,7 +637,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                       ))}
                     </div>
                   )}
-                  <p className="border-t border-slate-100 px-3 py-1.5 text-[10.5px] font-semibold text-brand">{hover.kind === 'point' && hover.point.cluster ? 'Click to zoom in' : 'Click to explore'} →</p>
+                  <p className="border-t border-slate-100 px-3 py-1.5 text-[10.5px] font-semibold text-gray-600">{hover.kind === 'point' && hover.point.cluster ? 'Click to zoom in' : 'Click to explore'} →</p>
                 </div>
               );
             })()}
@@ -641,8 +651,8 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                 <span className="ml-1 text-slate-500 hidden sm:inline">· {metricHelp}</span>
               </div>
               <span className="flex items-center gap-3 text-slate-400">
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" /> Metro area</span>
-                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-pink-400" /> New this fortnight</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border border-sky-300" /> Metro area</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full border-2 border-white" /> New this fortnight</span>
                 <span className="flex items-center gap-1.5"><Info className="w-3.5 h-3.5" aria-hidden /> Hover or click a state or city</span>
               </span>
             </div>
@@ -663,7 +673,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
               </button>
               <div className="mb-4 pr-8">
                 <div className="flex items-center gap-2 mb-1">
-                  <MapPin className="w-5 h-5 text-brand" aria-hidden />
+                  <MapPin className="w-5 h-5 text-gray-900 dark:text-white" aria-hidden />
                   <h3 className="font-sora font-bold text-xl text-navy dark:text-white">{selectedCity ? selectedCity.cityName : titleCase(selectedState!)}</h3>
                 </div>
                 {selectedCity && <p className="text-sm text-gray-500 dark:text-gray-400">{selectedCity.state}</p>}
@@ -679,8 +689,8 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
               </dl>
               {(sidebarMetrics.jobs > 0 || sidebarMetrics.events > 0) && selectedCity && (
                 <div className="mb-4 flex gap-2 text-xs font-semibold">
-                  {sidebarMetrics.jobs > 0 && <a href={`/jobs?location=${encodeURIComponent(selectedCity.cityName)}`} className="inline-flex items-center gap-1 text-brand hover:underline"><Briefcase className="w-3.5 h-3.5" aria-hidden /> See jobs</a>}
-                  {sidebarMetrics.events > 0 && <a href={`/events?location=${encodeURIComponent(selectedCity.cityName)}`} className="inline-flex items-center gap-1 text-brand hover:underline"><Calendar className="w-3.5 h-3.5" aria-hidden /> See events</a>}
+                  {sidebarMetrics.jobs > 0 && <a href={`/jobs?location=${encodeURIComponent(selectedCity.cityName)}`} className="inline-flex items-center gap-1 font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 dark:text-white dark:decoration-gray-600"><Briefcase className="w-3.5 h-3.5" aria-hidden /> See jobs</a>}
+                  {sidebarMetrics.events > 0 && <a href={`/events?location=${encodeURIComponent(selectedCity.cityName)}`} className="inline-flex items-center gap-1 font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 dark:text-white dark:decoration-gray-600"><Calendar className="w-3.5 h-3.5" aria-hidden /> See events</a>}
                 </div>
               )}
 
@@ -688,7 +698,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                 <div className="mb-4 flex flex-wrap gap-1.5">
                   {stateCities.filter((c) => c.metrics.startups > 0).sort((a, b) => b.metrics.startups - a.metrics.startups).map((c) => (
                     <button key={c.id} onClick={() => selectPoint({ id: c.id, name: c.cityName, coordinates: [c.longitude, c.latitude], metrics: c.metrics, cities: [c], cluster: false })}
-                      className="px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800/40 transition-colors">
+                      className="px-2.5 py-1 text-xs font-semibold rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
                       {c.cityName} ({c.metrics.startups})
                     </button>
                   ))}
@@ -708,7 +718,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                         <h5 className="font-semibold text-sm text-navy dark:text-white line-clamp-1">{s.name}</h5>
                         <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 mt-0.5">{s.tagline}</p>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 rounded font-medium">{s.stage.replace(/_/g, ' ')}</span>
+                          <span className="text-xs px-1.5 py-0.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded font-medium">{s.stage.replace(/_/g, ' ')}</span>
                           {Number(s.totalFundingInr) > 0 && <span className="text-xs font-semibold text-green-600 dark:text-green-400">{rupees(Number(s.totalFundingInr))}</span>}
                         </div>
                       </div>
@@ -722,10 +732,10 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
             // Default: a national leaderboard for the current metric, so the panel is never empty.
             <div className={`card p-5 sm:p-6 ${sideCard}`}>
               <div className="flex items-center gap-2 mb-1">
-                <Trophy className="w-5 h-5 text-brand" aria-hidden />
+                <Trophy className="w-5 h-5 text-gray-900 dark:text-white" aria-hidden />
                 <h3 className="font-sora font-bold text-lg text-navy dark:text-white">India&apos;s AI leaderboard</h3>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{metricHelp}. Click any row or the map. <a href="/india-ai/top-cities" className="font-semibold text-brand hover:underline whitespace-nowrap">Full rankings →</a></p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{metricHelp}. Click any row or the map. <a href="/india-ai/top-cities" className="font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 dark:text-white dark:decoration-gray-600 whitespace-nowrap">Full rankings →</a></p>
               <dl className="grid grid-cols-2 gap-2 mb-5">
                 {[['Open jobs', String(national.jobs)], ['Upcoming events', String(national.events)]].map(([k, v]) => (
                   <div key={k} className="rounded-lg bg-gray-50 dark:bg-gray-800/60 p-2.5">
@@ -747,7 +757,7 @@ export default function RealIndiaMap({ data: rawData, headline = null }: RealInd
                             <span className="flex-1 min-w-0">
                               <span className="block text-sm font-semibold text-navy dark:text-white truncate">{it.label}</span>
                               <span className="mt-1 block h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                                <span className="block h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" style={{ width: `${Math.max(4, (it.value / arr[0].value) * 100)}%` }} />
+                                <span className="block h-full rounded-full bg-gray-900 dark:bg-white" style={{ width: `${Math.max(4, (it.value / arr[0].value) * 100)}%` }} />
                               </span>
                             </span>
                             <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 shrink-0">{metric === 'funding' ? rupees(it.value) : it.value.toLocaleString('en-IN')}</span>

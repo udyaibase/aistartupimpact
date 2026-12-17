@@ -40,7 +40,9 @@ export default function StickySearchBar({ children, topVar }: { children: ReactN
         {/* Full-bleed backdrop so the bar reads as one strip edge to edge */}
         <div
           aria-hidden
-          className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
+          // Once stuck, it also reaches up behind the floating site header, so the list does not show in a band above the bar.
+          style={{ top: bar.stuck ? -bar.headerOffset : 0 }}
+          className={`absolute bottom-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
             bar.stuck ? 'shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)] border-b border-gray-200/70 dark:border-gray-800' : ''
           }`}
         />

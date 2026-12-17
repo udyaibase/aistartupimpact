@@ -61,7 +61,8 @@ describe('the startup directory is two pages', () => {
 
   it('the founder banner is the last section and only claims what the site does', () => {
     expect(hub.indexOf('id="startups-submit"')).toBeGreaterThan(hub.indexOf('id="startups-all"'));
-    expect(hub).toContain('usually within 2 to 3 business days');
+    // The review time is said on phones (short line) and on larger screens (beside the button).
+    expect(hub.match(/Reviewed in 2 to 3 business days\./g)?.length).toBe(2);
     // The same promise is made to the founder on the card they see after submitting.
     expect(src('components/founder/StartupForm.tsx')).toMatch(/within 2.3 business days/);
     expect(src('app/founder/analytics/page.tsx')).toContain(`"entityType" = 'STARTUP'`);

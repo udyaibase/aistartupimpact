@@ -135,9 +135,7 @@ export default function SmartSearchBox({
           >
             <X className="w-4 h-4" />
           </button>
-        ) : (
-          <kbd className="hidden sm:inline-flex items-center justify-center w-6 h-6 mr-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-400 text-xs font-mono shrink-0">/</kbd>
-        )}
+        ) : null}
       </div>
 
       {open && (

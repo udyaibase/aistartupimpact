@@ -114,13 +114,19 @@ async function load(): Promise<HomeData> {
       return { tools: Number(r.tools) || 0, startups: Number(r.startups) || 0, openJobs: Number(r.openJobs) || 0, jobsWithPay: Number(r.jobsWithPay) || 0, upcomingEvents: Number(r.upcomingEvents) || 0 };
     }),
 
+    // Different companies first: each company's best job (featured, then newest) is taken before anyone's second
+    // job. One company with many openings used to fill all six places.
     part('jobs', [] as HomeJob[], async () => (await sql`
-      SELECT jl.id, jl.slug, jl.title, jl."workType", jl."employmentType", jl.city, jl.location, jl."experienceMin",
-             jl."salaryMin", jl."salaryMax", jl."salaryCurrency", jl."salaryPeriod", jl."showSalary", jl."isFeatured",
-             jl."publishedAt"::text AS "publishedAt", e."companyName", e."logoUrl"
-      FROM "JobBoardListing" jl JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
-      WHERE ${OPEN_JOB}
-      ORDER BY jl."isFeatured" DESC, jl."publishedAt" DESC NULLS LAST
+      SELECT q.id, q.slug, q.title, q."workType", q."employmentType", q.city, q.location, q."experienceMin",
+             q."salaryMin", q."salaryMax", q."salaryCurrency", q."salaryPeriod", q."showSalary", q."isFeatured",
+             q."publishedAt"::text AS "publishedAt", q."companyName", q."logoUrl"
+      FROM (
+        SELECT jl.*, e."companyName", e."logoUrl",
+               ROW_NUMBER() OVER (PARTITION BY jl."employerId" ORDER BY jl."isFeatured" DESC, jl."publishedAt" DESC NULLS LAST) AS "companyTurn"
+        FROM "JobBoardListing" jl JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
+        WHERE ${OPEN_JOB}
+      ) q
+      ORDER BY q."companyTurn" ASC, q."isFeatured" DESC, q."publishedAt" DESC NULLS LAST
       LIMIT 6`) as HomeJob[]),
 
     part('jobCities', [] as { city: string; c: number }[], async () => (await sql`
@@ -252,7 +258,7 @@ async function load(): Promise<HomeData> {
 
 export async function getHomeData(): Promise<HomeData> {
   try {
-    return await cached('homepage:v5:data', { ttl: 300, staleTtl: 900 }, load);
+    return await cached('homepage:v6:data', { ttl: 300, staleTtl: 900 }, load);
   } catch (e) {
     console.error('getHomeData error:', e);
     return EMPTY;

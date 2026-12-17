@@ -112,14 +112,14 @@ export default async function AllStartupsPage() {
             All AI startups
           </h1>
           <p className="text-gray-500 dark:text-gray-400 font-jakarta text-sm mt-1">
-            {(directorySize || counts.all) > 0 ? `${directorySize || counts.all} AI startups` : 'AI startups'} by sector, stage and city, with their founders and funding. Updated daily.
+            {(directorySize || counts.all) > 0 ? `${directorySize || counts.all} AI startups` : 'AI startups'}. Filter by sector, stage and city.
           </p>
         </div>
         <FounderActionButton
           href="/founder/startups/new"
           className="self-start sm:self-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-md border border-brand text-brand bg-transparent font-jakarta text-sm font-semibold hover:bg-brand/5 transition-colors whitespace-nowrap"
         >
-          <Plus className="w-4 h-4" aria-hidden /> Submit startup
+          <Plus className="w-4 h-4" aria-hidden /> Submit your startup
         </FounderActionButton>
       </div>
 

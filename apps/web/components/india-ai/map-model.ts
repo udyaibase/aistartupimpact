@@ -107,7 +107,8 @@ export function labelledIds<C>(points: MapPoint<C>[], metric: Metric, zoom: numb
 // ── Heat map ─────────────────────────────────────────────────────────────────
 
 /** Dark (few) → bright (most). Index 0 is "none". Readable on the navy map in light and dark mode. */
-export const HEAT_COLORS = ['#13214a', '#1e3a8a', '#1d4ed8', '#2563eb', '#0ea5e9', '#22d3ee'];
+// One blue, from dark to light: the map uses this single colour family and no other.
+export const HEAT_COLORS = ['#13214a', '#1e3a8a', '#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa'];
 
 /**
  * Five bins on a log scale, because AI activity is very skewed (Karnataka dwarfs most states): a linear scale
@@ -170,7 +171,7 @@ export interface MapData {
   startups: MapStartup[];
   /** Open on-site/hybrid jobs per city (lower-cased as entered). */
   jobsByCity: { city: string; n: number }[];
-  /** Lower-cased venue + address of upcoming in-person events. */
+  /** One city word for each upcoming in-person event (never its venue or address: see eventCityWords). */
   eventPlaces: string[];
   /** Indian funding rounds: standardised city (lower-case), paise, year announced. */
   rounds: { c: string; p: number; y: number }[];

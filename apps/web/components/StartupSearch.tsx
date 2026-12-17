@@ -644,10 +644,12 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
         className={`sticky z-30 !mt-0 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 sm:py-3 flex flex-col gap-2 sm:gap-3 will-change-transform motion-reduce:!transition-none ${folded ? 'pointer-events-none' : ''}`}
       >
       {/* Full-bleed backdrop: runs edge to edge of the window while the controls stay aligned with the content */}
+      {/* Once the bar is stuck, the backdrop also reaches up behind the site header. The header is a floating pill
+          with see-through space around it, so without this the cards showed in a band above the search bar. */}
       <div
         aria-hidden
-        style={{ clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
-        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
+        style={{ top: bar.stuck ? -bar.headerOffset : 0, clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
+        className={`absolute bottom-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
           bar.stuck ? 'shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)] border-b border-gray-200/70 dark:border-gray-800' : ''
         }`}
       />

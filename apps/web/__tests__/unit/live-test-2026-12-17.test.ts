@@ -63,3 +63,15 @@ describe('readers can post comments (the database refused every one: the author 
     expect(src('app/api/articles/[slug]/comments/route.ts')).toContain('${session.id}, ${session.name.slice(0, 100)}');
   });
 });
+
+describe('filter sidebars scroll up and down only (the AI tools one also scrolled sideways on the live site)', () => {
+  it('neither sidebar can scroll sideways, and filter groups may shrink to the sidebar\'s width', () => {
+    const tools = src('components/ToolsListWithComparison.tsx');
+    expect(tools).toContain('sticky overflow-y-auto overflow-x-hidden overscroll-contain');
+    const aside = tools.slice(tools.indexOf('sticky overflow-y-auto overflow-x-hidden'), tools.indexOf('</aside>', tools.indexOf('sticky overflow-y-auto overflow-x-hidden')));
+    const groups = aside.match(/<fieldset className="[^"]*"/g) ?? [];
+    expect(groups.length).toBeGreaterThanOrEqual(2);
+    for (const g of groups) expect(g).toContain('min-w-0');
+    expect(src('components/startups/StartupFilterSidebar.tsx')).toContain('sticky self-start overflow-y-auto overflow-x-hidden overscroll-contain');
+  });
+});

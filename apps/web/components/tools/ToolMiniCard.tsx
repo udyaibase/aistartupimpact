@@ -35,14 +35,14 @@ export function PriceChip({ pricing }: { pricing?: string | null }) {
   const label = priceLabel(pricing);
   if (!label) return null;
   const kind = String(pricing).toUpperCase().replace(/\s+/g, '_');
-  const free = kind === 'FREE' || kind === 'OPEN_SOURCE';
+  // Anything a person can start using without paying reads green; the rest stays grey.
+  const free = kind === 'FREE' || kind === 'OPEN_SOURCE' || kind === 'FREEMIUM';
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold font-jakarta ${
       free
         ? 'bg-green-50 dark:bg-green-900/25 text-green-700 dark:text-green-400'
         : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
     }`}>
-      {kind === 'FREEMIUM' && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-green-500" />}
       {label}
     </span>
   );
