@@ -3,6 +3,7 @@
 import { neon } from '@neondatabase/serverless';
 import { revalidatePath } from 'next/cache';
 import { calculateImpactScore } from '@/lib/impact-score';
+import { refreshImpactScores } from '@udyaibase/database/impact-score';
 import { logAuditEvent } from '@/lib/audit-log';
 import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
@@ -209,6 +210,7 @@ export async function createStartupAction(data: {
       after: { name: data.name, slug, stage: data.stage, headquartersCity: data.headquartersCity },
     });
 
+    if (startupId) await refreshImpactScores([startupId]);
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
   } catch (error: any) {
     console.error('Error creating startup:', error);
@@ -391,6 +393,7 @@ export async function updateStartupAction(id: string, data: {
       after: { name: data.name, stage: data.stage, category: data.category },
     });
 
+    await refreshImpactScores([id]);
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
   } catch (error: any) {
     console.error('Error updating startup:', error);

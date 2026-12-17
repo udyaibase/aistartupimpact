@@ -1,5 +1,6 @@
 'use client';
 
+import { isTrustedImage } from '@/lib/trusted-image';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -161,7 +162,8 @@ export default function StartupsDirPage() {
       cell: (st) => (
         <div className="flex items-center gap-2.5 min-w-[200px] max-w-xs">
           <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden shrink-0">
-            {st.logoUrl
+            {/* Not yet approved: a logo on someone else's server is not loaded in a staff browser. */}
+            {st.logoUrl && (st.isApproved || isTrustedImage(st.logoUrl))
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={st.logoUrl} alt="" className="w-full h-full object-contain p-0.5" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
               : <Building2 className="w-3.5 h-3.5 text-gray-500" aria-hidden />}

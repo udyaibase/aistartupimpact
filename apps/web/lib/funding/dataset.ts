@@ -1,4 +1,5 @@
-import { prisma } from '@udyaibase/database';
+import { prisma, Prisma } from '@udyaibase/database';
+import { cached } from '@/lib/cache';
 import { standardizeCityName } from '@udyaibase/utils/src/cities';
 import { periodRange, type FundingFilters } from '@/lib/funding/packs';
 import { latestUsdInr } from '@/lib/fx';
@@ -138,4 +139,96 @@ export function facets(all: DataStartup[]) {
     total: all.length,
     funded: all.filter((s) => s.rounds.length).length,
   };
+}
+
+// ── Counting in the database ─────────────────────────────────────────────────
+//
+// The live count on /funding and the check at checkout only need numbers and a few names, so they ask the database
+// for exactly that instead of loading every startup and round into memory first. They apply the same rules as
+// `selectStartups` above (which still builds the paid file itself); scripts and tests compare the two.
+
+/** Built when used, not when this file loads. */
+const live = () => Prisma.sql`s."deletedAt" IS NULL AND s."isApproved" = true`;
+
+type DbFacets = ReturnType<typeof facets> & { /** Each city as stored, with the tidy name it is shown under. */ rawCities: [string, string][] };
+
+/** Choices for the filter picker with their counts, worked out in the database. Kept for ten minutes. */
+async function loadFacets(): Promise<DbFacets> {
+  return cached('funding:dataset-facets', { ttl: 600, staleTtl: 600 }, async () => {
+    const [sectors, stages, cities, totals] = await Promise.all([
+      prisma.$queryRaw<{ value: string; n: number }[]>`SELECT trim(s.category) AS value, COUNT(*)::int AS n FROM "Startup" s WHERE ${live()} AND trim(COALESCE(s.category, '')) <> '' GROUP BY 1`,
+      prisma.$queryRaw<{ value: string; n: number }[]>`SELECT s.stage::text AS value, COUNT(*)::int AS n FROM "Startup" s WHERE ${live()} GROUP BY 1`,
+      prisma.$queryRaw<{ value: string; n: number }[]>`SELECT s."headquartersCity" AS value, COUNT(*)::int AS n FROM "Startup" s WHERE ${live()} AND COALESCE(s."headquartersCity", '') <> '' GROUP BY 1`,
+      prisma.$queryRaw<{ total: number; funded: number }[]>`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "FundingRound" fr WHERE fr."startupId" = s.id))::int AS funded FROM "Startup" s WHERE ${live()}`,
+    ]);
+    const order = (rows: { value: string; n: number }[]) => rows.map((r) => ({ value: r.value, n: Number(r.n) })).sort((a, b) => b.n - a.n || a.value.localeCompare(b.value));
+    // Cities are stored as typed ("Bangalore", "Bengaluru"); they are shown and chosen under one tidy name.
+    const byCity = new Map<string, number>();
+    const rawCities: [string, string][] = [];
+    for (const c of cities) {
+      const tidy = standardizeCityName(c.value);
+      if (!tidy) continue;
+      rawCities.push([c.value, tidy]);
+      byCity.set(tidy, (byCity.get(tidy) ?? 0) + Number(c.n));
+    }
+    return {
+      sectors: order(sectors),
+      stages: order(stages).map((x) => ({ ...x, label: stageLabel(x.value) })),
+      cities: order([...byCity].map(([value, n]) => ({ value, n }))),
+      total: Number(totals[0]?.total ?? 0),
+      funded: Number(totals[0]?.funded ?? 0),
+      rawCities,
+    };
+  });
+}
+
+/** The same shape as `facets(await loadDataset())`, without loading the dataset. */
+export async function datasetFacets(): Promise<ReturnType<typeof facets>> {
+  const { rawCities: _raw, ...rest } = await loadFacets();
+  return rest;
+}
+
+/**
+ * How many startups match the buyer's filters, how many there are in all, and the first few names in the file's
+ * order. The same rules as `selectStartups`: with a period chosen, only startups that raised in it match;
+ * "funded only" drops startups without any recorded round.
+ */
+export async function summarizeSelection(f: FundingFilters, sampleSize = 5): Promise<{ matched: number; directoryTotal: number; sample: string[] }> {
+  const all = await loadFacets();
+  const { start, end } = periodRange(f);
+  const lower = (xs: string[]) => [...new Set(xs.map((x) => x.toLowerCase()))];
+  const sectors = lower(f.sectors), stages = lower(f.stages), cities = new Set(lower(f.cities));
+  // The stored spellings that belong to the chosen cities.
+  const rawCities = all.rawCities.filter(([, tidy]) => cities.has(tidy.toLowerCase())).map(([raw]) => raw);
+
+  const inPeriod = Prisma.sql`${start ? Prisma.sql`fr."announcedAt" >= ${start}` : Prisma.sql`true`} AND ${end ? Prisma.sql`fr."announcedAt" < ${end}` : Prisma.sql`true`}`;
+  const needsRound = !!(start || end) || f.fundedOnly;
+  const where = Prisma.sql`${live()}
+    ${sectors.length ? Prisma.sql`AND lower(trim(COALESCE(s.category, ''))) IN (${Prisma.join(sectors)})` : Prisma.empty}
+    ${stages.length ? Prisma.sql`AND lower(s.stage::text) IN (${Prisma.join(stages)})` : Prisma.empty}
+    ${cities.size ? (rawCities.length ? Prisma.sql`AND s."headquartersCity" IN (${Prisma.join(rawCities)})` : Prisma.sql`AND false`) : Prisma.empty}
+    ${needsRound ? Prisma.sql`AND EXISTS (SELECT 1 FROM "FundingRound" fr WHERE fr."startupId" = s.id AND ${inPeriod})` : Prisma.empty}`;
+
+  const usdInrToday = sampleSize > 0 ? await latestUsdInr() : 0;
+  const [count, names] = await Promise.all([
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "Startup" s WHERE ${where}`,
+    sampleSize > 0
+      ? prisma.$queryRaw<{ name: string }[]>`
+          SELECT s.name
+          FROM "Startup" s
+          LEFT JOIN LATERAL (
+            SELECT MAX(fr."announcedAt") FILTER (WHERE ${inPeriod}) AS last,
+                   COALESCE(SUM(ROUND(CASE WHEN COALESCE(fr."amountInr", 0) > 0 THEN fr."amountInr" / 100.0 ELSE COALESCE(fr."amountUsd", 0) / 100.0 * ${usdInrToday}::float8 END::numeric)) FILTER (WHERE ${inPeriod}), 0) AS raised,
+                   COUNT(*) AS rounds
+            FROM "FundingRound" fr WHERE fr."startupId" = s.id
+          ) r ON true
+          WHERE ${where}
+          -- Most recent funding first, then amount raised, then name: the order of the file.
+          ORDER BY r.last DESC NULLS LAST,
+                   (CASE WHEN r.rounds > 0 THEN r.raised ELSE COALESCE(s."totalFundingInr", 0) / 100.0 END) DESC,
+                   trim(s.name) ASC
+          LIMIT ${sampleSize}`
+      : Promise.resolve([]),
+  ]);
+  return { matched: Number(count[0]?.n ?? 0), directoryTotal: all.total, sample: names.map((r) => r.name.trim()) };
 }

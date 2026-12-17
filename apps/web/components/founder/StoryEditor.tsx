@@ -1,5 +1,6 @@
 "use client";
 
+import FollowerReach from "@/components/founder/FollowerReach";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
@@ -12,6 +13,7 @@ import {
   ImagePlus, Image as ImageIcon, Loader2, Check, X, AlertCircle, Eye, Lightbulb, Circle, Smartphone, Monitor, PenLine,
 } from "lucide-react";
 import { StoryImage } from "./storyImage";
+import { useStoryMentions } from "./StoryMentions";
 
 /**
  * The founder story editor: a writing page, not a form. A big title, an optional subtitle, and the story itself, with
@@ -56,7 +58,7 @@ async function uploadImage(file: File, folder: "stories" | "covers" = "stories")
   return data.url as string;
 }
 
-interface Startup { id: string; name: string; role: string }
+interface Startup { id: string; name: string; role: string; followerReach?: number }
 interface ExistingStory {
   id: string; title: string; content: unknown; contentText?: string | null; excerpt?: string | null; coverImage?: string | null;
   startupId?: string | null; status: string; moderationStatus?: string | null; moderationNote?: string | null;
@@ -126,7 +128,7 @@ export default function StoryEditor({ startups, existing }: { startups: Startup[
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] }, codeBlock: false, code: false, strike: false, link: false }),
       Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener nofollow ugc", target: "_blank" } }),
-      Placeholder.configure({ placeholder: "Tell your story…" }),
+      Placeholder.configure({ placeholder: "Tell your story… Type @ to tag a founder, startup or AI tool." }),
       StoryImage,
     ],
     content: html,
@@ -139,6 +141,9 @@ export default function StoryEditor({ startups, existing }: { startups: Startup[
     onCreate: ({ editor: e }) => count(e),
     onUpdate: ({ editor: e }) => { setHtml(e.getHTML()); count(e); setSave("dirty"); },
   });
+
+  // "@" and a name tags a founder, startup or AI tool.
+  const mentionList = useStoryMentions(editor);
 
   function count(e: Editor) {
     const text = e.state.doc.textContent;
@@ -439,6 +444,7 @@ export default function StoryEditor({ startups, existing }: { startups: Startup[
             </BubbleMenu>
           )}
           <EditorContent editor={editor} />
+          {mentionList}
         </div>
       </div>
 
@@ -463,6 +469,7 @@ export default function StoryEditor({ startups, existing }: { startups: Startup[
                     <Checklist items={suggestions} />
                   </div>
                 )}
+                <FollowerReach count={startups.find((x) => x.id === startupId)?.followerReach ?? 0} story className="mt-3" />
                 <p className="mt-3 text-sm font-jakarta text-gray-600 dark:text-gray-400">
                   {live ? "Your story comes off the public site until our editors approve it again."
                     : inReview ? "Our editors will see the latest version."

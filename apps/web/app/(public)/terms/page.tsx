@@ -1,4 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Terms & Conditions',
+  description: 'The terms that apply when you use Udyaibase: accounts, listings, payments, content and your responsibilities.',
+  alternates: { canonical: '/terms' },
+};
 
 export default function TermsPage() {
   return (

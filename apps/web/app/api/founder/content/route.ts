@@ -7,8 +7,10 @@ import { contentWriteRateLimit, draftSaveRateLimit } from "@/lib/rate-limit";
 import { bodyProblem, prepareBody } from "@/lib/founder/content-body";
 import { checkContentFields, UPDATES_PER_DAY } from "@/lib/founder/content-validation";
 import { refreshPublicContent } from "@/lib/founder/refresh-listing";
+import { recordTags } from "@/lib/founder/record-tags";
 import { generateUniqueSlug } from "@udyaibase/utils";
 import crypto from "crypto";
+import { emailReach } from '@/lib/startups/follow';
 
 async function createUniqueSlug(title: string): Promise<string> {
   for (let i = 0; i < 5; i++) {
@@ -35,8 +37,19 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get("type");
     const status = searchParams.get("status");
 
-    const startups = await getFounderStartups(session.userId);
-    if (startups.length === 0) return NextResponse.json({ success: true, articles: [], startups: [] });
+    // Published pieces that tag this founder by name ("@" in an editor). They can take their own tag off.
+    const taggedIn = await prisma.article.findMany({
+      where: { status: "PUBLISHED", deletedAt: null, FounderMentions: { some: { founderId: session.userId, removedAt: null } } },
+      select: { id: true, title: true, slug: true, type: true, publishedAt: true },
+      orderBy: { publishedAt: "desc" },
+      take: 20,
+    });
+
+    const ownStartups = await getFounderStartups(session.userId);
+    if (ownStartups.length === 0) return NextResponse.json({ success: true, articles: [], startups: [], taggedIn });
+    // How many followers get the weekly email, per startup: shown in the editor as who a post reaches. A number only.
+    const reach = await emailReach(ownStartups.map((s) => s.id)).catch(() => ({} as Record<string, number>));
+    const startups = ownStartups.map((s) => ({ ...s, followerReach: reach[s.id] ?? 0 }));
 
     const startupIds = startups.map((s) => s.id);
     const targetIds = startupId && startupIds.includes(startupId) ? [startupId] : startupIds;
@@ -84,7 +97,7 @@ export async function GET(request: NextRequest) {
       take: 20,
     });
 
-    return NextResponse.json({ success: true, articles, startups, mentions });
+    return NextResponse.json({ success: true, articles, startups, mentions, taggedIn });
   } catch (err) {
     console.error("[founder/content GET]", err);
     return NextResponse.json({ success: false, error: "Something went wrong" }, { status: 500 });
@@ -192,6 +205,9 @@ export async function POST(request: NextRequest) {
         action: isDraft ? "CREATED" : articleType === "STARTUP_UPDATE" ? "PUBLISHED" : "SUBMITTED_FOR_REVIEW",
       },
     });
+
+    // Founders, startups and tools tagged in it ("@" in the editor). Drafts are left alone until they're sent.
+    if (!isDraft) await recordTags(article.id, prepared.content);
 
     if (articleStatus === "PUBLISHED") await refreshPublicContent(startupId, article.slug);
 

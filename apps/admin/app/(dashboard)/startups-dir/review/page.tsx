@@ -1,5 +1,6 @@
 'use client';
 
+import { isTrustedImage } from '@/lib/trusted-image';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Check, ChevronLeft, ExternalLink, RotateCcw, X } from 'lucide-react';
@@ -252,7 +253,8 @@ export default function StartupReviewQueuePage() {
                 <div className="flex items-start gap-4">
                   <div className="w-12 h-12 shrink-0 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-sm font-bold text-gray-500">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {row.logoUrl ? <img src={row.logoUrl} alt="" className="w-full h-full object-cover" /> : row.name.slice(0, 2).toUpperCase()}
+                    {/* Waiting for review: a logo on someone else's server is not loaded in a staff browser. */}
+                    {isTrustedImage(row.logoUrl) ? <img src={row.logoUrl} alt="" className="w-full h-full object-cover" /> : row.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

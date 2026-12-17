@@ -54,7 +54,7 @@ export default function StepPreview({ formData, tags }: Props) {
           <img
             src={formData.coverImageUrl}
             alt="Cover"
-            className="w-full h-56 object-cover"
+            className="w-full aspect-[16/9] object-cover"
           />
         ) : (
           <div className="w-full h-56 bg-gradient-to-br from-brand/10 to-brand/5 flex items-center justify-center">

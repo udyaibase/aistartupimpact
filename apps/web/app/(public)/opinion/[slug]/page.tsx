@@ -1,3 +1,4 @@
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -114,7 +115,7 @@ export default async function OpinionArticlePage(props: { params: Promise<{ slug
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-6 pb-6 border-b border-gray-100 dark:border-gray-800">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-brand/10 dark:bg-brand/20 flex items-center justify-center text-sm text-brand font-bold font-sora">
-                {article.author?.name?.charAt(0) || 'A'}
+                <PersonMark />
               </div>
               <div>
                 <span className="text-sm font-semibold text-navy dark:text-white font-jakarta">{article.author?.name || 'Author'}</span>

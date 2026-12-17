@@ -1,6 +1,8 @@
 "use server";
 
 import { getUserSession } from "@/lib/user-session";
+import { watchForProbe } from '@/lib/security/probe-watch';
+import { checkReview, reviewStatusFor } from "@/lib/reviews/submission";
 import { sql } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { claimHelpfulVote } from "@/lib/review-helpful";
@@ -41,31 +43,24 @@ export async function submitStartupReview(data: {
       return { success: false, error: "You have already reviewed this startup." };
     }
 
-    const rating = Math.max(1, Math.min(5, data.rating));
-    const title = data.title.trim();
-    const body = data.body.trim();
-    const proofImageUrl = data.proofImageUrl || null;
+    // Length, plain-text and proof-picture rules (the form's own limits don't bind a direct call).
+    const checked = checkReview(data);
+    if (!checked.ok) return { success: false, error: checked.error };
+    const { rating, title, body, proofImageUrl } = checked;
 
     // Velocity Rate Limiting
     const recentReviews = await sql`
       SELECT COUNT(id) as count FROM "StartupReview"
       WHERE "userId" = ${userId} AND "createdAt" > NOW() - INTERVAL '24 hours'
     `;
-    if (recentReviews[0].count >= 3) {
+    if (Number(recentReviews[0].count) >= 3) {
       return { success: false, error: "You have reached your review limit for today." };
     }
 
-    // Account Age Gating
-    const user = await sql`SELECT "createdAt" FROM "WebUser" WHERE id = ${userId}`;
-    let finalStatus = 'APPROVED';
-    
-    if (user.length > 0) {
-      // 48 hours = 48 * 60 * 60 * 1000 = 172800000 ms
-      const ageMs = Date.now() - new Date(user[0].createdAt).getTime();
-      if (ageMs < 172800000) {
-        finalStatus = 'PENDING';
-      }
-    }
+    // Live at once only for someone with a review our team already approved; otherwise it waits for review.
+    // Text that looks like a test for holes always waits for a person, and the team is told.
+    const signs = watchForProbe({ who: session.email || userId, where: 'a startup review', texts: [title, body] });
+    const finalStatus = signs.length > 0 ? 'PENDING' : await reviewStatusFor(userId);
 
     await sql`
       INSERT INTO "StartupReview" (

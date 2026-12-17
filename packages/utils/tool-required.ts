@@ -83,8 +83,24 @@ export function toolMissingList(d: ToolRequiredInput, now?: Date): string[] {
  * knows both. Used for tools (country) and startups (city). Returns the sentence to show, or null.
  */
 export function founderMustHaveError(d: { linkedinUrl?: string | null; headquarters?: string | null }): string | null {
-  if (!filled(d.linkedinUrl)) return 'Add your LinkedIn page.';
-  if (!isLinkedinUrl(String(d.linkedinUrl))) return 'The LinkedIn link must be a linkedin.com address starting with https://.';
-  if (!filled(d.headquarters)) return 'Choose your headquarters.';
-  return null;
+  return founderMustHaveErrors(d)[0] ?? null;
+}
+
+/** The same check, but every problem at once, so a form can list them together instead of one per tap. */
+export function founderMustHaveErrors(d: { linkedinUrl?: string | null; headquarters?: string | null }): string[] {
+  const out: string[] = [];
+  if (!filled(d.linkedinUrl)) out.push('Add your LinkedIn page.');
+  else if (!isLinkedinUrl(String(d.linkedinUrl))) out.push('The LinkedIn link must be a linkedin.com address, like https://linkedin.com/company/yourname.');
+  if (!filled(d.headquarters)) out.push('Choose your headquarters.');
+  return out;
+}
+
+/**
+ * A web address typed without its start ("linkedin.com/company/x") gets https:// added; anything that already has
+ * a scheme is left alone (so http:// or javascript: is still judged, and refused, by the checks that follow).
+ */
+export function withHttps(value: string | null | undefined): string {
+  const v = String(value ?? '').trim();
+  if (!v) return '';
+  return /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`;
 }

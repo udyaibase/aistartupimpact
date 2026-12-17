@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import SponsoredTag from '@/components/article/SponsoredTag';
 import { useState, useMemo, useEffect } from 'react';
 import IntentLink from '@/components/IntentLink';
@@ -241,7 +242,7 @@ export default function ArticlesListClient({ initial, facets }: {
                       {article.author?.name && (
                         <>
                           <div className="w-4 h-4 rounded-full bg-brand/10 flex items-center justify-center text-xs font-bold text-brand shrink-0">
-                            {article.author.name.charAt(0)}
+                            <PersonMark />
                           </div>
                           <span className="font-medium text-gray-500 dark:text-gray-400">
                             {article.author.name}

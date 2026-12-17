@@ -11,7 +11,7 @@ export default function FounderNotFound() {
       <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">The link may be old, or the listing or story may have been removed.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link href="/founder/dashboard" className="btn-brand">Go to Home</Link>
-        <Link href="/founder/support" className="inline-flex items-center min-h-[40px] px-4 rounded-[10px] border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800">Contact Support</Link>
+        <Link href="/founder/support" className="inline-flex items-center min-h-[40px] px-4 rounded-[10px] border border-gray-300 dark:border-gray-700 text-sm font-semibold text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800">Contact support</Link>
       </div>
     </div>
   );

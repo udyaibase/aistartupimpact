@@ -409,6 +409,16 @@
   .organizer-portal :is(div, section, article, form, li, aside, header, details):is(.rounded-xl, .rounded-2xl),
   .founder-portal :is(div, section, article, form, li, aside, header, details):is(.rounded-xl, .rounded-2xl) { border-radius: 14px; }
 
+  /* Portal cards (founder, hiring, events): a hairline outline instead of a full 1px line, and a touch lighter, so a page of cards reads
+     as content and not as boxes. Boxes only (not fields or buttons, which keep their 1px edge to stay easy to see).
+     Screens that can't draw half a pixel show 1px in the lighter colour. */
+  :is(.founder-portal, .employer-portal, .organizer-portal) :is(div, section, article, form, ul, ol, li, aside, details).border:not(.border-dashed) { border-width: 0.75px; }
+  /* Flat cards: no shadow at rest or on hover. Menus, dialogs and toasts float above the page and keep theirs. */
+  :is(.founder-portal, .employer-portal, .organizer-portal) .card, :is(.founder-portal, .employer-portal, .organizer-portal) .card:hover { box-shadow: none; border-color: rgba(17, 24, 39, 0.11); }
+  .dark :is(.founder-portal, .employer-portal, .organizer-portal) .card, .dark :is(.founder-portal, .employer-portal, .organizer-portal) .card:hover { border-color: rgba(255, 255, 255, 0.11); }
+  :is(.founder-portal, .employer-portal, .organizer-portal) :is(div, section, article, form, ul, ol, li, aside, details).border.border-gray-200 { border-color: rgba(17, 24, 39, 0.11); }
+  .dark :is(.founder-portal, .employer-portal, .organizer-portal) :is(div, section, article, form, ul, ol, li, aside, details).border:is(.dark\:border-gray-800, .dark\:border-gray-700) { border-color: rgba(255, 255, 255, 0.11); }
+
   /* Chrome's built-in "Use camera" control on the check-in page: styled like the portal's buttons.
      Chrome requires full opacity and readable contrast here, so it stays solid white on the dark camera panel. */
   .reallow-camera {
@@ -422,6 +432,7 @@
     :is(.organizer-header-theme, .portal-header-actions) :is(button[aria-label="Toggle theme"], button[aria-label^="Notifications"]) { width: 40px; height: 40px; border-radius: 9999px; color: #374151; }
     .dark :is(.organizer-header-theme, .portal-header-actions) :is(button[aria-label="Toggle theme"], button[aria-label^="Notifications"]) { color: #E5E7EB; }
     :is(.organizer-header-theme, .portal-header-actions) :is(button[aria-label="Toggle theme"], button[aria-label^="Notifications"]) svg { width: 20px; height: 20px; }
+    .portal-header-actions button[aria-label="Account menu"] { width: 40px; height: 40px; }
   }
 
   /* Organizer forms: one field size and corner everywhere. Phones get the 44px standard tap height; fields that live
@@ -720,4 +731,21 @@
   html:not(.dark) main :is(div, a, section, article, aside, li, header)[class~='bg-white'][class~='border']:not([class~='rounded-full']) {
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 6px -1px rgba(16, 24, 40, 0.06);
   }
+  /* The portals' cards are flat: the hairline outline is enough. Still in the base layer, so menus and
+     dialogs, which set their own shadow utility, keep it. */
+  html:not(.dark) :is(.founder-portal, .employer-portal, .organizer-portal) main :is(div, a, section, article, aside, li, header)[class~='bg-white'][class~='border']:not([class~='rounded-full']) {
+    box-shadow: none;
+  }
+  /* Public pages that ask for flat cards too (the founder pages): put "flat-cards" on the page's wrapper.
+     Anything that names its own shadow (a menu that floats above the page) keeps it. */
+  html:not(.dark) main .flat-cards :is(div, a, section, article, aside, li, header, ol, ul)[class~='bg-white'][class~='border']:not([class~='rounded-full']):not([class*='shadow-']) {
+    box-shadow: none;
+  }
 }
+
+/* The header menu panel eases in: a short fade and 4px rise. Not for people who asked for less motion. */
+/* The quiet loading state of the focused screens: the spinner only appears if the load is slow. */
+@keyframes quiet-in { to { opacity: 1; } }
+@keyframes nav-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.nav-menu-in { animation: nav-menu-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .nav-menu-in { animation: none; } }

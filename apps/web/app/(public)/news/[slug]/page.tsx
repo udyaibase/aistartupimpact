@@ -1,3 +1,4 @@
+import { CompanyMark, PersonMark } from '@/components/ui/DefaultMarks';
 import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -7,7 +8,7 @@ import { ChevronLeft, ChevronRight, ChevronDown, ArrowRight, BadgeCheck, Star } 
 import StorySaveButton from '@/components/StorySaveButton';
 import ReadingProgress from '@/components/stories/ReadingProgress';
 import StoryCard from '@/components/stories/StoryCard';
-import { formatStoryDate, initials } from '@/components/stories/storyMeta';
+import { formatStoryDate } from '@/components/stories/storyMeta';
 import { addHeadingIds, comparableText } from '@/lib/article-headings';
 import { sql, getArticleBySlugDirect, getRelatedArticlesDirect } from '@/lib/db';
 import { defaultHeroArticle, defaultLatestStories, defaultIndiaAI } from '@/lib/fallbacks';
@@ -50,7 +51,7 @@ function Avatar({ src, name, size, square = false }: { src?: string | null; name
   return (
     <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden bg-gray-100 dark:bg-gray-800 font-sora font-bold text-gray-600 dark:text-gray-300 ${square ? 'rounded-[10px]' : 'rounded-full'}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>
-      {src ? <Image src={src} alt="" width={size} height={size} sizes={`${size}px`} className="h-full w-full object-cover" /> : initials(name)}
+      {src ? <Image src={src} alt="" width={size} height={size} sizes={`${size}px`} className="h-full w-full object-cover" /> : square ? <CompanyMark /> : <PersonMark />}
     </span>
   );
 }

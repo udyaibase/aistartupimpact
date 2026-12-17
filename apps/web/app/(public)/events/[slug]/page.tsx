@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { eventCity } from '@/lib/events/public-place';
 import { eventInstant } from '@/lib/events/zoned-time';
 import { jsonLd } from "@/lib/json-ld";
@@ -18,7 +19,10 @@ export const revalidate = 3600;
 
 const PUBLIC_STATUSES = ["PUBLISHED", "COMPLETED", "POSTPONED", "CANCELLED"];
 
-async function getEvent(slug: string) {
+/** Once per page build: the page and its title both ask for the event. */
+const getEvent = cache(loadEvent);
+
+async function loadEvent(slug: string) {
   try {
     // 1. Try current slug
     const rows: any[] = await sql`
@@ -27,7 +31,7 @@ async function getEvent(slug: string) {
         to_char(e."startAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "startAt", to_char(e."endAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "endAt",
         e.timezone, e."venueName", e.address, e.latitude, e.longitude,
         e."meetingLink", e."revealLinkAfterRegistration",
-        e."coverImageUrl", e."galleryImageUrls", e.description,
+        e."coverImageUrl", e."galleryImageUrls", e.description, e.highlights, e.audience, e.faqs,
         e.capacity, e."registrationCount", e.visibility,
         to_char(e."registrationDeadline", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "registrationDeadline",
         e."approvalRequired",
@@ -86,6 +90,25 @@ async function getEvent(slug: string) {
   }
 }
 
+/**
+ * First letters of up to four people who are going, for the small circles beside the "going" count. Only the
+ * letter leaves the server: no names, photos or emails, since nobody was asked to appear on the public page.
+ */
+async function getGoingInitials(eventId: string): Promise<string[]> {
+  try {
+    const rows: any[] = await sql`
+      SELECT upper(left(btrim(coalesce(nullif(btrim(r."guestName"), ''), u.name, '')), 1)) AS initial
+      FROM "EventRegistration" r LEFT JOIN "WebUser" u ON u.id = r."userId"
+      WHERE r."eventId" = ${eventId} AND r.status IN ('CONFIRMED', 'CHECKED_IN') AND r."deletedAt" IS NULL
+      ORDER BY r."registeredAt" ASC
+      LIMIT 4
+    `;
+    return rows.map((r) => (typeof r.initial === 'string' && /^\p{L}$/u.test(r.initial) ? r.initial : '•'));
+  } catch {
+    return [];
+  }
+}
+
 async function getEventSpeakers(eventId: string) {
   try {
     const rows = await sql`
@@ -134,9 +157,15 @@ async function getEventTags(eventId: string) {
 async function getEventTicketTiers(eventId: string) {
   try {
     const rows = await sql`
-      SELECT id, name, "priceCents", quantity, "soldCount", "tierType", description
-      FROM "EventTicketTier"
-      WHERE "eventId" = ${eventId}
+      SELECT t.id, t.name, t."priceCents", t.quantity, t."tierType", t.description,
+        -- Taken places, counted live. The stored number is raised only by paid tickets, so a free ticket type with
+        -- a quantity never showed as full.
+        GREATEST(t."soldCount", (
+          SELECT COUNT(*)::int FROM "EventRegistration" r
+          WHERE r."ticketTierId" = t.id AND r."deletedAt" IS NULL AND r.status IN ('CONFIRMED', 'CHECKED_IN', 'PENDING_APPROVAL')
+        )) AS "soldCount"
+      FROM "EventTicketTier" t
+      WHERE t."eventId" = ${eventId}
       ORDER BY "priceCents" ASC
     `;
     return rows;
@@ -269,7 +298,7 @@ export default async function EventDetailPage(
 
   if (!event) notFound();
 
-  const [speakers, agenda, tags, ticketTiers, customQuestions, similarEvents] =
+  const [speakers, agenda, tags, ticketTiers, customQuestions, similarEvents, goingInitials] =
     await Promise.all([
       getEventSpeakers(event.id),
       getEventAgenda(event.id),
@@ -277,6 +306,7 @@ export default async function EventDetailPage(
       getEventTicketTiers(event.id),
       getEventCustomQuestions(event.id),
       getSimilarEvents(event.id, event.category),
+      getGoingInitials(event.id),
     ]);
 
   // Recap mode once a native event has ended: totals only, never who attended.
@@ -430,6 +460,7 @@ export default async function EventDetailPage(
         ticketTiers={ticketTiers as any}
         customQuestions={customQuestions as any}
         similarEvents={similarEvents as any}
+        goingInitials={goingInitials}
         recap={recap}
         sponsors={sponsorRows.length ? <EventSponsors eventId={event.id} sponsors={sponsorRows} /> : null}
       />

@@ -2,15 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { prisma } from '@udyaibase/database';
-import {
-  Mail, BookOpen, Building2, Eye, ShieldCheck, Users, Unlock, ArrowRight, Handshake,
-  Target, Linkedin, GraduationCap, BadgeCheck,
-} from 'lucide-react';
-import SectionHeader from '@/components/about/SectionHeader';
-import EcosystemHub from '@/components/about/EcosystemHub';
-import VerificationFlow from '@/components/about/VerificationFlow';
-import GrowthLoops from '@/components/about/GrowthLoops';
-import PlatformStats, { type PlatformStat } from '@/components/about/PlatformStats';
+import { Briefcase, Building2, CalendarDays, Landmark, Newspaper, TrendingUp, Wrench } from 'lucide-react';
 import { jsonLd } from '@/lib/json-ld';
 import { getSeoConfig } from '@/lib/seo-config';
 import { getBrandConfig } from '@/lib/brand';
@@ -92,42 +84,90 @@ function usdPlus(dollars: number): string {
 }
 
 // ── Static content ────────────────────────────────────────────────────────────
-const values = [
-  {
-    icon: Eye,
-    title: 'Visibility for the overlooked',
-    desc: 'We exist to surface the startups that crowded global platforms miss. The quality of the work matters more than the size of the marketing budget.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Editorial independence',
-    desc: "No pay-to-play listings. No sponsored reviews dressed up as coverage. No startup earns a better spot by paying for it. Our independence is what makes us worth trusting.",
-  },
-  {
-    icon: Users,
-    title: 'Founder-first',
-    desc: 'We build for the people building. The founder figuring out their next move matters as much to us as the investor writing the cheque.',
-  },
-  {
-    icon: Unlock,
-    title: 'Open and accessible',
-    desc: "Core content stays free. The directories, the stories, and the funding dashboard aren't paywalled — because a more visible ecosystem is a stronger one.",
-  },
+// The page follows the "About" design (desktop and mobile). Layout, sizes, spacing and the red accent are the
+// design's; the body colours and the type are the site's own (Sora for headings and numerals, Plus Jakarta Sans for
+// text), so it sits on the same background as every other page.
+const THEME = [
+  '[--ab-surface:#FFFFFF] [--ab-inner:#F9FAFB] [--ab-border:#E5E7EB] [--ab-strong:#D1D5DB] [--ab-text:#111827] [--ab-muted:#4B5563] [--ab-faint:#6B7280]',
+  '[--ab-accent:#B4121D] [--ab-button:#A80F14] [--ab-tint:#FBEBEC] [--ab-ok:#11733F] [--ab-ok-tint:#E3F4EA] [--ab-glow:0_16px_40px_rgba(168,15,20,0.18)]',
+  'dark:[--ab-surface:#111827] dark:[--ab-inner:#0B1120] dark:[--ab-border:#1F2937] dark:[--ab-strong:#374151] dark:[--ab-text:#FFFFFF] dark:[--ab-muted:#9CA3AF] dark:[--ab-faint:#9CA3AF]',
+  'dark:[--ab-accent:#FF5A63] dark:[--ab-button:#E11D2A] dark:[--ab-tint:#2A1419] dark:[--ab-ok:#4ADE80] dark:[--ab-ok-tint:#12261A] dark:[--ab-glow:0_16px_40px_rgba(225,29,42,0.3)]',
+].join(' ');
+
+const B = 'border-[color:var(--ab-border)]';
+const MUTED = 'text-[color:var(--ab-muted)]';
+const FAINT = 'text-[color:var(--ab-faint)]';
+const ACCENT = 'text-[color:var(--ab-accent)]';
+const KICKER = 'text-[11px] font-bold uppercase tracking-[0.12em] md:text-xs';
+const H2 = 'font-sora font-bold tracking-[-0.02em] text-[30px] leading-[1.08] md:text-[40px] lg:text-[46px] lg:leading-[1.05]';
+const BTN = 'inline-flex h-12 items-center justify-center rounded-full px-6 text-[15px] font-bold transition-opacity hover:opacity-90';
+const BTN_PRIMARY = `${BTN} bg-[var(--ab-button)] text-white`;
+const BTN_GHOST = `${BTN} border border-[color:var(--ab-strong)] text-[color:var(--ab-text)] hover:bg-[var(--ab-inner)]`;
+
+const products = [
+  { icon: Newspaper, title: 'News & Stories', desc: 'Coverage and founder stories, tagged to the startup.', href: '/stories' },
+  { icon: Wrench, title: 'AI Tools', desc: 'The products a startup builds, listed and reviewed.', href: '/tools' },
+  { icon: Landmark, title: 'India AI Hub', desc: 'Ecosystem news and context around the company.', href: '/india-ai' },
+  { icon: Briefcase, title: 'AI Jobs', desc: 'Open roles, hired through the built-in ATS.', href: '/jobs' },
+  { icon: TrendingUp, title: 'Funding Dashboard', desc: 'Every round, with amount, stage and investors.', href: '/funding' },
+  { icon: CalendarDays, title: 'Events Platform', desc: 'Events the startup hosts, attends or speaks at.', href: '/events' },
 ];
+// Desktop: three on the left, three on the right of the profile card, in this order (as in the design).
+const LEFT = [0, 2, 4];
+const RIGHT = [1, 3, 5];
+
+const steps = [
+  { title: 'Founder signs up', desc: 'Create a free founder account.' },
+  { title: 'Verify the domain', desc: 'Confirm it with your work email, or one DNS record.' },
+  { title: 'Startup verified', desc: 'Your profile gets the verified badge.' },
+  { title: 'Everything opens', desc: 'Every product unlocks under one login.' },
+];
+
+const principles = [
+  { title: 'Visibility for the overlooked', desc: 'We surface the startups that crowded global platforms miss. The quality of the work matters more than the size of the marketing budget.' },
+  { title: 'Editorial independence', desc: 'No pay-to-play listings. No sponsored reviews dressed up as coverage. No startup earns a better spot by paying for it.' },
+  { title: 'Founder-first', desc: 'We build for the people building. The founder figuring out their next move matters as much as the investor writing the cheque.' },
+  { title: 'Open and accessible', desc: 'Core content stays free. Directories, stories and the funding dashboard aren’t paywalled, because a more visible ecosystem is a stronger one.' },
+];
+
+/** A product tile in the ecosystem diagram. `side` sets which way it faces the profile card. */
+function ProductTile({ item, side }: { item: (typeof products)[number]; side: 'left' | 'right' }) {
+  const Icon = item.icon;
+  const icon = (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ab-tint)]" aria-hidden="true">
+      <Icon className={`h-5 w-5 ${ACCENT}`} strokeWidth={1.8} />
+    </span>
+  );
+  return (
+    <Link href={item.href} className={`group flex items-center gap-3.5 rounded-[20px] border ${B} bg-[var(--ab-inner)] p-[18px] transition-colors hover:border-[color:var(--ab-strong)] ${side === 'left' ? 'justify-end text-right' : 'justify-start text-left'}`}>
+      {side === 'right' && icon}
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-base font-bold">{item.title}</span>
+        <span className={`text-[13px] leading-[1.5] ${MUTED}`}>{item.desc}</span>
+      </span>
+      {side === 'left' && icon}
+    </Link>
+  );
+}
+
+/** The dashed line and dot that join a product tile to the profile card. */
+function Connector({ side }: { side: 'left' | 'right' }) {
+  const line = <span className="h-0 flex-1 border-t-[1.5px] border-dashed border-[color:var(--ab-strong)]" />;
+  const dot = <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--ab-accent)]" />;
+  return <div aria-hidden="true" className="flex items-center">{side === 'left' ? <>{line}{dot}</> : <>{dot}{line}</>}</div>;
+}
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default async function AboutPage() {
   const counts = await getLiveCounts();
 
-  const stats: PlatformStat[] = [
-    { value: countPlus(counts.startups), label: 'AI Startups', href: '/startups' },
-    { value: countPlus(counts.tools), label: 'AI Tools', href: '/tools' },
-    { value: usdPlus(counts.fundingUsd), label: 'Funding Tracked', href: '/funding' },
-    { value: LINKEDIN_FOLLOWERS, label: 'LinkedIn Community', href: LINKEDIN_URL },
+  // Live numbers from the site's own data; the LinkedIn figure is the one stated across the site.
+  const stats = [
+    { value: countPlus(counts.startups), label: 'AI startups listed', short: 'AI startups', href: '/startups' },
+    { value: countPlus(counts.tools), label: 'AI tools reviewed', short: 'AI tools', href: '/tools' },
+    { value: usdPlus(counts.fundingUsd), label: 'Funding tracked', short: 'Funding tracked', href: '/funding' },
+    { value: LINKEDIN_FOLLOWERS, label: 'LinkedIn community', short: 'LinkedIn', href: LINKEDIN_URL, accent: true },
   ];
-
-  // Real numbers only: the newsletter figure is the live count, and is left out if it couldn't be read.
-  const subscriberPhrase = counts.subscribers > 0 ? ` and ${fmt(counts.subscribers)} newsletter subscribers` : '';
 
   const aboutSchema = {
     '@context': 'https://schema.org',
@@ -153,292 +193,267 @@ export default async function AboutPage() {
     },
   };
 
-  const wrap = 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8';
-  const tintIcon = 'bg-[color:color-mix(in_srgb,var(--brand-color)_10%,transparent)] text-brand';
-
   return (
     // The (public) layout already provides <main>.
-    <div className="overflow-x-clip">
+    <div className={`${THEME} overflow-x-clip font-jakarta text-[color:var(--ab-text)]`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(aboutSchema) }} />
 
-      {/* ── Hero ──────────────────────────────────────────── */}
-      <section className="relative isolate overflow-hidden border-b border-gray-100 dark:border-gray-900" aria-labelledby="about-hero-heading">
-        <div
-          className="absolute inset-0 -z-10 [background-image:linear-gradient(color-mix(in_srgb,currentColor_7%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,currentColor_7%,transparent)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black_30%,transparent_80%)] text-navy dark:text-white"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute -z-10 -top-40 left-1/2 -translate-x-1/2 w-[900px] max-w-[140%] h-[420px] rounded-full blur-3xl bg-[color:color-mix(in_srgb,var(--brand-color)_18%,transparent)]"
-          aria-hidden="true"
-        />
-        <div className={`${wrap} pt-14 pb-16 sm:pt-24 sm:pb-24 text-center`}>
-          <span className="inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-950/70 backdrop-blur px-3.5 py-1.5 font-jakarta text-xs font-semibold text-gray-600 dark:text-gray-300">
-            <span className="relative flex w-2 h-2" aria-hidden="true">
-              <span className="absolute inline-flex w-full h-full rounded-full bg-brand opacity-60 animate-ping motion-reduce:animate-none" />
-              <span className="relative inline-flex w-2 h-2 rounded-full bg-brand" />
-            </span>
-            About Udyaibase
-          </span>
-          <h1
-            id="about-hero-heading"
-            className="mt-6 font-sora font-extrabold tracking-tight text-[32px] leading-[1.1] sm:text-5xl md:text-6xl md:leading-[1.05] text-navy dark:text-white max-w-4xl mx-auto"
-          >
-            One place to track{' '}
-            <span className="bg-gradient-to-r from-brand to-[color:color-mix(in_srgb,var(--brand-color)_60%,#f59e0b)] bg-clip-text text-transparent">
-              India&apos;s AI startup ecosystem
-            </span>
+      <div className="mx-auto max-w-[1160px] px-5 md:px-6">
+
+        {/* ── Hero ─────────────────────────────────────────── */}
+        <section aria-labelledby="about-hero-heading" className="flex flex-col gap-[22px] pb-10 pt-12 md:gap-7 md:pb-20 md:pt-20 lg:pt-24">
+          <p className={`text-[13px] font-semibold tracking-[0.02em] ${FAINT}`}>About Udyaibase</p>
+          <h1 id="about-hero-heading" className="max-w-[980px] font-sora text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[56px] lg:text-[68px] lg:leading-[1.02]">
+            One place to track <span className={ACCENT}>India’s AI startup ecosystem.</span>
           </h1>
-          <p className="mt-5 sm:mt-6 font-jakarta text-base sm:text-xl text-gray-500 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed">
-            Founder stories, startups, AI tools, jobs, funding and events — connected in one
-            independent platform, so India&apos;s AI startups get the visibility they deserve.
-          </p>
-          <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-            <Link href="/startups" className="btn-brand inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold">
-              Explore AI startups <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-            <a
-              href="#contact-heading"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 px-6 py-3 font-jakarta text-sm font-semibold text-navy dark:text-white hover:border-gray-300 dark:hover:border-gray-700 transition-colors"
-            >
-              Partner with us
-            </a>
+          <div className="flex flex-col gap-6 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-8">
+            <p className={`max-w-[560px] text-base leading-[1.6] md:text-[19px] ${MUTED}`}>
+              Founder stories, startups, AI tools, jobs, funding and events, connected in one independent platform, so India’s AI startups get the visibility they deserve.
+            </p>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Link href="/startups" className={BTN_PRIMARY}>Explore AI startups →</Link>
+              <Link href="/partner" className={BTN_GHOST}>Partner with us</Link>
+            </div>
           </div>
-          <ul className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-jakarta text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            <li className="inline-flex items-center gap-1.5"><BadgeCheck className="w-4 h-4 text-brand" aria-hidden="true" /> DPIIT-recognised startup</li>
-            <li className="inline-flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-brand" aria-hidden="true" /> Independent &amp; free to use</li>
-            <li className="inline-flex items-center gap-1.5"><Linkedin className="w-4 h-4 text-brand" aria-hidden="true" /> {LINKEDIN_FOLLOWERS} LinkedIn community</li>
+          <ul className={`mt-2 grid grid-cols-1 border-t ${B} md:mt-6 md:grid-cols-3`}>
+            {[
+              ['DPIIT-recognised', 'Startup India programme'],
+              ['Independent & free to use', 'No pay-to-play listings'],
+              [`${LINKEDIN_FOLLOWERS} LinkedIn community`, 'Founders, investors, operators'],
+            ].map(([title, sub], i) => (
+              <li key={title} className={`flex flex-col gap-1 py-4 md:py-0 md:pt-5 ${i > 0 ? `border-t md:border-l md:border-t-0 md:pl-5 ${B}` : ''} md:pr-5`}>
+                <span className="text-[15px] font-bold">{title}</span>
+                <span className={`text-sm ${MUTED}`}>{sub}</span>
+              </li>
+            ))}
           </ul>
-        </div>
-      </section>
-
-      {/* ── Vision + Mission ──────────────────────────────── */}
-      <div className={`${wrap} py-16 sm:py-24`}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-          {[
-            {
-              id: 'vision-heading', n: '01', label: 'Our Vision', icon: Eye,
-              title: 'Give every AI startup the visibility it deserves',
-              text: "Great Indian AI startups get buried on crowded global platforms. We believe great work shouldn't depend on who shouts the loudest — so we surface it.",
-            },
-            {
-              id: 'mission-heading', n: '02', label: 'Our Mission', icon: Target,
-              title: 'Bring the whole ecosystem into one place',
-              text: "Who's raising, who's hiring, which tools work — today it's scattered across a dozen sites. We connect it, free to access, so founders and investors see the full picture in one visit.",
-            },
-          ].map((b) => (
-            <section
-              key={b.id}
-              aria-labelledby={b.id}
-              className="group relative overflow-hidden rounded-3xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 sm:p-9 transition-shadow hover:shadow-xl hover:shadow-black/5"
-            >
-              <span className="absolute top-4 right-6 font-sora font-extrabold text-6xl sm:text-7xl text-gray-100 dark:text-gray-900 select-none" aria-hidden="true">{b.n}</span>
-              <span className={`relative w-12 h-12 rounded-2xl flex items-center justify-center ${tintIcon}`}>
-                <b.icon className="w-6 h-6" aria-hidden="true" />
-              </span>
-              <p className="relative mt-6 font-sora text-xs font-bold uppercase tracking-[0.16em] text-brand">{b.label}</p>
-              <h2 id={b.id} className="relative mt-2 font-sora font-extrabold tracking-tight text-xl sm:text-2xl text-navy dark:text-white">{b.title}</h2>
-              <p className="relative mt-3 font-jakarta text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed">{b.text}</p>
-            </section>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Ecosystem hub ─────────────────────────────────── */}
-      <div className="border-y border-gray-100 dark:border-gray-900 bg-gray-50/70 dark:bg-white/[0.015]">
-        <div className={`${wrap} py-16 sm:py-24`}>
-          <EcosystemHub />
-        </div>
-      </div>
-
-      {/* ── Verification ──────────────────────────────────── */}
-      <div className={`${wrap} py-16 sm:py-24`}>
-        <VerificationFlow />
-      </div>
-
-      {/* ── Growth loops ──────────────────────────────────── */}
-      <div className="border-y border-gray-100 dark:border-gray-900 bg-gray-50/70 dark:bg-white/[0.015]">
-        <div className={`${wrap} py-16 sm:py-24`}>
-          <GrowthLoops />
-        </div>
-      </div>
-
-      {/* ── Stats ─────────────────────────────────────────── */}
-      <div className={`${wrap} pt-16 sm:pt-24`}>
-        <PlatformStats stats={stats} />
-      </div>
-
-      {/* ── Values ────────────────────────────────────────── */}
-      <section className={`${wrap} py-16 sm:py-24`} aria-labelledby="values-heading">
-        <SectionHeader id="values-heading" eyebrow="Our Principles" title="What We Stand For" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-          {values.map((v, i) => (
-            <div
-              key={v.title}
-              className="group rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950 p-6 sm:p-7 transition-all duration-300 hover:-translate-y-0.5 hover:border-[color:color-mix(in_srgb,var(--brand-color)_30%,transparent)] hover:shadow-xl hover:shadow-black/5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-            >
-              <div className="flex items-center justify-between">
-                <span className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors group-hover:bg-brand group-hover:text-white ${tintIcon}`}>
-                  <v.icon className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <span className="font-sora text-xs font-bold text-gray-300 dark:text-gray-700" aria-hidden="true">0{i + 1}</span>
-              </div>
-              <h3 className="mt-5 font-sora font-bold text-base sm:text-lg text-navy dark:text-white">{v.title}</h3>
-              <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 font-jakarta leading-relaxed">{v.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── DPIIT Recognition ─────────────────────────────── */}
-      <div className={wrap}>
-        <section
-          className="relative overflow-hidden rounded-3xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950"
-          aria-labelledby="dpiit-heading"
-        >
-          <div className="flex h-1" aria-hidden="true">
-            <span className="flex-1 bg-[#FF9933]" />
-            <span className="flex-1 bg-white dark:bg-gray-200" />
-            <span className="flex-1 bg-[#138808]" />
-          </div>
-          <div className="absolute inset-0 top-1 bg-gradient-to-r from-[#FF9933]/[0.06] via-transparent to-[#138808]/[0.06] pointer-events-none" aria-hidden="true" />
-          <div className="relative p-6 sm:p-9 flex flex-col sm:flex-row items-start sm:items-center gap-6">
-            {/* Official DPIIT / Startup India mark. The file has wide white margins, so the tile crops them. */}
-            <div className="relative shrink-0 w-[200px] sm:w-[220px] aspect-[2/1] rounded-2xl overflow-hidden bg-white ring-1 ring-black/5 dark:ring-white/10 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)]">
-              <Image
-                src="/startup-india.png"
-                alt="DPIIT #startupindia — Government of India"
-                fill
-                sizes="220px"
-                className="object-cover scale-[1.12]"
-              />
-            </div>
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 id="dpiit-heading" className="font-sora font-extrabold tracking-tight text-xl sm:text-2xl text-navy dark:text-white">
-                  DPIIT Recognised Startup
-                </h2>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#E07B00] bg-[#FF9933]/10 border border-[#FF9933]/25 px-2 py-0.5 rounded-full">
-                  Startup India
-                </span>
-              </div>
-              <p className="mt-2 font-jakarta text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed max-w-3xl">
-                Udyaibase Technologies Private Limited is recognised by the Department for Promotion of
-                Industry and Internal Trade (DPIIT), Government of India, under the Startup India initiative.
-              </p>
-            </div>
-            <div className="sm:text-right shrink-0 font-jakarta">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-gray-400 dark:text-gray-500">CIN</p>
-              <p className="mt-0.5 font-mono text-xs sm:text-sm text-gray-700 dark:text-gray-300">U63122AP2026PTC128342</p>
-            </div>
-          </div>
         </section>
-      </div>
 
-      {/* ── Founder ───────────────────────────────────────── */}
-      <section className={`${wrap} py-16 sm:py-24`} aria-labelledby="founder-heading">
-        <SectionHeader id="founder-heading" eyebrow="Leadership" title="The Founder" />
-        <div className="grid grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] gap-8 md:gap-12 items-center">
-          <div className="relative mx-auto w-full max-w-[260px] md:max-w-[340px]">
-            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-[color:color-mix(in_srgb,var(--brand-color)_35%,transparent)] to-transparent blur-2xl opacity-70" aria-hidden="true" />
-            <div className="relative aspect-[4/5] rounded-3xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-gray-100 dark:bg-gray-900">
-              <Image
-                src="/founder-venkatesh.png"
-                alt="Lahori Venkatesh — Founder & Director, Udyaibase"
-                fill
-                sizes="(min-width: 1024px) 340px, (min-width: 768px) 300px, 90vw"
-                className="object-cover"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" aria-hidden="true" />
-              <div className="absolute bottom-4 left-4 right-4">
-                <p className="font-sora font-bold text-white text-base leading-tight">Lahori Venkatesh</p>
-                <p className="font-jakarta text-xs text-white/75">Founder &amp; Director</p>
+        {/* ── Vision and mission ───────────────────────────── */}
+        <section className={`grid grid-cols-1 border-y ${B} md:grid-cols-2`}>
+          {[
+            { n: '01', label: 'Vision', title: 'Give every AI startup the visibility it deserves.', body: 'Great Indian AI startups get buried on crowded global platforms. We believe great work shouldn’t depend on who shouts the loudest, so we surface it.' },
+            { n: '02', label: 'Mission', title: 'Bring the whole ecosystem into one place.', body: 'Who’s raising, who’s hiring, which tools work: today it’s scattered across a dozen sites. We connect it, free to access, so founders and investors see the full picture in one visit.' },
+          ].map((b, i) => (
+            <div key={b.n} className={`flex flex-col gap-[18px] py-9 md:py-14 ${i === 0 ? 'md:pr-12' : `border-t md:border-l md:border-t-0 md:pl-12 ${B}`}`}>
+              <p className={`${KICKER} ${ACCENT}`}>{b.n} — {b.label}</p>
+              <h2 className="font-sora text-[26px] font-bold leading-[1.12] tracking-[-0.02em] md:text-[32px]">{b.title}</h2>
+              <p className={`text-base leading-[1.7] ${MUTED}`}>{b.body}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* ── The ecosystem ────────────────────────────────── */}
+        <section aria-labelledby="ecosystem-heading" className="flex flex-col gap-8 py-12 md:gap-14 md:py-24 lg:py-28">
+          <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-6">
+            <div className="flex max-w-[640px] flex-col gap-4">
+              <p className={`${KICKER} ${FAINT}`}>The ecosystem</p>
+              <h2 id="ecosystem-heading" className={H2}>Six products. <span className={ACCENT}>One startup profile</span> at the centre.</h2>
+            </div>
+            <p className={`max-w-[380px] text-base leading-[1.65] ${MUTED}`}>Everything on Udyaibase links back to a startup’s profile, so news, tools, jobs, funding and events all add up.</p>
+          </div>
+
+          {/* Wide screens: the diagram. Three products each side, joined to the profile card in the middle. */}
+          <div className={`hidden rounded-[32px] border ${B} bg-[var(--ab-surface)] p-10 lg:grid lg:grid-cols-[minmax(0,1fr)_56px_minmax(0,300px)_56px_minmax(0,1fr)] lg:grid-rows-3 lg:gap-y-4`}>
+            {LEFT.map((idx, row) => (
+              <div key={`l${idx}`} className="contents">
+                <div style={{ gridColumn: 1, gridRow: row + 1 }}><ProductTile item={products[idx]} side="left" /></div>
+                <div style={{ gridColumn: 2, gridRow: row + 1 }} className="flex items-center"><div className="flex-1"><Connector side="left" /></div></div>
               </div>
+            ))}
+            {RIGHT.map((idx, row) => (
+              <div key={`r${idx}`} className="contents">
+                <div style={{ gridColumn: 4, gridRow: row + 1 }} className="flex items-center"><div className="flex-1"><Connector side="right" /></div></div>
+                <div style={{ gridColumn: 5, gridRow: row + 1 }}><ProductTile item={products[idx]} side="right" /></div>
+              </div>
+            ))}
+            <div style={{ gridColumn: 3, gridRow: '1 / span 3' }} className="flex flex-col gap-3.5 self-center rounded-3xl border border-[color:var(--ab-strong)] bg-[var(--ab-surface)] p-5 shadow-[var(--ab-glow)]">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[var(--ab-button)]" aria-hidden="true"><Building2 className="h-[22px] w-[22px] text-white" strokeWidth={1.8} /></span>
+                <span className="flex flex-col gap-[3px]">
+                  <span className="text-[17px] font-extrabold">Startup Profile</span>
+                  <span className="self-start rounded-full bg-[var(--ab-ok-tint)] px-2 py-[3px] text-[11px] font-bold text-[color:var(--ab-ok)]">✓ Verified</span>
+                </span>
+              </div>
+              <ul className="flex flex-col">
+                {products.map((item) => (
+                  <li key={item.title} className={`flex items-center gap-2.5 border-t py-2.5 ${B}`}>
+                    <item.icon className={`h-4 w-4 shrink-0 ${ACCENT}`} strokeWidth={1.8} aria-hidden="true" />
+                    <span className="flex-1 text-[13px] font-semibold">{item.title}</span>
+                    <span className="text-[11px] font-bold text-[color:var(--ab-ok)]">Linked</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
 
-          <div>
-            <h3 className="font-sora font-extrabold tracking-tight text-2xl sm:text-3xl text-navy dark:text-white">Lahori Venkatesh</h3>
-            <div className="mt-3 flex flex-wrap gap-2 font-jakarta text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 bg-[color:color-mix(in_srgb,var(--brand-color)_10%,transparent)] text-brand">
-                <Building2 className="w-3.5 h-3.5" aria-hidden="true" /> Founder &amp; Director, Udyaibase
+          {/* Phones and tablets: the same picture, made to fit one screen. The profile card on top, a short link
+              down from it, then the six products as a grid of small tiles (two across, three on tablets), so all
+              six are in view together. */}
+          <div className={`rounded-3xl border bg-[var(--ab-surface)] p-3.5 sm:p-5 lg:hidden ${B}`}>
+            <div className="flex items-center gap-3 rounded-2xl bg-[var(--ab-button)] p-3.5 text-white shadow-[var(--ab-glow)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15" aria-hidden="true"><Building2 className="h-5 w-5" strokeWidth={1.8} /></span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-base font-extrabold leading-tight">Startup Profile</span>
+                <span className="text-xs text-white/80">All six link back here</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 bg-gray-100 dark:bg-gray-900 text-gray-600 dark:text-gray-300">
-                <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" /> MNIT Jaipur
-              </span>
+              <span className="shrink-0 rounded-full bg-white/15 px-2 py-[3px] text-[11px] font-bold">✓ Verified</span>
             </div>
-            <div className="mt-6 space-y-4 font-jakarta text-gray-600 dark:text-gray-400 text-sm sm:text-base leading-relaxed">
-              <p>
-                Lahori Venkatesh is the Founder &amp; Director of Udyaibase, India&apos;s AI startup media and ecosystem platform, dedicated to showcasing AI startups, founders, AI tools, industry news, funding, and events.
-              </p>
-              <p>
-                With a vision to build the go-to platform for India&apos;s AI ecosystem, he helps AI companies increase visibility, build credibility, and connect with customers, investors, partners, and talent through trusted media, community, and strategic partnerships.
-              </p>
-              <p>
-                A graduate of Malaviya National Institute of Technology (MNIT) Jaipur, Lahori is passionate about making Indian AI innovation more discoverable through high-quality content and ecosystem building. Under his leadership, Udyaibase reaches India&apos;s AI startup community through {LINKEDIN_FOLLOWERS} LinkedIn followers{subscriberPhrase}.
-              </p>
+            <div aria-hidden="true" className="flex flex-col items-center">
+              <span className="h-4 border-l-[1.5px] border-dashed border-[color:var(--ab-strong)]" />
+              <span className="h-2 w-2 rounded-full bg-[var(--ab-accent)]" />
+              <span className="h-2.5 border-l-[1.5px] border-dashed border-[color:var(--ab-strong)]" />
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Collaborate + Contact ─────────────────────────── */}
-      <div className={`${wrap} pb-16 sm:pb-24`}>
-        <section
-          className="relative overflow-hidden rounded-3xl bg-gray-950 border border-white/10 p-6 sm:p-10 lg:p-12"
-          aria-labelledby="contact-heading"
-        >
-          <div
-            className="absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] [background-size:36px_36px] [mask-image:radial-gradient(ellipse_at_top_left,black_20%,transparent_70%)]"
-            aria-hidden="true"
-          />
-          <div className="absolute -top-32 -left-24 w-96 h-96 rounded-full blur-3xl bg-[color:color-mix(in_srgb,var(--brand-color)_30%,transparent)]" aria-hidden="true" />
-          <div className="relative grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-8 lg:gap-12 items-center">
-            <div>
-              <p className="font-sora text-xs font-bold uppercase tracking-[0.16em] text-brand">Work with us</p>
-              <h2 id="contact-heading" className="mt-3 font-sora font-extrabold tracking-tight text-2xl sm:text-4xl text-white">
-                Let&apos;s build India&apos;s AI ecosystem together
-              </h2>
-              <p className="mt-3 font-jakarta text-sm sm:text-base text-gray-400 leading-relaxed max-w-md">
-                Partnerships, getting your startup featured, advertising, or a correction — we read every message.
-              </p>
-              <div className="mt-7 flex flex-col sm:flex-row gap-3">
-                <Link href="/contact" className="btn-brand inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold">
-                  Contact us <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-                <a
-                  href="mailto:contact@udyaibase.com"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-6 py-3 font-jakarta text-sm font-semibold text-white/90 hover:bg-white/5 transition-colors"
-                >
-                  <Mail className="w-4 h-4" aria-hidden="true" /> contact@udyaibase.com
-                </a>
-              </div>
-            </div>
-
-            <ul className="space-y-3">
-              {[
-                { icon: Building2, title: 'Feature Your Startup', desc: `Get in front of our ${LINKEDIN_FOLLOWERS} LinkedIn followers — founders, investors and operators.`, href: 'mailto:contact@udyaibase.com?subject=Feature My Startup' },
-                { icon: Handshake, title: 'Partner With Us', desc: "Sponsorships, media partnerships, co-promotions or advertising.", href: 'mailto:contact@udyaibase.com?subject=Partnership Inquiry' },
-                { icon: BookOpen, title: 'Share Your Story', desc: "A founder with a story worth telling? Tell us what you're building.", href: 'mailto:contact@udyaibase.com?subject=Founder Story' },
-              ].map((c) => (
-                <li key={c.title}>
-                  <a
-                    href={c.href}
-                    className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5 hover:bg-white/[0.06] hover:border-[color:color-mix(in_srgb,var(--brand-color)_45%,transparent)] transition-colors"
-                  >
-                    <span className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center bg-[color:color-mix(in_srgb,var(--brand-color)_18%,transparent)] text-brand">
-                      <c.icon className="w-5 h-5" aria-hidden="true" />
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
+              {products.map((item) => (
+                <li key={item.title}>
+                  <Link href={item.href} className={`flex h-full flex-col gap-2 rounded-2xl border bg-[var(--ab-inner)] p-3 ${B}`}>
+                    <span className="flex items-center justify-between">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ab-tint)]" aria-hidden="true"><item.icon className={`h-4 w-4 ${ACCENT}`} strokeWidth={1.8} /></span>
+                      <span className="text-[10px] font-bold text-[color:var(--ab-ok)]">Linked</span>
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-sora font-bold text-sm sm:text-base text-white">{c.title}</span>
-                      <span className="block mt-0.5 font-jakarta text-xs sm:text-sm text-gray-400 leading-relaxed">{c.desc}</span>
-                    </span>
-                    <ArrowRight className="w-4 h-4 shrink-0 text-gray-500 transition-all group-hover:text-brand group-hover:translate-x-0.5" aria-hidden="true" />
-                  </a>
+                    <span className="text-sm font-bold leading-tight">{item.title}</span>
+                    <span className={`text-xs leading-[1.45] ${MUTED}`}>{item.desc}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
+
+          <div className={`grid grid-cols-2 overflow-hidden rounded-[20px] border ${B} md:grid-cols-4`}>
+            {[['Tracxn', 'Data'], ['Crunchbase', 'Profiles'], ['Naukri', 'Jobs']].map(([name, what], i) => (
+              <div key={name} className={`flex flex-col gap-1 px-[22px] py-[18px] ${i > 0 ? `border-l ${B}` : ''} ${i === 2 ? `border-l-0 border-t md:border-l md:border-t-0 ${B}` : ''}`}>
+                <span className={`text-xs ${FAINT}`}>{name}</span>
+                <span className={`text-[15px] font-semibold ${MUTED}`}>{what}</span>
+              </div>
+            ))}
+            <div className="flex flex-col gap-1 bg-[var(--ab-button)] px-[22px] py-[18px] text-white">
+              <span className="text-xs text-[#FFD5D7]">Udyaibase</span>
+              <span className="text-[15px] font-extrabold">All of it, connected</span>
+            </div>
+          </div>
         </section>
+
+        {/* ── How it works ─────────────────────────────────── */}
+        <section aria-labelledby="how-heading" className={`flex flex-col gap-7 border-t py-12 md:gap-12 md:py-24 ${B}`}>
+          <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-6">
+            <div className="flex max-w-[620px] flex-col gap-4">
+              <p className={`${KICKER} ${FAINT}`}>How it works</p>
+              <h2 id="how-heading" className={H2}>One verification. <span className={ACCENT}>Everything unlocks.</span></h2>
+            </div>
+            <p className={`max-w-[380px] text-base leading-[1.65] ${MUTED}`}>Prove you run the startup once, then hire, host, publish and track from a single account.</p>
+          </div>
+          <ol className={`grid grid-cols-1 border-t ${B} md:grid-cols-4`}>
+            {steps.map((step, i) => (
+              <li key={step.title} className={`flex gap-4 py-3.5 md:flex-col md:gap-2.5 md:py-0 md:pt-6 ${i > 0 ? `border-t md:border-l md:border-t-0 md:pl-6 ${B}` : ''} md:pr-6`}>
+                <span className={`w-7 shrink-0 font-sora text-[26px] font-bold leading-none md:w-auto md:text-[32px] ${ACCENT}`}>{i + 1}</span>
+                <span className="flex flex-col gap-0.5 md:gap-2.5">
+                  <span className="text-[15px] font-bold md:text-base">{step.title}</span>
+                  <span className={`text-[13px] leading-[1.55] md:text-sm ${MUTED}`}>{step.desc}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <ul className="flex flex-wrap items-center gap-2">
+            <li className={`mr-2 text-[13px] font-semibold ${FAINT}`}>What unlocks</li>
+            {['Post jobs', 'Host events', 'Publish stories', 'Submit tools', 'Track funding'].map((t) => (
+              <li key={t} className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold ${B}`}>{t}</li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ── Numbers ──────────────────────────────────────── */}
+        <section aria-label="Udyaibase in numbers" className={`grid grid-cols-2 border-y ${B} md:grid-cols-4`}>
+          {stats.map((st, i) => (
+            <Link key={st.label} href={st.href} {...(st.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              className={`group flex flex-col gap-0.5 py-5 md:gap-1.5 md:py-10 ${i % 2 === 1 ? `border-l pl-5 ${B}` : ''} ${i >= 2 ? `border-t md:border-t-0 ${B}` : ''} ${i > 0 ? `md:border-l md:pl-6 ${B}` : ''} md:pr-6`}>
+              <span className={`font-sora text-[34px] font-bold leading-none tracking-[-0.02em] md:text-[44px] lg:text-[52px] ${st.accent ? ACCENT : ''}`}>{st.value}</span>
+              <span className={`text-[13px] md:text-sm ${MUTED} group-hover:text-[color:var(--ab-text)]`}><span className="md:hidden">{st.short}</span><span className="hidden md:inline">{st.label}</span></span>
+            </Link>
+          ))}
+        </section>
+
+        {/* ── Principles ───────────────────────────────────── */}
+        <section aria-labelledby="principles-heading" className="flex flex-col gap-6 py-12 md:flex-row md:flex-wrap md:gap-16 md:pb-24 md:pt-28">
+          <div className="flex flex-col gap-4 md:flex-[1_1_300px]">
+            <p className={`${KICKER} ${FAINT}`}>Our principles</p>
+            <h2 id="principles-heading" className={H2}>What we <br className="hidden md:block" /><span className={ACCENT}>stand for.</span></h2>
+          </div>
+          <ul className="grid grid-cols-1 md:flex-[2_1_600px] md:grid-cols-2 md:gap-x-12">
+            {principles.map((pr, i) => (
+              <li key={pr.title} className={`flex flex-col gap-2 border-t py-4 md:gap-2.5 md:pb-8 md:pt-6 ${B}`}>
+                <span className={`text-[13px] font-bold ${ACCENT}`}>{String(i + 1).padStart(2, '0')}</span>
+                <span className="text-base font-bold md:text-lg">{pr.title}</span>
+                <span className={`text-sm leading-[1.65] md:text-[15px] ${MUTED}`}>{pr.desc}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ── DPIIT recognition ────────────────────────────── */}
+        <section aria-label="DPIIT recognition" className={`flex flex-col gap-4 rounded-[20px] border bg-[var(--ab-surface)] p-5 md:flex-row md:flex-wrap md:items-center md:gap-8 md:rounded-3xl md:px-8 md:py-7 ${B}`}>
+          {/* Official DPIIT / Startup India mark. The file has wide white margins, so the tile crops them. */}
+          <div className={`relative h-[72px] w-[160px] shrink-0 overflow-hidden rounded-[14px] border bg-white ${B}`}>
+            <Image src="/startup-india.png" alt="DPIIT #startupindia — Government of India" fill sizes="160px" className="object-cover scale-[1.12]" />
+          </div>
+          <div className="flex flex-col gap-1.5 md:flex-[1_1_380px]">
+            <span className="text-base font-extrabold md:text-lg">DPIIT-recognised startup</span>
+            <span className={`text-sm leading-[1.6] md:text-[15px] ${MUTED}`}>Udyaibase Technologies Private Limited is recognised by the Department for Promotion of Industry and Internal Trade, Government of India, under the Startup India initiative.</span>
+          </div>
+          <div className={`flex flex-col gap-1 md:border-l md:pl-8 ${B}`}>
+            <span className={`text-[11px] font-bold tracking-[0.12em] ${FAINT}`}>CIN</span>
+            <span className="font-mono text-[13px] md:text-sm">U63122AP2026PTC128342</span>
+          </div>
+        </section>
+
+        {/* ── The founder ──────────────────────────────────── */}
+        <section aria-labelledby="founder-heading" className="flex flex-col gap-6 py-12 md:flex-row md:flex-wrap md:items-center md:gap-16 md:py-24 lg:py-28">
+          <div className={`relative aspect-[4/5] w-full overflow-hidden rounded-3xl border bg-[var(--ab-surface)] md:flex-[0_1_380px] md:rounded-[28px] ${B}`}>
+            <Image src="/founder-venkatesh.png" alt="Lahori Venkatesh — Founder & Director, Udyaibase" fill sizes="(min-width: 768px) 380px, 100vw" className="object-cover" />
+          </div>
+          <div className="flex min-w-0 flex-col gap-[18px] md:flex-[1_1_480px] md:gap-[22px]">
+            <p className={`${KICKER} ${FAINT}`}>The founder</p>
+            <h2 id="founder-heading" className="font-sora text-[34px] font-bold leading-none tracking-[-0.02em] md:text-[48px]">Lahori Venkatesh</h2>
+            <ul className="flex flex-wrap gap-2">
+              <li className={`rounded-full bg-[var(--ab-tint)] px-3 py-[7px] text-[13px] font-semibold ${ACCENT}`}>Founder &amp; Director, Udyaibase</li>
+              <li className={`rounded-full border px-3 py-[7px] text-[13px] font-semibold ${B} ${MUTED}`}>MNIT Jaipur</li>
+            </ul>
+            <p className={`text-base leading-[1.7] md:text-[17px] ${MUTED}`}>Lahori Venkatesh is the Founder &amp; Director of Udyaibase, India’s AI startup media and ecosystem platform, dedicated to showcasing AI startups, founders, AI tools, industry news, funding and events.</p>
+            <p className={`text-base leading-[1.7] md:text-[17px] ${MUTED}`}>A graduate of Malaviya National Institute of Technology (MNIT) Jaipur, he is building the go-to platform for India’s AI ecosystem, helping AI companies increase visibility, build credibility and connect with customers, investors, partners and talent.</p>
+            <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className={`self-start text-[15px] font-bold hover:underline ${ACCENT}`}>Follow Udyaibase on LinkedIn →</a>
+          </div>
+        </section>
+
+        {/* ── Work with us ─────────────────────────────────── */}
+        <section aria-labelledby="contact-heading" className={`mb-12 flex flex-col overflow-hidden rounded-3xl border bg-[var(--ab-surface)] md:mb-28 md:flex-row md:flex-wrap md:rounded-[32px] ${B}`}>
+          <div className="flex flex-col justify-center gap-[18px] p-6 md:flex-[1_1_440px] md:gap-[22px] md:p-14">
+            <p className={`${KICKER} ${ACCENT}`}>Work with us</p>
+            <h2 id="contact-heading" className="scroll-mt-24 font-sora text-[28px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[40px]">Let’s build India’s AI ecosystem, together.</h2>
+            <p className={`text-base leading-[1.65] ${MUTED}`}>Partnerships, getting your startup featured, or a correction. We read every message.</p>
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+              <Link href="/contact" className={BTN_PRIMARY}>Contact us →</Link>
+              <a href="mailto:contact@udyaibase.com" className={`${BTN_GHOST} font-semibold`}>contact@udyaibase.com</a>
+            </div>
+          </div>
+          <ul className={`flex flex-col border-t md:flex-[1_1_400px] md:border-l md:border-t-0 ${B}`}>
+            {[
+              { title: 'Feature your startup', desc: `Get in front of our ${LINKEDIN_FOLLOWERS} LinkedIn followers: founders, investors and operators.`, href: '/feature-your-story' },
+              { title: 'Partner with us', desc: 'Sponsorships, media partnerships or co-promotions.', href: '/partner' },
+              { title: 'Share your story', desc: 'A founder with a story worth telling? Tell us what you’re building.', href: '/feature-your-story' },
+            ].map((c, i) => (
+              <li key={c.title} className={`flex flex-1 ${i > 0 ? `border-t ${B}` : ''}`}>
+                <Link href={c.href} className="group flex flex-1 items-center gap-5 px-6 py-5 md:px-10 md:py-7">
+                  <span className="flex flex-1 flex-col gap-1.5">
+                    <span className="text-base font-bold md:text-lg">{c.title}</span>
+                    <span className={`text-sm leading-[1.55] ${MUTED}`}>{c.desc}</span>
+                  </span>
+                  <span aria-hidden="true" className={`text-xl transition-transform group-hover:translate-x-1 ${ACCENT}`}>→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
       </div>
     </div>
   );

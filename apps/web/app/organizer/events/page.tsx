@@ -105,9 +105,9 @@ export default async function OrganizerEventsPage({
             <div key={event.id} className="relative bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-3 sm:p-4 hover:border-brand/20 active:bg-gray-50 dark:active:bg-gray-800/60 transition-all">
               <div className="flex items-center gap-3 sm:gap-4">
                 {/* Thumbnail */}
-                <div className="hidden min-[400px]:block w-16 sm:w-20 h-10 sm:h-12 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0" style={{ aspectRatio: "16/9" }}>
+                <div className="hidden min-[400px]:block w-16 sm:w-20 aspect-[16/9] rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
                   {event.coverImageUrl ? (
-                    <Image src={event.coverImageUrl} alt="" width={80} height={48} sizes="80px" className="w-full h-full object-cover" />
+                    <Image src={event.coverImageUrl} alt="" width={80} height={45} sizes="80px" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center"><Calendar className="w-4 h-4 text-gray-300" /></div>
                   )}

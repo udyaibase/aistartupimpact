@@ -1,6 +1,8 @@
 import { requireFounderAuth } from '@/lib/founder-auth';
 import { workspaceOwnerIds } from '@/lib/founder/access';
 import { sql } from '@/lib/db';
+import { followerCounts } from '@/lib/startups/follow';
+import { BellRing } from 'lucide-react';
 import Link from 'next/link';
 import { BarChart3, Plus } from 'lucide-react';
 import { EmptyGuide } from '@/components/founder/Guidance';
@@ -84,6 +86,10 @@ export default async function AnalyticsPage() {
       LIMIT 5
     `,
   ]);
+
+  // People following their startups: the number, and how many started this week. Never who.
+  const ownStartups: any[] = await sql`SELECT id FROM "Startup" WHERE "ownerId" = ANY(${ownerIds}) AND "deletedAt" IS NULL`;
+  const followers = await followerCounts(ownStartups.map((r) => r.id)).catch(() => ({ total: 0, newThisWeek: 0, byStartup: {} }));
 
   const currentViews = Number(currentMonth[0]?.views || 0);
   const currentClicks = Number(currentMonth[0]?.clicks || 0);
@@ -203,6 +209,25 @@ export default async function AnalyticsPage() {
         </div>
       </div>
 
+      {/* Followers: startups only. A count, so founders know their updates reach someone; never a list of people. */}
+      {ownStartups.length > 0 && (
+        <div className="portal-edge bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[14px] p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300" aria-hidden><BellRing className="w-5 h-5" /></span>
+          <div>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Followers</p>
+            <p className="flex items-baseline gap-2">
+              <span className="text-2xl font-semibold text-gray-900 dark:text-white tabular-nums">{followers.total.toLocaleString('en-IN')}</span>
+              {followers.newThisWeek > 0 && <span className="text-xs font-medium text-green-600 dark:text-green-400">+{followers.newThisWeek.toLocaleString('en-IN')} this week</span>}
+            </p>
+          </div>
+          <p className="min-w-0 flex-1 basis-64 text-sm text-gray-600 dark:text-gray-400">
+            {followers.total === 0
+              ? 'Nobody follows your startup yet. Visitors can follow it from its public page; posting updates gives them a reason to.'
+              : 'People who asked to hear when you post, hire or raise. You see how many, never who.'}
+          </p>
+        </div>
+      )}
+
       {/* Top Performing Items */}
       <div className="portal-edge bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[14px] overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
@@ -279,7 +304,7 @@ export default async function AnalyticsPage() {
             bare
             icon={BarChart3}
             title="Nothing to measure yet"
-            action={<Link href="/founder/startups/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> List your startup</Link>}
+            action={<Link href="/founder/startups/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> Add your startup</Link>}
           >
             Analytics show how people find and use your listings, so you’ll need one first.
           </EmptyGuide>

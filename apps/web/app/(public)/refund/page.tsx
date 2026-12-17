@@ -1,3 +1,10 @@
+import type { Metadata } from 'next';
+export const metadata: Metadata = {
+  title: 'Refund & Cancellation Policy',
+  description: 'When payments to Udyaibase for listings, plans, tickets and data can be refunded or cancelled, and how to ask.',
+  alternates: { canonical: '/refund' },
+};
+
 export default function RefundPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">

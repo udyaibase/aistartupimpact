@@ -1,3 +1,4 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { cookies } from 'next/headers';
 import { jwtVerify, SignJWT } from 'jose';
@@ -32,13 +33,17 @@ export async function verifyUserToken(token: string | undefined | null): Promise
     const { payload } = await jwtVerify(token, JWT_SECRET);
     const userId = typeof payload.userId === 'string' ? payload.userId : null;
     if (!userId) return null;
-    const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : null;
+    // A cookie with no session id has no record behind it, so nothing could ever end it: not a sign-out, not "sign
+    // out everywhere", not a password change. Every sign-in has carried a session id since May 2026 and cookies last
+    // 7 days, so none are legitimately in use; refuse them.
+    const sessionId = typeof payload.sessionId === 'string' && payload.sessionId ? payload.sessionId : null;
+    if (!sessionId) return null;
     const rows = await sql`
       SELECT u.id, u.email FROM "WebUser" u
       WHERE u.id = ${userId} AND u."isActive" = true AND u."deactivatedAt" IS NULL
-        AND (${sessionId}::text IS NULL OR EXISTS (
+        AND EXISTS (
           SELECT 1 FROM "WebUserSession" s WHERE s.id = ${sessionId} AND s."webUserId" = u.id AND s."expiresAt" > NOW()
-        ))
+        )
       LIMIT 1
     `;
     if (rows.length === 0) return null;
@@ -111,14 +116,16 @@ export async function getUserSession(): Promise<UserSession | null> {
       return null;
     }
 
-    if (payload.sessionId) {
-      const sessions = await sql`
-        SELECT id FROM "WebUserSession"
-        WHERE id = ${payload.sessionId} AND "expiresAt" > NOW()
-        LIMIT 1
-      `;
-      if (sessions.length === 0) return null;
-    }
+    // The sign-in must have a live session record that belongs to this person. A cookie with no session id has no
+    // record to end it by (sign-out, a password change), so it is refused, the same as in verifyUserToken above.
+    const sessionId = typeof payload.sessionId === 'string' && payload.sessionId ? payload.sessionId : null;
+    if (!sessionId) return null;
+    const sessions = await sql`
+      SELECT id FROM "WebUserSession"
+      WHERE id = ${sessionId} AND "webUserId" = ${payload.userId} AND "expiresAt" > NOW()
+      LIMIT 1
+    `;
+    if (sessions.length === 0) return null;
 
     const user = users[0];
 
@@ -171,6 +178,7 @@ export async function refreshUserToken(userId: string, sessionId: string) {
     .sign(JWT_SECRET);
 
   const cookieStore = await cookies();
+  cookieStore.set(SIGNED_IN_HINT, '1', signedInHintOptions);
   cookieStore.set('user-token', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

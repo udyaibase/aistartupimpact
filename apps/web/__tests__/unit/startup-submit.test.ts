@@ -22,6 +22,7 @@ vi.mock('@/lib/founder/activity', () => ({ logFounderActivity: vi.fn(async () =>
 vi.mock('@/lib/founder/refresh-listing', () => ({ refreshPublicListing: vi.fn(async () => {}) }));
 vi.mock('@/lib/locations', () => ({ checkLocation: async () => ({ ok: true, city: null }) }));
 vi.mock('@/lib/impact-score', () => ({ calculateImpactScore: () => ({ total: 10 }) }));
+vi.mock('@udyaibase/database/impact-score', () => ({ refreshImpactScores: vi.fn(async () => ({ checked: 0, changed: 0 })) }));
 const markStartupVerified = vi.fn(async () => {});
 vi.mock('@/lib/startups/ownership', () => ({ markStartupVerified: (...a: unknown[]) => markStartupVerified(...(a as [])) }));
 const confirmed = vi.fn(async () => true);

@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { sql } from '@/lib/db';
+import { SITEMAP_PART_SIZE } from '@/lib/seo/sitemap-parts';
 import { isBuildPhase } from '@/lib/build-fallback';
 
 export const revalidate = 3600;
@@ -27,7 +28,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       SELECT slug, "updatedAt"
       FROM "AiTool"
       WHERE (status = 'APPROVED' OR status = 'FEATURED') AND "deletedAt" IS NULL
-      ORDER BY "updatedAt" DESC
+      ORDER BY "updatedAt" DESC, id
+      LIMIT ${SITEMAP_PART_SIZE}
     `;
 
     const toolRoutes: MetadataRoute.Sitemap = (tools as any[]).map((tool) => ({

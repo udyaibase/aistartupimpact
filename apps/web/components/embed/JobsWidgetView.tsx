@@ -1,5 +1,6 @@
 "use client";
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CareersJob, CareersSettings } from "@/lib/jobs/careers";
 import NotifyForm from "@/components/careers/NotifyForm";
@@ -464,7 +465,7 @@ function Logo({ config, size }: { config: JobsWidgetConfig; size: "sm" | "md" })
       {config.company.logoUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={config.company.logoUrl} alt={`${config.company.name} logo`} className="w-full h-full object-cover" loading="lazy" />
-        : config.company.name.charAt(0).toUpperCase()}
+        : <CompanyMark />}
     </span>
   );
 }

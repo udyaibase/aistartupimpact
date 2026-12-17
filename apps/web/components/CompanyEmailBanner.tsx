@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ShieldAlert, X, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 interface CompanyEmailBannerProps {
   userType: 'founder' | 'organizer';
@@ -16,6 +17,9 @@ const DISMISS_DAYS = 30;
 export default function CompanyEmailBanner({ userType, alreadyVerified = false }: CompanyEmailBannerProps) {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(true);
+  const pathname = usePathname() ?? '';
+  // Settings is where the verify form is, and the add-a-listing forms need the room: no reminder on those.
+  const hiddenHere = /\/(settings|startups\/new|tools\/new|onboarding)(\/|$)/.test(pathname);
 
   useEffect(() => {
     if (alreadyVerified) { setLoading(false); return; }
@@ -41,7 +45,7 @@ export default function CompanyEmailBanner({ userType, alreadyVerified = false }
       .finally(() => setLoading(false));
   }, [userType, alreadyVerified]);
 
-  if (loading || !visible) return null;
+  if (loading || !visible || hiddenHere) return null;
 
   const settingsPath = userType === 'founder' ? '/founder/settings' : '/organizer/settings';
 
@@ -55,7 +59,7 @@ export default function CompanyEmailBanner({ userType, alreadyVerified = false }
       </p>
       <Link
         href={settingsPath}
-        className="inline-flex items-center gap-1 h-8 px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors shrink-0"
+        className="inline-flex items-center gap-1 h-10 sm:h-8 px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors shrink-0"
       >
         Verify <span className="hidden sm:inline">now</span> <ArrowRight className="w-3.5 h-3.5" aria-hidden />
       </Link>
@@ -64,7 +68,7 @@ export default function CompanyEmailBanner({ userType, alreadyVerified = false }
           setVisible(false);
           try { localStorage.setItem(DISMISS_KEY_PREFIX + userType, Date.now().toString()); } catch {}
         }}
-        className="w-8 h-8 flex items-center justify-center rounded hover:bg-amber-200/50 dark:hover:bg-amber-800/30 transition-colors shrink-0"
+        className="w-10 h-10 sm:w-8 sm:h-8 flex items-center justify-center rounded hover:bg-amber-200/50 dark:hover:bg-amber-800/30 transition-colors shrink-0"
         aria-label="Hide this reminder for 30 days"
       >
         <X className="w-4 h-4 text-amber-600 dark:text-amber-400" />

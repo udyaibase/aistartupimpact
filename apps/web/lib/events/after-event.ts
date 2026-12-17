@@ -239,6 +239,19 @@ function verifyId(purpose: string, token: unknown): string | null {
 
 export const seriesFollowToken = (followerId: string, action: 'confirm' | 'stop') => signId(`series-${action}`, followerId);
 export const verifySeriesFollowToken = (token: unknown, action: 'confirm' | 'stop') => verifyId(`series-${action}`, token);
+/** The same two links for someone who follows a host. Signs the follower row's id. */
+export const hostFollowToken = (followerId: string, action: 'confirm' | 'stop') => signId(`host-follow-${action}`, followerId);
+export const verifyHostFollowToken = (token: unknown, action: 'confirm' | 'stop') => verifyId(`host-follow-${action}`, token);
+/**
+ * Following a startup: the links in its weekly email. Signs the follow's id. `stop` unfollows that one startup;
+ * `stop-all` (the email's footer) stops the emails for every startup that address follows.
+ */
+export type StartupFollowLink = 'stop' | 'stop-all';
+export const startupFollowToken = (followId: string, action: StartupFollowLink) => signId(`startup-follow-${action}`, followId);
+export const verifyStartupFollowToken = (token: unknown, action: StartupFollowLink) => verifyId(`startup-follow-${action}`, token);
+/** The same links for a followed AI tool. Signs the saved-tool row's id. */
+export const toolFollowToken = (savedId: string, action: StartupFollowLink) => signId(`tool-follow-${action}`, savedId);
+export const verifyToolFollowToken = (token: unknown, action: StartupFollowLink) => verifyId(`tool-follow-${action}`, token);
 /** One-tap follow from a follow-up email: signs the registration, whose email address already received this link. */
 export const seriesJoinToken = (registrationId: string) => signId('series-join', registrationId);
 export const verifySeriesJoinToken = (token: unknown) => verifyId('series-join', token);

@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
       SET "isActive" = true,
           "emailVerified" = true,
           "verificationToken" = NULL,
+          "unsubscribedAt" = NULL,
+          "consentAt" = NOW(),
           "subscribedAt" = NOW()
       WHERE id = ${subscriber.id}
     `;

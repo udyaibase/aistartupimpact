@@ -37,8 +37,10 @@ describe('public event page', () => {
     expect(src('components/CookieConsent.tsx')).toContain("removeProperty('--cookie-banner-space')");
   });
 
-  it('an event without a cover image gets a slim band, not a square box', () => {
-    expect(page).toContain('event.coverImageUrl ? "aspect-square" : "h-16 md:h-28"');
+  it('the cover is 16:9, the shape the event form asks for, and an event without one gets no empty box', () => {
+    expect(page).toContain('{event.coverImageUrl && (');
+    expect(page).toContain('aspect-[16/9]');
+    expect(page).not.toContain('aspect-square');
   });
 
   it('the cookie banner is a bar on the bottom edge on wide screens, not a card in the corner', () => {

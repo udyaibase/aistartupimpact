@@ -16,6 +16,18 @@ export const MAX_JOBS_PER_PAGE = 100;
 const OPEN = sql`jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
   AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true`;
 
+/** `%` and `_` typed by a visitor are plain characters, not wildcards. */
+const likeSafe = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * What someone typed, as a full-text query: each word must match, as a whole word or the start of one.
+ * Only letters (of any script) and digits are kept, so nothing typed can change the query's meaning. Null when no word is left.
+ */
+export function jobWordQuery(q: string): string | null {
+  const words = q.toLowerCase().slice(0, 120).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).slice(0, 8);
+  return words.length ? words.map((w) => `${w}:*`).join(' & ') : null;
+}
+
 /** Open jobs for /jobs and its search API: one page of results plus the total that match. */
 export async function searchJobs(filters: JobSearchFilters, { limit = 15, offset = 0 }: { limit?: number; offset?: number } = {}) {
   const pageSize = Math.min(Math.max(1, Math.floor(limit) || 15), MAX_JOBS_PER_PAGE);
@@ -32,11 +44,16 @@ export async function searchJobs(filters: JobSearchFilters, { limit = 15, offset
   // Older links used a number (2, 5, 10, 15); those map to the matching level.
   const levels = new Set((experience ?? '').split(',').map((v) => LEGACY_LEVEL[v.trim()] ?? v.trim()).filter((v) => v in LEVEL_RANGE));
   const anyLevel = levels.size > 0;
-  const searchQuery = q?.trim() ? `%${q.trim().slice(0, 120)}%` : null;
+  // Text search uses the job's search index (title, summary, description and skills) instead of reading every open
+  // job, and the company-name index for the company. Every word must be in the job; the last letters may be missing
+  // ("engin" finds "engineer").
+  const searchQuery = q?.trim() ? `%${likeSafe(q.trim().slice(0, 120))}%` : null;
+  const wordQuery = q ? jobWordQuery(q) : null;
   const locationQuery = location?.trim() ? `%${location.trim().slice(0, 120)}%` : null;
   const filterEmploymentType = employmentType && employmentType !== 'all' ? employmentType : null;
   const parsedDays = datePosted && datePosted !== 'all' ? parseInt(datePosted, 10) : NaN;
-  const filterDateDays = Number.isFinite(parsedDays) ? parsedDays : null;
+  // Kept to a sane range: a huge number overflowed the database's integer and the search failed.
+  const filterDateDays = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 3650) : null;
   const filterSalaryDisclosed = salaryDisclosed === 'true';
 
   const where = sql`
@@ -52,7 +69,9 @@ export async function searchJobs(filters: JobSearchFilters, { limit = 15, offset
       OR (${levels.has('mid')} AND jl."experienceMin" >= 2 AND jl."experienceMin" < 5)
       OR (${levels.has('senior')} AND jl."experienceMin" >= 5 AND jl."experienceMin" < 8)
       OR (${levels.has('lead')} AND jl."experienceMin" >= 8))
-    AND (${searchQuery}::text IS NULL OR jl.title ILIKE ${searchQuery} OR e."companyName" ILIKE ${searchQuery} OR jl."shortDescription" ILIKE ${searchQuery} OR EXISTS (SELECT 1 FROM unnest(jl.skills) s WHERE s ILIKE ${searchQuery}))
+    AND (${searchQuery}::text IS NULL
+      OR (${wordQuery}::text IS NOT NULL AND jl."searchVector" @@ to_tsquery('english', ${wordQuery}))
+      OR jl."employerId" IN (SELECT c.id FROM "JobBoardEmployer" c WHERE c."companyName" ILIKE ${searchQuery}))
     AND (${locationQuery}::text IS NULL OR jl.city ILIKE ${locationQuery} OR jl.country ILIKE ${locationQuery} OR jl.location ILIKE ${locationQuery} OR (${locationQuery} ILIKE '%remote%' AND jl."workType" = 'REMOTE'))
     AND (${filterEmploymentType}::text IS NULL OR jl."employmentType"::text = ${filterEmploymentType})
     AND (${filterDateDays}::int IS NULL OR jl."publishedAt" >= NOW() - (${filterDateDays} || ' days')::interval)

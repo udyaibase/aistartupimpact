@@ -105,7 +105,7 @@ export default function CompanyEmailSection({ apiBasePath }: CompanyEmailSection
           <ShieldCheck className="w-5 h-5 text-brand" />
         </div>
         <div>
-          <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Company Email Verification</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Company email verification</h3>
           <p className="text-xs text-gray-500 dark:text-gray-400">Verify your company email to get a Verified badge</p>
         </div>
       </div>
@@ -156,7 +156,7 @@ export default function CompanyEmailSection({ apiBasePath }: CompanyEmailSection
                     {step === 'sending' ? (
                       <><Loader2 className="w-4 h-4 animate-spin" /> Sending...</>
                     ) : (
-                      <>Send Code <ArrowRight className="w-3.5 h-3.5" /></>
+                      <>Send code <ArrowRight className="w-3.5 h-3.5" /></>
                     )}
                   </button>
                 </div>

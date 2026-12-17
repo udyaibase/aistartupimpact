@@ -1,3 +1,4 @@
+import { queuePageView } from '@/lib/counters/buffer';
 import { NextRequest } from 'next/server';
 import { dailyPseudonym } from '@/lib/privacy/pseudonym';
 import { clientIp, clientIpFromHeaders } from '@/lib/client-ip';
@@ -95,10 +96,18 @@ export async function trackPageView(pathname: string, request?: NextRequest) {
     const os = getOS(userAgent);
     const source = getTrafficSource(referrer);
     
-    // Create page view record (skip bounce detection to avoid Neon Date serialization issue)
+    const row = {
+      id: `pv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      pathname, referrer, source, device, browser, os, sessionHash, ipHash,
+      createdAt: new Date().toISOString(),
+    };
+    // Normal path: queue it in Redis; a scheduled job saves page views in batches (lib/counters/buffer.ts).
+    if (await queuePageView(row)) return;
+
+    // Without Redis: create the page view record directly.
     await prisma.pageView.create({
       data: {
-        id: `pv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+        id: row.id,
         pathname,
         referrer,
         source,

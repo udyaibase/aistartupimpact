@@ -3,7 +3,7 @@
 import { useCatalog } from '@/lib/catalog/use-catalog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHumanCheck } from '@/components/shared/useHumanCheck';
-import { Check, Download, FileSpreadsheet, FileText, Loader2, Lock, Mail, Search } from 'lucide-react';
+import { Check, Download, Loader2, Lock, Mail, Search } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { payWithRazorpay } from '@/lib/billing/checkout-client';
 import { GST_STATES } from '@/lib/billing/gst-states';
@@ -298,34 +298,50 @@ export default function FundingDownloads() {
   };
 
   return (
-    <section id="funding-data" className="card p-4 sm:p-8 bg-gradient-to-br from-brand-50 via-purple-50 to-pink-50 dark:from-brand-900/20 dark:via-purple-900/20 dark:to-pink-900/20 border-2 border-brand/20 scroll-mt-24">
-      <h2 className="font-sora font-extrabold text-lg sm:text-2xl text-navy dark:text-white">AI funding data downloads</h2>
-      <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base mt-1">A free summary, or the full Excel dataset with the latest rounds and the filters you choose.</p>
-      {notice && <p role="status" className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 text-sm px-3 py-2">{notice}</p>}
+    <section id="funding-data" className="scroll-mt-24 rounded-[18px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+      <div className="p-4 sm:p-6">
+        <h2 className="font-sora text-[17px] font-extrabold leading-tight tracking-[-0.01em] text-navy dark:text-white sm:text-lg">AI funding data downloads</h2>
+        <p className="mt-1 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta sm:text-sm">A free summary, or the full Excel dataset with the latest rounds and the filters you choose.</p>
+        {notice && <p role="status" className="mt-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 text-sm px-3 py-2">{notice}</p>}
+      </div>
 
-      <div className="grid gap-3 sm:gap-4 md:grid-cols-2 mt-4">
-        <div className="rounded-2xl bg-white/80 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 flex flex-col">
-          <div className="flex items-center gap-2 mb-1"><FileText className="w-5 h-5 text-brand" /><h3 className="font-sora font-bold text-navy dark:text-white">Free Snapshot</h3><span className="ml-auto text-sm font-bold text-green-700 dark:text-green-400">Free</span></div>
-          <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-1 mb-4 mt-2">
-            <li>• PDF summary: totals and quarterly trend</li>
-            <li>• Top 5 sectors, stages, cities and largest rounds</li>
-            <li>• Data up to 90 days ago</li>
-          </ul>
-          <button onClick={() => openMode('free')} className="mt-auto w-full justify-center gap-2 inline-flex items-center px-4 py-2.5 rounded-lg border border-brand text-brand font-semibold hover:bg-brand/5 transition-colors">
-            <Download className="w-4 h-4" /> Get free snapshot
-          </button>
-        </div>
-        <div className="rounded-2xl bg-white dark:bg-gray-900 border-2 border-brand/40 p-4 sm:p-5 flex flex-col">
-          <div className="flex items-center gap-2 mb-1"><FileSpreadsheet className="w-5 h-5 text-brand" /><h3 className="font-sora font-bold text-navy dark:text-white">Full dataset (Excel)</h3><span className="ml-auto text-sm font-bold text-brand">from {rupees(PACKS.STARTER.totalPaise)}</span></div>
-          <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-1 mb-4 mt-2">
-            <li>• <strong className="text-navy dark:text-white">Includes the latest funding rounds</strong></li>
-            <li>• Every startup and round, with investors</li>
-            <li>• Choose period, sector, stage, city and currency</li>
-          </ul>
-          <button onClick={() => openMode('paid')} className="btn-brand mt-auto w-full justify-center gap-2">
-            <Lock className="w-4 h-4" /> Choose your data
-          </button>
-        </div>
+      {/* Two plain columns in one card, split by a thin line: no icons, no coloured boxes. */}
+      <div className="grid border-t border-gray-100 dark:border-gray-800 md:grid-cols-2">
+        {[
+          {
+            mode: 'free' as const,
+            name: 'Free snapshot',
+            price: 'Free',
+            lines: ['PDF summary: totals and quarterly trend', 'Top 5 sectors, stages, cities and largest rounds', 'Data up to 90 days ago'],
+            action: 'Get free snapshot',
+          },
+          {
+            mode: 'paid' as const,
+            name: 'Full dataset (Excel)',
+            price: `from ${rupees(PACKS.STARTER.totalPaise)}`,
+            lines: ['Includes the latest funding rounds', 'Every startup and round, with investors', 'Choose period, sector, stage, city and currency'],
+            action: 'Choose your data',
+          },
+        ].map((x, i) => (
+          <div key={x.mode} className={`flex flex-col p-4 sm:p-6 ${i === 0 ? 'border-b border-gray-100 dark:border-gray-800 md:border-b-0 md:border-r' : ''}`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="font-sora text-[15px] font-bold text-navy dark:text-white">{x.name}</h3>
+              <span className="shrink-0 text-sm font-bold tabular-nums text-navy dark:text-white font-jakarta">{x.price}</span>
+            </div>
+            <ul className="mb-5 mt-3 divide-y divide-gray-100 text-sm text-gray-600 dark:divide-gray-800 dark:text-gray-300 font-jakarta">
+              {x.lines.map((line) => <li key={line} className="py-2">{line}</li>)}
+            </ul>
+            <button
+              type="button"
+              onClick={() => openMode(x.mode)}
+              className={`mt-auto inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-sm font-bold font-jakarta transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${x.mode === 'paid'
+                ? 'bg-[#0B0F19] text-white hover:bg-[#1b2233] dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200'
+                : 'border border-gray-300 text-navy hover:border-gray-500 dark:border-gray-700 dark:text-white dark:hover:border-gray-500'}`}
+            >
+              {x.action}
+            </button>
+          </div>
+        ))}
       </div>
 
       <Modal open={mode !== null} onClose={close} maxWidth={mode === 'paid' && step === 'choose' && !done ? '2xl' : 'md'}

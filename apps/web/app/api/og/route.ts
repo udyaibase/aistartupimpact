@@ -1,21 +1,27 @@
 import { NextResponse } from 'next/server';
 import * as cheerio from 'cheerio';
 import { getFounderSession } from '@/lib/founder-auth';
-import { apiRateLimit, checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, linkPreviewRateLimit } from '@/lib/rate-limit';
 import { fetchPublicHtml } from '@/lib/embed/safe-fetch';
 
 export const dynamic = 'force-dynamic';
 
+/** udyaibase.com and every address under it. */
+const OWN_SITE = /(^|\.)udyaibase\.com$/i;
+
 /**
- * Reads a page's title, description and image to pre-fill a listing form. Signed-in founders only, rate limited,
- * and fetched through fetchPublicHtml: public https addresses only, every redirect re-checked, at most 200 KB read.
- * (It used to be open to anyone and checked only how the host name was spelled.)
+ * Reads a page's title, description and image to pre-fill a listing form. Signed-in founders only, at most 10 a
+ * minute each, and fetched through fetchPublicHtml: public https addresses only, every redirect re-checked, at most
+ * 200 KB read. (It used to be open to anyone and checked only how the host name was spelled.)
+ *
+ * Our own sites are refused (OWN_SITE above): nobody lists udyaibase.com as their startup, and our server has no
+ * reason to read its own pages, the admin sign-in page included, on a visitor's say-so.
  */
 export async function POST(req: Request) {
   try {
     const session = await getFounderSession();
     if (!session) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
-    const { success } = await checkRateLimit(apiRateLimit, `og:${session.userId}`);
+    const { success } = await checkRateLimit(linkPreviewRateLimit, `og:${session.userId}`);
     if (!success) return NextResponse.json({ error: 'Too many requests. Try again in a minute.' }, { status: 429 });
 
     const { url } = await req.json().catch(() => ({}));
@@ -29,7 +35,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid or disallowed URL' }, { status: 400 });
     }
 
+    if (OWN_SITE.test(parsedUrl.hostname)) return NextResponse.json({ error: 'Invalid or disallowed URL' }, { status: 400 });
+
     const page = await fetchPublicHtml(parsedUrl, { timeoutMs: 5000, stopAt: '</head>' });
+    // A page elsewhere that redirects to one of ours is refused the same way.
+    if (page.ok && OWN_SITE.test(page.finalUrl.hostname)) return NextResponse.json({ error: 'Invalid or disallowed URL' }, { status: 400 });
     if (!page.ok) {
       return NextResponse.json({ error: page.reason === 'unsafe' ? 'Invalid or disallowed URL' : 'Failed to fetch the URL' }, { status: page.reason === 'unsafe' ? 400 : 502 });
     }

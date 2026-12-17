@@ -1,8 +1,7 @@
 import { jsonLd } from "@/lib/json-ld";
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
-import { Sora, Plus_Jakarta_Sans, Bebas_Neue } from 'next/font/google';
-import { Analytics } from '@vercel/analytics/next';
+import { Sora, Plus_Jakarta_Sans } from 'next/font/google';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import ThemeProvider from '@/components/ThemeProvider';
 import NavigationProgress from '@/components/NavigationProgress';
@@ -22,7 +21,7 @@ import { getSeoConfig } from '@/lib/seo-config';
 import { buildGoogleFontsUrl } from '@/lib/font-registry';
 import './globals.css';
 
-// Only load the two fonts actually used in UI — JetBrains is code-only, loaded on demand
+// Only the two fonts actually used in the UI. (A third, Bebas Neue, was downloaded on every page and used nowhere.)
 const sora = Sora({
   subsets: ['latin'],
   variable: '--font-sora',
@@ -39,12 +38,6 @@ const jakarta = Plus_Jakarta_Sans({
   weight: ['400', '500', '600', '700'],
 });
 
-const bebasNeue = Bebas_Neue({
-  subsets: ['latin'],
-  variable: '--font-bebas',
-  display: 'swap',
-  weight: '400',
-});
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -63,7 +56,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: new URL(seo.canonicalDomain),
-    alternates: { canonical: '/' },
+    // No canonical here: every page under this layout would inherit it and claim to be the home page (Privacy and
+    // Terms did). The home page sets its own; each section sets its own.
     title: {
       default: seo.metaTitle,
       template: `%s | ${siteName}`,
@@ -122,7 +116,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${jakarta.variable} ${bebasNeue.variable}`}
+      className={`${sora.variable} ${jakarta.variable}`}
       suppressHydrationWarning
     >
       <head>
@@ -196,8 +190,8 @@ export default async function RootLayout({
           </SiteChrome>
         </ThemeProvider>
         <SiteChrome>
-          <Analytics />
-          <SpeedInsights />
+          {/* One visit in five reports its speed numbers: the trend is the same, at a fifth of the data points billed. */}
+          <SpeedInsights sampleRate={0.2} />
         </SiteChrome>
       </body>
     </html>

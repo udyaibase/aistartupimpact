@@ -1,39 +1,21 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 
 interface ScreenshotGalleryProps {
   screenshots: string[];
   toolName: string;
+  className?: string;
 }
 
-export default function ScreenshotGallery({ screenshots, toolName }: ScreenshotGalleryProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+/**
+ * A tool's screenshots as one picture: the first screenshot, which opens a full-screen viewer when pressed. With
+ * more than one, a small "1 of 4" mark says so and the viewer steps through them (arrows, dots, or the arrow keys;
+ * Escape closes). There is no separate Screenshots section on the page: this picture is the way in.
+ */
+export default function ScreenshotGallery({ screenshots, toolName, className = '' }: ScreenshotGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  const handleScroll = () => {
-    if (!scrollContainerRef.current) return;
-
-    const container = scrollContainerRef.current;
-    const scrollLeft = container.scrollLeft;
-    const itemWidth = container.scrollWidth / screenshots.length;
-    const index = Math.round(scrollLeft / itemWidth);
-
-    setActiveIndex(index);
-  };
-
-  const scrollToIndex = (index: number) => {
-    if (!scrollContainerRef.current) return;
-
-    const container = scrollContainerRef.current;
-    const itemWidth = container.scrollWidth / screenshots.length;
-    container.scrollTo({
-      left: itemWidth * index,
-      behavior: 'smooth'
-    });
-  };
 
   const openLightbox = (index: number) => {
     setLightboxIndex(index);
@@ -55,14 +37,6 @@ export default function ScreenshotGallery({ screenshots, toolName }: ScreenshotG
   }, [lightboxIndex, screenshots.length]);
 
   useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, [screenshots.length]);
-
-  useEffect(() => {
     if (lightboxIndex === null) return;
 
     const handleKey = (e: KeyboardEvent) => {
@@ -75,55 +49,27 @@ export default function ScreenshotGallery({ screenshots, toolName }: ScreenshotG
     return () => window.removeEventListener('keydown', handleKey);
   }, [lightboxIndex, goTo]);
 
+  // Leaving the page with the viewer open must not leave the page unable to scroll.
+  useEffect(() => () => { document.body.style.overflow = ''; }, []);
+
+  if (!screenshots?.length) return null;
+  const many = screenshots.length > 1;
+
   return (
     <>
-      <div className="card p-5 sm:p-6 overflow-hidden">
-        <h2 className="section-title mb-4">Screenshots</h2>
-        <div
-          ref={scrollContainerRef}
-          className="overflow-x-auto overflow-y-hidden scrollbar-hide -mx-5 sm:-mx-6 px-5 sm:px-6"
-        >
-          <div className="flex gap-4 pb-2 w-max">
-            {screenshots.map((url: string, index: number) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => openLightbox(index)}
-                className="group relative flex-shrink-0 w-[320px] sm:w-[400px] lg:w-[450px] aspect-video rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 hover:border-brand transition-colors cursor-zoom-in"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={url}
-                  alt={`${toolName} screenshot ${index + 1}`}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                  <ZoomIn className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
-                </div>
-                <div className="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
-                  {index + 1} / {screenshots.length}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Pagination Dots */}
-        <div className="flex items-center justify-center gap-2 mt-4">
-          {screenshots.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => scrollToIndex(index)}
-              className={`transition-all duration-300 rounded-full ${
-                index === activeIndex
-                  ? 'w-8 h-2 bg-brand'
-                  : 'w-2 h-2 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'
-              }`}
-              aria-label={`Go to screenshot ${index + 1}`}
-            />
-          ))}
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => openLightbox(0)}
+        aria-label={many ? `See ${toolName} screenshots (${screenshots.length})` : `See the ${toolName} screenshot larger`}
+        className={`group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 hover:border-gray-400 dark:hover:border-gray-500 transition-colors ${className}`}
+      >
+        {/* Plain img: screenshots can sit on any host */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={screenshots[0]} alt={`${toolName} screenshot`} loading="eager" fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover object-top" />
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[11px] font-medium text-white font-jakarta">
+          <ZoomIn className="h-3 w-3" aria-hidden /> {many ? `1 of ${screenshots.length}` : 'View'}
+        </span>
+      </button>
 
       {/* Lightbox Modal */}
       {lightboxIndex !== null && (

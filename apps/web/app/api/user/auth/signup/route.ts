@@ -1,14 +1,17 @@
 import { skipSiteOnboardingForPortal } from '@/lib/auth/site-onboarding';
+import { watchForProbe } from '@/lib/security/probe-watch';
+import { isBlockedEmail } from '@/lib/security/email-domains';
 import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { passwordProblem } from "@/lib/password-rules";
 import { consumeVerifiedOtp } from '@/lib/otp';
+import { looksLikeEmail } from '@/lib/support/inbound';
+import { OTP_PROOF_COOKIE, otpProofValid } from '@/lib/otp-proof';
 import { sql } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import { authRateLimit, checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { signupSchema, validateInput } from '@/lib/validation';
-import { isDisposableEmail } from '@udyaibase/utils';
 import { CURRENT_TERMS_VERSION } from '@/lib/terms-version';
 import { startWebUserSession } from '@/lib/auth/web-user-session';
 import { isJobSeekerPath } from '@/lib/jobs/candidate-account';
@@ -46,6 +49,7 @@ export async function POST(request: NextRequest) {
     const validation = validateInput(signupSchema, body);
     
     if (!validation.success) {
+      watchForProbe({ who: typeof body?.email === 'string' ? body.email : 'sign-up', where: 'a sign-up name', texts: [typeof body?.name === 'string' ? body.name : null], throttleBy: `ip:${getClientIdentifier(request)}` });
       return NextResponse.json(
         { error: validation.error },
         { status: 400, headers: { 'X-RateLimit-Remaining': remaining.toString() } }
@@ -55,15 +59,15 @@ export async function POST(request: NextRequest) {
     const { email, password, name } = validation.data;
 
     // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    // Checked without a regular expression: the old pattern could be made to run slowly by a crafted address.
+    if (!looksLikeEmail(email)) {
       return NextResponse.json(
         { error: 'Invalid email format' },
         { status: 400 }
       );
     }
 
-    if (isDisposableEmail(email)) {
+    if (await isBlockedEmail(email)) {
       return NextResponse.json(
         { error: 'Disposable email addresses are not allowed. Please use a permanent email.' },
         { status: 400 }
@@ -99,7 +103,9 @@ export async function POST(request: NextRequest) {
     }
 
     // The email must have passed the emailed-code check (popup step 1) in the last 30 minutes.
-    if (!(await consumeVerifiedOtp(email, 'signup'))) {
+    // ...and in this browser: the code check left a signed cookie here. Checked first, so a stranger's attempt
+    // does not use up the real person's verified code.
+    if (!otpProofValid(request.cookies.get(OTP_PROOF_COOKIE)?.value, email, 'signup') || !(await consumeVerifiedOtp(email, 'signup'))) {
       return NextResponse.json({ error: 'Please verify your email with the code we sent first.' }, { status: 403 });
     }
 

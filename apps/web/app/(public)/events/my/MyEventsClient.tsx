@@ -165,9 +165,9 @@ function EventRegistrationCard({ reg, isPast }: { reg: Registration; isPast?: bo
     <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-4 sm:p-5">
       <div className="flex gap-4">
         {/* Event Cover */}
-        <div className="hidden sm:block w-20 h-20 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
+        <div className="hidden sm:block w-28 aspect-[16/9] self-start rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
           {reg.eventCoverImageUrl ? (
-            <Image src={reg.eventCoverImageUrl} alt={`${reg.eventTitle ?? 'Event'} cover image`} width={80} height={80} className="w-full h-full object-cover" />
+            <Image src={reg.eventCoverImageUrl} alt={`${reg.eventTitle ?? 'Event'} cover image`} width={112} height={63} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <Calendar className="w-6 h-6 text-gray-300" />

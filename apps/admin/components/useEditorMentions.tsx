@@ -4,8 +4,8 @@ import { useCallback, useRef, useState, type RefObject } from 'react';
 import MentionPopup from './MentionPopup';
 
 /**
- * @-tags in the article editor: type "@" and a name to tag a startup or AI tool from the directory. The tag is a link
- * to its public page (/startups/<slug> or /tools/<slug>). Used by the new and edit article pages.
+ * @-tags in the article editor: type "@" and a name to tag a startup, AI tool or founder. The tag is a link to its
+ * public page (/startups/<slug>, /tools/<slug> or /founders/<handle>). Used by the new and edit article pages.
  */
 
 type Mention = { type: string; id: string; name: string; slug: string };
@@ -14,7 +14,7 @@ type Mention = { type: string; id: string; name: string; slug: string };
 const MENTION_RE = /(^|\s)@([^@\n]{0,40})$/;
 
 export const mentionHref = (m: Pick<Mention, 'type' | 'slug'>) =>
-  m.type === 'tool' ? `/tools/${encodeURIComponent(m.slug)}` : `/startups/${encodeURIComponent(m.slug)}`;
+  m.type === 'tool' ? `/tools/${encodeURIComponent(m.slug)}` : m.type === 'founder' ? `/founders/${encodeURIComponent(m.slug)}` : `/startups/${encodeURIComponent(m.slug)}`;
 
 export function useEditorMentions(editorRef: RefObject<HTMLDivElement | null>, wrapRef: RefObject<HTMLDivElement | null>, onChange?: () => void) {
   const [open, setOpen] = useState(false);

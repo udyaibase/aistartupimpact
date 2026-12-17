@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { useState, useEffect } from 'react';
 import { Heart, MessageCircle, Check, ChevronDown, ChevronUp, Send, Loader2 } from 'lucide-react';
 import { useUser } from './UserProvider';
@@ -157,10 +158,10 @@ export default function ArticleActions({ slug, initialLikes, title }: Props) {
               {comments.map(c => (
                 <div key={c.id} className="flex gap-3">
                   {c.avatar ? (
-                    <img src={c.avatar} alt={c.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                    <img src={c.avatar} referrerPolicy="no-referrer" alt={c.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
                   ) : (
                     <div className="w-8 h-8 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold font-sora text-sm shrink-0">
-                      {c.name.charAt(0).toUpperCase()}
+                      <PersonMark />
                     </div>
                   )}
                   <div className="min-w-0 flex-1 bg-gray-50 dark:bg-gray-800/50 rounded-[14px] px-3.5 py-3">
@@ -189,10 +190,10 @@ export default function ArticleActions({ slug, initialLikes, title }: Props) {
               <div className="flex gap-3">
                 <div className="shrink-0">
                   {user.avatar ? (
-                    <img src={user.avatar} alt={user.name} className="w-8 h-8 rounded-full object-cover" />
+                    <img src={user.avatar} referrerPolicy="no-referrer" alt={user.name} className="w-8 h-8 rounded-full object-cover" />
                   ) : (
                     <div className="w-8 h-8 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold font-sora text-sm">
-                      {user.name.charAt(0).toUpperCase()}
+                      <PersonMark />
                     </div>
                   )}
                 </div>

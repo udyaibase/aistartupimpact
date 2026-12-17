@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Mail } from 'lucide-react';
 import CodeInput from '@/components/ui/CodeInput';
@@ -106,7 +107,7 @@ export default function TeamCodeSignIn({ onRequires2FA }: { onRequires2FA?: (cha
               {c.logoUrl
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={c.logoUrl} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
-                : <span className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-sm font-bold text-gray-600 shrink-0" aria-hidden>{c.companyName.charAt(0)}</span>}
+                : <span className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-sm font-bold text-gray-600 shrink-0" aria-hidden><CompanyMark /></span>}
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-gray-900 dark:text-white truncate">{c.companyName}</span>
                 <span className="block text-xs text-gray-500">{c.role}{c.invited ? ' · invitation, accepted when you continue' : ''}</span>

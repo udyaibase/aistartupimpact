@@ -346,9 +346,13 @@ export function buildArticleMetadata(article: Omit<ArticleSeoFields, 'title'> & 
   const path = articlePath(article.type, article.slug);
   const canonical = `${d}${path}`;
   const description = article.excerpt || '';
+  // No cover: news and stories have their own share card (opengraph-image.tsx next to the page: title, summary
+  // and author), which Next adds by itself when no image is named here. Opinions have no card, so they keep the
+  // site picture.
+  const hasCard = article.type !== 'OPINION';
   const images = article.coverImage
     ? [{ url: article.coverImage, width: 1200, height: 630, alt: article.title }]
-    : [{ url: `${d}/og-image.webp`, width: 2250, height: 1181 }];
+    : hasCard ? undefined : [{ url: `${d}/og-image.webp`, width: 2250, height: 1181 }];
 
   return withArticleSeo({
     title: article.title,
@@ -362,7 +366,7 @@ export function buildArticleMetadata(article: Omit<ArticleSeoFields, 'title'> & 
       url: canonical,
       siteName,
       locale: 'en_IN',
-      images,
+      ...(images ? { images } : {}),
       ...(article.publishedAt
         ? { publishedTime: new Date(article.publishedAt).toISOString() }
         : {}),
@@ -372,7 +376,7 @@ export function buildArticleMetadata(article: Omit<ArticleSeoFields, 'title'> & 
       card: 'summary_large_image',
       title: article.title,
       description,
-      images: images.map((i) => i.url),
+      ...(images ? { images: images.map((i) => i.url) } : {}),
       creator: twitterHandle,
       site: twitterHandle,
     },

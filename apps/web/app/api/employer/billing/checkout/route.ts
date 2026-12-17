@@ -1,5 +1,5 @@
 import { ensureCatalog } from '@/lib/catalog/server';
-import { holdDiscount, quoteDiscount, type Quote } from '@/lib/offers/discount';
+import { earlierCheckout, holdDiscount, quoteDiscount, type Quote } from '@/lib/offers/discount';
 import { withGst } from '@/lib/billing/razorpay';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@udyaibase/database';
@@ -52,6 +52,22 @@ export async function POST(request: NextRequest) {
     quote = q;
     price = withGst(q.finalPaise);
   }
+  const reply = (orderId: string) => NextResponse.json({
+    keyId, orderId, amount: price.total, currency: 'INR',
+    name: 'Udyaibase', description: `${PLANS[plan].name} plan · ${cycle === 'ANNUAL' ? `1 year${founding ? ' · founding price' : ''}` : '30 days'}${quote ? ` · code ${quote.code}` : ''}`,
+    ...(quote ? { discount: { code: quote.code, label: quote.label, discountPaise: quote.discountPaise } } : {}),
+    prefill: { email: session.email, name: session.memberName ?? employer.companyName },
+  });
+  if (quote) {
+    // One code, one open checkout: the same purchase gets its earlier order back, a different one is refused the code.
+    const earlier = await earlierCheckout(quote, purchase, price.total);
+    if (earlier.kind === 'blocked') return NextResponse.json({ error: earlier.error, code: 'CODE_REJECTED' }, { status: 409 });
+    if (earlier.kind === 'reuse') {
+      const held = await holdDiscount(quote, purchase, earlier.orderId);
+      if (!held.ok) return NextResponse.json({ error: held.error, code: 'CODE_REJECTED' }, { status: 409 });
+      return reply(earlier.orderId);
+    }
+  }
   try {
     const Razorpay = (await import('razorpay')).default;
     const rzp = new Razorpay({ key_id: keyId, key_secret: keySecret });
@@ -72,12 +88,7 @@ export async function POST(request: NextRequest) {
         razorpayOrderId: order.id, paidByEmail: session.email,
       },
     });
-    return NextResponse.json({
-      keyId, orderId: order.id, amount: price.total, currency: 'INR',
-      name: 'Udyaibase', description: `${PLANS[plan].name} plan · ${cycle === 'ANNUAL' ? `1 year${founding ? ' · founding price' : ''}` : '30 days'}${quote ? ` · code ${quote.code}` : ''}`,
-      ...(quote ? { discount: { code: quote.code, label: quote.label, discountPaise: quote.discountPaise } } : {}),
-      prefill: { email: session.email, name: session.memberName ?? employer.companyName },
-    });
+    return reply(order.id);
   } catch (err) {
     console.error('[billing checkout]', err instanceof Error ? err.message : err);
     return NextResponse.json({ error: 'Couldn’t start the payment. Try again.' }, { status: 502 });

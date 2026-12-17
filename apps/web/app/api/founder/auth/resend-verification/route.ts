@@ -41,9 +41,10 @@ export async function POST(request: NextRequest) {
     
     // Check if already verified
     if (user.emailVerified) {
+      // The same answer as for an address with no account: this page must not tell a stranger who has one.
       return NextResponse.json({
         success: true,
-        message: 'This email is already verified. You can login now.'
+        message: 'If an account exists with this email, a verification link has been sent.'
       });
     }
     
@@ -62,16 +63,13 @@ export async function POST(request: NextRequest) {
     try {
       await sendVerificationEmail(user.email, user.name, verifyToken);
     } catch (emailError) {
+      // Logged, not shown: an error here would also reveal that the account exists.
       console.error('Failed to resend verification email:', emailError);
-      return NextResponse.json(
-        { error: 'Failed to send verification email. Please try again later.' },
-        { status: 500 }
-      );
     }
     
     return NextResponse.json({
       success: true,
-      message: 'Verification email sent! Please check your inbox.'
+      message: 'If an account exists with this email, a verification link has been sent.'
     });
     
   } catch (error: any) {

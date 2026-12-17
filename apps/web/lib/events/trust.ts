@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { wakeJobs } from '@/lib/ops/job-rest';
 import { prisma } from '@udyaibase/database';
 import { isPlatformOrganizer } from '@/lib/events/plans';
 import { featuredUntilFor } from '@/lib/events/billing';
@@ -76,6 +77,7 @@ export async function finishPublishedEvent(eventId: string) {
   const until = await featuredUntilFor(ev.organizerId, ev.endAt);
   if (until && (!ev.featuredUntil || ev.featuredUntil < until)) await prisma.event.update({ where: { id: ev.id }, data: { featuredUntil: until } });
   await applyFirstEventBoost(ev.organizerId, ev.id).catch((e) => console.error('[free boost]', e));
+  await wakeJobs('event-follow-ups'); // a newly live event may end before the resting job looks again
   refreshSections(['events', 'home']);
   return true;
 }

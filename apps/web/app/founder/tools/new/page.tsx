@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import ToolForm from '@/components/founder/ToolForm';
 import { founderAtToolLimit } from '@/lib/founder/limits';
 
-export const metadata = { title: 'List your AI tool' };
+export const metadata = { title: 'Add your AI tool' };
 
 export default async function NewToolPage() {
   const session = await requireFounderAuth();
@@ -14,7 +14,7 @@ export default async function NewToolPage() {
       {/* Header */}
       <div>
         <h1 className="portal-title">
-          List your AI tool
+          Add your AI tool
         </h1>
         <p className="portal-subtitle">
           Share your AI tool with the community. Our team will review your submission within 2-3 business days.
@@ -22,7 +22,7 @@ export default async function NewToolPage() {
       </div>
 
       {/* Form */}
-      <ToolForm />
+      <ToolForm draftOwner={session.userId} />
     </div>
   );
 }

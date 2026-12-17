@@ -1,12 +1,13 @@
 'use server';
 
 import { onStartupVerified } from '@/lib/offers/claim';
+import { watchForProbe } from '@/lib/security/probe-watch';
 import { requireFounderAuth } from '@/lib/founder-auth';
 import { sendAdminReviewAlert, sendSubmissionReceivedEmail } from '@/lib/founder-email';
 import { prisma, readListingFields, saveListingEdit } from '@udyaibase/database';
 import { revalidatePath } from 'next/cache';
 import { validateInput } from '@/lib/validation';
-import { founderMustHaveError } from '@udyaibase/utils/tool-required';
+import { founderMustHaveError, withHttps } from '@udyaibase/utils/tool-required';
 import { aiUseProblem } from '@udyaibase/utils/startup-review';
 import { after } from 'next/server';
 import { runStartupAiCheck } from '@/lib/startups/ai-check';
@@ -15,7 +16,7 @@ import { runStartupAiCheck } from '@/lib/startups/ai-check';
 function later(work: () => Promise<unknown>) {
   try { after(work); } catch { void work().catch(() => {}); }
 }
-import { startupSubmissionSchema, overFormLimit, STARTUP_TAGLINE_MAX } from '@/lib/founder/listing-validation';
+import { startupSubmissionSchema, overFormLimit, ownLogoProblem, STARTUP_TAGLINE_MAX } from '@/lib/founder/listing-validation';
 import { listingFieldLabel } from '@udyaibase/utils';
 import { listingAccess } from '@/lib/founder/listing-access';
 import { refreshPublicListing } from '@/lib/founder/refresh-listing';
@@ -23,9 +24,12 @@ import { logFounderActivity } from '@/lib/founder/activity';
 import { founderAtStartupLimit, STARTUP_LIMIT_MESSAGE } from '@/lib/founder/limits';
 import { checkLocation } from '@/lib/locations';
 import { emailVerificationDomain, listingDomainKey } from '@/lib/startups/listing-domain';
+import { NAME_LOOKUP_MAX_RESULTS, NAME_LOOKUP_MIN, nameKey, type NameMatch } from '@/lib/startups/name-lookup';
+import { apiRateLimit, checkRateLimit } from '@/lib/rate-limit';
 import { contactEmailConfirmed, isPlausibleEmail, normalizeEmail } from '@/lib/startups/contact-email';
 import { emailMatchesDomain } from '@/lib/jobs/trust';
 import { markStartupVerified } from '@/lib/startups/ownership';
+import { gateProofFor } from '@/lib/founder/access-gate';
 
 interface StartupSubmission {
   /** Private contact email (admin and platform emails only) and the proof the founder confirmed it. */
@@ -110,6 +114,38 @@ export async function checkStartupDomainAction(websiteUrl: string): Promise<Doma
   return { status: 'listed', id: found.id, name: found.name, slug: found.slug, verified: found.isVerified, dnsTakeover: found.isVerified && found.verificationMethod === 'EMAIL' };
 }
 
+/**
+ * Step 1 of the add-startup flow, before the website: is a startup with this name already on Udyaibase?
+ * Only startups that are already public (approved) are returned, with only what their public page shows, so the
+ * lookup reveals nothing a visitor couldn't see. A match is a hint, not a block: two companies can share a name,
+ * and the website check that follows is what decides a duplicate.
+ */
+export async function lookUpStartupNameAction(name: string): Promise<NameMatch[]> {
+  const session = await requireFounderAuth();
+  const key = nameKey(String(name ?? '').slice(0, 200));
+  if (key.length < NAME_LOOKUP_MIN) return [];
+  // Typed lookups, one founder: generous, but not a way to page through the directory.
+  const { success } = await checkRateLimit(apiRateLimit, `startup-name-lookup:${session.userId}`);
+  if (!success) return [];
+  // `key` is only a-z and 0-9, so it is safe inside the LIKE pattern.
+  const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; city: string | null; websiteUrl: string | null; isVerified: boolean; ownerId: string | null; k: string }[]>`
+    SELECT id, name, slug, "headquartersCity" AS city, "websiteUrl", "isVerified", "ownerId",
+           regexp_replace(lower(name), '[^a-z0-9]+', '', 'g') AS k
+    FROM "Startup"
+    WHERE "isApproved" = true AND "deletedAt" IS NULL
+      AND regexp_replace(lower(name), '[^a-z0-9]+', '', 'g') LIKE ${'%' + key + '%'}
+    ORDER BY length(name) ASC
+    LIMIT 25
+  `;
+  return rows
+    .map((r) => ({
+      id: r.id, name: r.name, slug: r.slug, city: r.city, domain: listingDomainKey(r.websiteUrl),
+      verified: r.isVerified, mine: r.ownerId === session.userId, exact: nameKey(r.name) === key,
+    }))
+    .sort((a, b) => Number(b.exact) - Number(a.exact))
+    .slice(0, NAME_LOOKUP_MAX_RESULTS);
+}
+
 export type SubmitResult =
   | { success: true; startupId: string; slug: string; name: string; verified: boolean; workEmailHint: string | null; repeated?: boolean }
   | { success: false; error: string; duplicate?: { id: string; name: string; slug: string; verified: boolean; dnsTakeover: boolean } };
@@ -117,7 +153,7 @@ export type SubmitResult =
 /** A repeat of the same submit (double tap, retry on a slow network) within this window returns the first result. */
 const REPEAT_WINDOW_MS = 15 * 60 * 1000;
 
-export async function submitStartupAction(data: StartupSubmission): Promise<SubmitResult> {
+export async function submitStartupAction(data: StartupSubmission, timing?: { seconds?: number }): Promise<SubmitResult> {
   try {
     const session = await requireFounderAuth();
     if (await founderAtStartupLimit(session.userId)) return { success: false, error: STARTUP_LIMIT_MESSAGE };
@@ -125,12 +161,16 @@ export async function submitStartupAction(data: StartupSubmission): Promise<Subm
     if (!checked.success) return { success: false, error: checked.error };
     data = checked.data as unknown as StartupSubmission;
     // Every startup lists its LinkedIn page and its headquarters.
+    // A LinkedIn link typed without https:// is completed, on the server too (the form does the same).
+    if (data.linkedinUrl) data.linkedinUrl = withHttps(data.linkedinUrl);
     const mustHave = founderMustHaveError({ linkedinUrl: data.linkedinUrl, headquarters: data.headquartersCity });
     if (mustHave) return { success: false, error: mustHave };
     // Udyaibase lists AI companies: every new submission says how its product uses AI, for the reviewer.
     const aiProblem = aiUseProblem(data.aiUseCase);
     if (aiProblem) return { success: false, error: aiProblem };
-    const taglineProblem = overFormLimit('Tagline', data.tagline, STARTUP_TAGLINE_MAX);
+    // The alarm only: the submission still goes to the review queue like any other, and the team is told.
+    watchForProbe({ who: session.email, where: 'a startup submission', texts: [data.name, data.tagline, data.description, data.websiteUrl, data.linkedinUrl, data.twitterUrl, data.aiUseCase] });
+    const taglineProblem = overFormLimit('Tagline', data.tagline, STARTUP_TAGLINE_MAX) ?? ownLogoProblem(data.logoUrl);
     if (taglineProblem) return { success: false, error: taglineProblem };
     // Headquarters only from the standard city list.
     if (data.headquartersCity) {
@@ -290,17 +330,10 @@ export async function submitStartupAction(data: StartupSubmission): Promise<Subm
       }
     }
 
-    // Auto-calculate and store impact score
+    // Work out and store the impact score from what was just saved.
     if (startupId) {
-      const totalFundingUsdCents = (data.fundingRounds || []).reduce((sum, r) => sum + (r.amountUsd || 0), 0);
-      const { calculateImpactScore } = await import('@/lib/impact-score');
-      const { total: impactScore } = calculateImpactScore({
-        totalFundingUsdCents,
-        employeeCount: data.employeeCount ?? null,
-        stage: data.stage,
-        foundedYear: data.foundedYear ?? null,
-      });
-      await prisma.$executeRaw`UPDATE "Startup" SET "impactScore" = ${impactScore} WHERE id = ${startupId}`;
+      const { refreshImpactScores } = await import('@udyaibase/database/impact-score');
+      await refreshImpactScores([startupId]);
     }
 
     // Confirm to the founder and alert the review team (fire-and-forget)
@@ -313,7 +346,10 @@ export async function submitStartupAction(data: StartupSubmission): Promise<Subm
       sendAdminReviewAlert({ entityType: 'startup', entityName: data.name, founderEmail: founderInfo[0].email, reason: 'new' });
     }
 
-    await logFounderActivity(session.userId, 'startup_submitted', { metadata: { name: data.name } });
+    // Time from opening the form to submitting it, as the browser measured it: for knowing whether the form is
+    // getting quicker. Bounded, because it is a number the browser sends.
+    const formSeconds = Number.isFinite(timing?.seconds) ? Math.min(Math.max(Math.round(Number(timing?.seconds)), 0), 86_400) : null;
+    await logFounderActivity(session.userId, 'startup_submitted', { metadata: { name: data.name, ...(formSeconds !== null ? { formSeconds } : {}) } });
 
     // The automatic first look for the reviewer runs once the founder has their answer, so it never slows the submit.
     later(() => runStartupAiCheck(startupId));
@@ -321,8 +357,12 @@ export async function submitStartupAction(data: StartupSubmission): Promise<Subm
     // A contact email on the website's own domain proves control of it (same check as the work-email method).
     const companyDomain = emailVerificationDomain(data.websiteUrl);
     let verified = false;
-    if (companyDomain && emailMatchesDomain(contactEmail, companyDomain)) {
-      await markStartupVerified(prisma, startupId, companyDomain, session.userId, { method: 'EMAIL', email: contactEmail });
+    // So does the work-email code the founder entered at the portal's access gate, when it was for this same domain
+    // and recent: asking for a second code to the same mailbox minutes later proves nothing new.
+    const gateEmail = companyDomain && !emailMatchesDomain(contactEmail, companyDomain) ? await gateProofFor(session.userId, companyDomain) : null;
+    const proofEmail = companyDomain && emailMatchesDomain(contactEmail, companyDomain) ? contactEmail : gateEmail;
+    if (companyDomain && proofEmail) {
+      await markStartupVerified(prisma, startupId, companyDomain, session.userId, { method: 'EMAIL', email: proofEmail });
       await refreshPublicListing('startup', startupId);
       await logFounderActivity(session.userId, 'startup_claim_verified', { metadata: { startupId, method: 'email' } });
       await onStartupVerified(startupId, session.userId); // a running verified-founder offer
@@ -356,6 +396,8 @@ export async function updateStartupAction(id: string, data: StartupSubmission) {
     if (!checked.success) return { success: false, error: checked.error };
     data = checked.data as unknown as StartupSubmission;
     // Every startup lists its LinkedIn page and its headquarters.
+    // A LinkedIn link typed without https:// is completed, on the server too (the form does the same).
+    if (data.linkedinUrl) data.linkedinUrl = withHttps(data.linkedinUrl);
     const mustHave = founderMustHaveError({ linkedinUrl: data.linkedinUrl, headquarters: data.headquartersCity });
     if (mustHave) return { success: false, error: mustHave };
     // Headquarters only from the standard city list.
@@ -372,7 +414,7 @@ export async function updateStartupAction(id: string, data: StartupSubmission) {
     }
 
     // The form's limit applies to what the founder changes; a longer tagline already on the listing may stay.
-    const stored = await prisma.startup.findUnique({ where: { id }, select: { tagline: true, isApproved: true, aiUseCase: true } });
+    const stored = await prisma.startup.findUnique({ where: { id }, select: { tagline: true, isApproved: true, aiUseCase: true, logoUrl: true } });
     // A startup still going through review must say how it uses AI. One that is already live may add it any time.
     const aiAnswer = typeof data.aiUseCase === 'string' ? data.aiUseCase.trim() : '';
     if (!stored?.isApproved || aiAnswer) {
@@ -382,7 +424,7 @@ export async function updateStartupAction(id: string, data: StartupSubmission) {
     if (aiAnswer && aiAnswer !== (stored?.aiUseCase ?? '')) {
       await prisma.startup.update({ where: { id }, data: { aiUseCase: aiAnswer }, select: { id: true } });
     }
-    const taglineProblem = overFormLimit('Tagline', data.tagline, STARTUP_TAGLINE_MAX, stored?.tagline ?? null);
+    const taglineProblem = overFormLimit('Tagline', data.tagline, STARTUP_TAGLINE_MAX, stored?.tagline ?? null) ?? ownLogoProblem(data.logoUrl, stored?.logoUrl ?? '');
     if (taglineProblem) return { success: false, error: taglineProblem };
 
     // Private contact email: not part of the public listing, so it saves straight away, once confirmed.
@@ -421,19 +463,10 @@ export async function updateStartupAction(id: string, data: StartupSubmission) {
     }, { type: 'FOUNDER', id: session.userId, label: session.name });
     if (!result) return { success: false, error: 'Startup not found or you do not have permission to edit it' };
 
-    // The impact score follows what's live.
-    if (result.published.some((f) => ['fundingRounds', 'employeeCount', 'stage', 'foundedYear'].includes(f))) {
-      const live = await readListingFields('startup', id);
-      if (live) {
-        const { calculateImpactScore } = await import('@/lib/impact-score');
-        const { total: impactScore } = calculateImpactScore({
-          totalFundingUsdCents: ((live.fundingRounds as { amountUsd: number | null }[]) ?? []).reduce((sum, r) => sum + (r.amountUsd || 0), 0),
-          employeeCount: (live.employeeCount as number | null) ?? null,
-          stage: live.stage as string,
-          foundedYear: (live.foundedYear as number | null) ?? null,
-        });
-        await prisma.$executeRaw`UPDATE "Startup" SET "impactScore" = ${impactScore} WHERE id = ${id}`;
-      }
+    // The impact score follows what's live (funding, team, stage, and how complete the profile is).
+    if (result.published.length) {
+      const { refreshImpactScores } = await import('@udyaibase/database/impact-score');
+      await refreshImpactScores([id]);
     }
 
     // On the owner's log whoever did it, and on the teammate's too.

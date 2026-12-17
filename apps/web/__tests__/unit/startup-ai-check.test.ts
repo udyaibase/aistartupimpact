@@ -3,6 +3,8 @@ import { aiCheckMessages, parseAiCheck, aiCheckHasText, AI_CHECK_SCHEMA } from '
 
 const db = vi.hoisted(() => ({ startup: { findUnique: vi.fn(), update: vi.fn() } }));
 const openaiChat = vi.hoisted(() => vi.fn());
+// Saving a label wakes the fast approval job through Redis; not part of what these tests cover.
+vi.mock('@/lib/ops/job-rest', () => ({ wakeJobs: vi.fn(async () => {}) }));
 vi.mock('@udyaibase/database', () => ({ prisma: db }));
 vi.mock('@/lib/ops/ai', () => ({ openaiChat: (...a: unknown[]) => openaiChat(...a), modelOptions: () => ({ temperature: 0 }) }));
 

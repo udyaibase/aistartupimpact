@@ -337,7 +337,7 @@ export default async function IndiaAIPage() {
         {/* ============================================
             SECTION 2: INTERACTIVE INDIA AI MAP
             ============================================ */}
-        <section aria-label="Interactive India AI ecosystem map" className="mb-8 sm:mb-12 lg:mb-16">
+        <section id="map" aria-label="Interactive India AI ecosystem map" className="scroll-mt-24 mb-8 sm:mb-12 lg:mb-16">
           {/* The page title above already introduces the map; this heading keeps the outline for screen readers. */}
           <h2 className="sr-only">Live India AI ecosystem map</h2>
 

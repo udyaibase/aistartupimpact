@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { IN_PIPELINE } from '@/lib/employer/stages';
 import { prisma } from '@udyaibase/database';
 import { sendEmail } from '@/lib/email/send';
+import { JOB_BUDGET_MS, deadlineIn, inGroups } from '@/lib/email/bulk';
 import { button, esc, shell } from '@/lib/jobs/apply-emails';
 import { isRealInbox } from '@/lib/employer/owners';
 import { employerContext, loadTopTen } from '@/lib/employer/applications';
@@ -158,29 +159,23 @@ export async function reportRecipients(employerId: string): Promise<{ email: str
 /**
  * Sends this week's reports. Each workspace is claimed first (weeklyReportSentAt), so two overlapping runs or a
  * retry never send a second report the same week. `onlyEmployerId` scopes it for tests.
+ *
+ * Workspaces are taken 100 at a time, five built at once, until none are left or the time limit is near. The job is
+ * scheduled several times that morning; a later run carries on with the workspaces not yet claimed.
  */
-export async function runWeeklyReports(now = new Date(), opts: { onlyEmployerId?: string; limit?: number } = {}) {
+export async function runWeeklyReports(now = new Date(), opts: { onlyEmployerId?: string; limit?: number; budgetMs?: number } = {}) {
   const cutoff = new Date(now.getTime() - MIN_GAP_DAYS * DAY);
-  const employers = await prisma.jobBoardEmployer.findMany({
-    where: {
-      ...(opts.onlyEmployerId ? { id: opts.onlyEmployerId } : {}),
-      isActive: true, deletedAt: null, deactivatedAt: null, passwordHash: { not: '' },
-      OR: [{ weeklyReportSentAt: null }, { weeklyReportSentAt: { lt: cutoff } }],
-      Listings: { some: { deletedAt: null, publishedAt: { not: null } } },
-    },
-    select: { id: true },
-    take: opts.limit ?? 300,
-  });
-  let sent = 0, skipped = 0, failed = 0;
-  for (const { id } of employers) {
-    const claimed = await prisma.jobBoardEmployer.updateMany({
-      where: { id, OR: [{ weeklyReportSentAt: null }, { weeklyReportSentAt: { lt: cutoff } }] },
-      data: { weeklyReportSentAt: now },
-    });
-    if (!claimed.count) { skipped++; continue; }
+  const notSentYet = { OR: [{ weeklyReportSentAt: null }, { weeklyReportSentAt: { lt: cutoff } }] };
+  const overTime = deadlineIn(opts.budgetMs ?? JOB_BUDGET_MS);
+  const page = Math.min(100, opts.limit ?? 100);
+  let workspaces = 0, sent = 0, skipped = 0, failed = 0, done = true;
+
+  const one = async ({ id }: { id: string }) => {
+    const claimed = await prisma.jobBoardEmployer.updateMany({ where: { id, ...notSentYet }, data: { weeklyReportSentAt: now } });
+    if (!claimed.count) { skipped++; return; }
     try {
       const report = await buildWeeklyReport(id, now);
-      if (reportIsEmpty(report)) { skipped++; continue; }
+      if (reportIsEmpty(report)) { skipped++; return; }
       for (const r of await reportRecipients(id)) {
         const { subject, html } = weeklyReportEmail(report, reportUnsubscribePage(r.recipient));
         const res = await sendEmail({
@@ -193,6 +188,25 @@ export async function runWeeklyReports(now = new Date(), opts: { onlyEmployerId?
       failed++;
       console.error('[weekly-report]', id, err instanceof Error ? err.message : err);
     }
+  };
+
+  // Claimed workspaces no longer match, so each read returns the next ones. The round cap is only a safety stop.
+  for (let round = 0; round < 10_000; round++) {
+    if (overTime() || (opts.limit && workspaces >= opts.limit)) { done = false; break; }
+    const employers = await prisma.jobBoardEmployer.findMany({
+      where: {
+        ...(opts.onlyEmployerId ? { id: opts.onlyEmployerId } : {}),
+        isActive: true, deletedAt: null, deactivatedAt: null, passwordHash: { not: '' },
+        ...notSentYet,
+        Listings: { some: { deletedAt: null, publishedAt: { not: null } } },
+      },
+      select: { id: true },
+      take: page,
+    });
+    if (!employers?.length) break;
+    workspaces += employers.length;
+    await inGroups(employers, 5, one);
+    if (employers.length < page) break;
   }
-  return { workspaces: employers.length, sent, skipped, failed };
+  return { workspaces, sent, skipped, failed, done };
 }

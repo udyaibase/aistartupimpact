@@ -1,3 +1,4 @@
+import { SIGNED_IN_HINT, signedInHintOptions } from '@/lib/auth/signed-in-hint';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { logWebUserActivity } from '@/lib/user-activity';
 import { siteOnboarding } from '@/lib/auth/site-onboarding';
@@ -102,6 +103,8 @@ export async function POST(request: NextRequest) {
       user: { id: user.id, email: user.email, name: user.name, avatar: user.avatar, slug: user.slug },
     });
 
+    response.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
+
     response.cookies.set('user-token', jwtToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -170,6 +173,8 @@ async function verifyOrganizerAndCreateSession(userId: string, token: string, is
     success: true,
     user: { id: webUser.id, email: webUser.email, name: webUser.name },
   });
+
+  response.cookies.set(SIGNED_IN_HINT, '1', signedInHintOptions);
 
   response.cookies.set('user-token', jwtToken, {
     httpOnly: true,

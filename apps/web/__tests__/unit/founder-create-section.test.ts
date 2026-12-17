@@ -71,7 +71,7 @@ describe('where milestones and updates are shown', () => {
     const page = src('app/(public)/startups/[slug]/page.tsx');
     expect(page).toContain("type IN ('STORY', 'FOUNDER_STORY')");
     expect(page).toContain("type NOT IN ('STORY', 'FOUNDER_STORY', 'STARTUP_UPDATE')");
-    expect(page).toContain('>Founder Stories</h4>');
+    expect(page).toMatch(/Founder Stories<\/h4>/);
   });
   it('the profile shows milestones in the side column', () => {
     const page = src('app/(public)/startups/[slug]/page.tsx');

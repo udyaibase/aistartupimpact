@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { canOpen, OWNER_ACCESS, type NavAccess } from "@/lib/organizer-auth/nav";
-import { CreditCard, LayoutDashboard, CalendarDays, Users, BarChart3, Settings, QrCode, Send, CodeXml, HelpCircle, MoreHorizontal, X, Building2, UserCog, Plus, History, Repeat, IdCard } from "lucide-react";
+import { CreditCard, LayoutDashboard, CalendarDays, Users, BarChart3, Settings, QrCode, Send, CodeXml, HelpCircle, MoreHorizontal, X, Building2, UserCog, Plus, History, Repeat, IdCard, MessageSquarePlus } from "lucide-react";
 
 const TABS = [
   { href: "/organizer", icon: LayoutDashboard, label: "Home", exact: true },
@@ -25,6 +25,7 @@ const MORE = [
   { href: "/organizer/settings", icon: Settings, label: "Settings", desc: "Account, notifications, security" },
   { href: "/organizer/activity", icon: History, label: "Activity log", desc: "Sign-ins and changes, with who made them" },
   { href: "/organizer/support", icon: HelpCircle, label: "Help & support", desc: "Guides and contact" },
+  { href: "/organizer/feedback", icon: MessageSquarePlus, label: "Feedback", desc: "Ideas and feature requests" },
 ];
 
 export default function OrganizerMobileNav({ access = OWNER_ACCESS }: { access?: NavAccess }) {

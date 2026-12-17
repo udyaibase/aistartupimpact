@@ -1,9 +1,10 @@
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import SponsoredTag from '@/components/article/SponsoredTag';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PenLine } from 'lucide-react';
 import StoryCover from './StoryCover';
-import { formatStoryDate, initials, isFounderWritten, storyTopic } from './storyMeta';
+import { formatStoryDate, isFounderWritten, storyTopic } from './storyMeta';
 
 export interface StoryCardData {
   slug: string;
@@ -38,7 +39,7 @@ export function Byline({ story, size = 'sm' }: { story: StoryCardData; size?: 's
       {name && (
         <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-600 dark:text-gray-300"
           style={{ width: px, height: px }} aria-hidden>
-          {avatar ? <Image src={avatar} alt="" width={px} height={px} sizes={`${px}px`} className="h-full w-full object-cover" /> : initials(name)}
+          {avatar ? <Image src={avatar} alt="" width={px} height={px} sizes={`${px}px`} className="h-full w-full object-cover" /> : <PersonMark />}
         </span>
       )}
       <span className="min-w-0 truncate">

@@ -4,6 +4,8 @@ import { notFound, redirect } from 'next/navigation';
 import StartupForm from '@/components/founder/StartupForm';
 import OwnershipTransferCard from '@/components/founder/OwnershipTransferCard';
 import { getPendingTransferAction } from '@/app/founder/startups/transfer-actions';
+import CofoundersCard from '@/components/founder/CofoundersCard';
+import { getCofoundersAction } from '@/app/founder/startups/cofounder-actions';
 import SlugEditor from '@/components/shared/SlugEditor';
 import { sql } from '@/lib/db';
 import Link from 'next/link';
@@ -63,6 +65,7 @@ export default async function EditStartupPage(props: PageProps) {
   const isOwner = role === 'OWNER';
   const pendingEdits = await pendingEditsFor('startup', startup.id);
   const pendingTransfer = isOwner ? await getPendingTransferAction(startup.id) : null;
+  const cofounders = isOwner ? await getCofoundersAction(startup.id) : null;
 
   // Fetch funding rounds
   const fundingRounds = await sql`
@@ -106,6 +109,8 @@ export default async function EditStartupPage(props: PageProps) {
     status: startup.status || 'ACTIVE',
     category: startup.category || '',
     businessType: startup.businessType || '',
+    // The answer given when the startup was added; without it the edit form showed this field empty.
+    aiUseCase: startup.aiUseCase || '',
   };
 
   return (
@@ -159,6 +164,8 @@ export default async function EditStartupPage(props: PageProps) {
         existingFaqs={faqs}
         existingFundingRounds={fundingRounds}
       />
+
+      {isOwner && cofounders && <CofoundersCard startupId={startup.id} startupName={startup.name} initial={cofounders} />}
 
       {isOwner && <OwnershipTransferCard startupId={startup.id} startupName={startup.name} pending={pendingTransfer} />}
 

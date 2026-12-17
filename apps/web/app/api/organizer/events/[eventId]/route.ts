@@ -21,6 +21,7 @@ import { syncEventMeeting } from "@/lib/integrations/meetings";
 import { isProvider } from "@/lib/integrations/providers";
 import { meetingProofValid } from "@/lib/integrations/meeting-proof";
 import { cleanEventInput } from "@/lib/events/event-input";
+import { wakeJobs } from "@/lib/ops/job-rest";
 
 class TierError extends Error {}
 
@@ -43,10 +44,12 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ ev
 
   const event = await prisma.event.findUnique({
     where: { id: params.eventId },
-    select: { organizerId: true, title: true, startAt: true, timezone: true, status: true },
+    select: { organizerId: true, title: true, startAt: true, timezone: true, status: true, deletedAt: true },
   });
   if (!event) return NextResponse.json({ success: false, error: "Event not found" }, { status: 404 });
   if (event.organizerId !== session.organizerId) return NextResponse.json({ success: false, error: "Not authorized" }, { status: 403 });
+  // Already deleted: nothing to do. Deleting again must not restart the restore window or email every attendee a second time.
+  if (event.deletedAt) return NextResponse.json({ success: true });
 
   await prisma.event.update({ where: { id: params.eventId }, data: { deletedAt: new Date() } });
   await logOrganizerActivity(session.organizerId, "event_deleted", { actor: organizerActor(session), request, metadata: { title: event.title ?? "" } });
@@ -100,6 +103,11 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ event
   }
   if (data.status !== undefined && !EVENT_STATUSES.includes(data.status)) {
     return NextResponse.json({ success: false, error: "Unknown event status." }, { status: 400 });
+  }
+  // An event that has never been live cannot be marked postponed, completed or cancelled: the public page shows
+  // those, so it would put an unreviewed event online without the review that publishing goes through.
+  if (data.status !== undefined && ["DRAFT", "PENDING_REVIEW"].includes(event.status) && ["POSTPONED", "COMPLETED", "CANCELLED"].includes(data.status)) {
+    return NextResponse.json({ success: false, error: "Publish the event first. A draft can be deleted instead." }, { status: 400 });
   }
   // Cancelling refunds every paid ticket and can't be undone, so it needs the same role as deleting.
   if (data.status === "CANCELLED" && event.status !== "CANCELLED" && !hasPermission(session.role, "events.delete")) {
@@ -166,6 +174,9 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ event
       data: {
         title: data.title || undefined,
         subtitle: data.subtitle !== undefined ? data.subtitle : undefined,
+        highlights: Array.isArray(data.highlights) ? data.highlights : undefined,
+        audience: Array.isArray(data.audience) ? data.audience : undefined,
+        faqs: Array.isArray(data.faqs) ? data.faqs : undefined,
         category: data.category || undefined,
         format: data.format || undefined,
         startAt: data.startAt ? new Date(data.startAt) : undefined,
@@ -336,6 +347,9 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ event
   // Lists and the homepage's upcoming events, plus this event's page.
   refreshSections(["events", "home"]);
   refreshPaths([`/events/${event.slug}`]);
+
+  // A new end time or status can make certificates or the follow-up due sooner than the resting job expects.
+  await wakeJobs("event-follow-ups");
 
   const cancelled = data.status === "CANCELLED" && event.status !== "CANCELLED";
   await logOrganizerActivity(session.organizerId, cancelled ? "event_cancelled" : goingLive ? "event_published" : "event_updated", {

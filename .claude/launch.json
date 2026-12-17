@@ -15,7 +15,7 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": [
         "-c",
-        "source \"$HOME/.nvm/nvm.sh\" && nvm use --silent default && NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA UPSTASH_REDIS_REST_URL= UPSTASH_REDIS_REST_TOKEN= npm run dev --workspace=apps/web"
+        "source \"$HOME/.nvm/nvm.sh\" && nvm use --silent default && ADMIN_DIGEST_EMAIL=review-alerts@udyaibase.test NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA UPSTASH_REDIS_REST_URL= UPSTASH_REDIS_REST_TOKEN= npm run dev --workspace=apps/web"
       ],
       "port": 3000
     },
@@ -27,6 +27,16 @@
         "source \"$HOME/.nvm/nvm.sh\" && nvm use --silent default && npm run dev --workspace=apps/admin"
       ],
       "port": 3001,
+      "autoPort": false
+    },
+    {
+      "name": "web-built",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "source \"$HOME/.nvm/nvm.sh\" && nvm use --silent default && cd apps/web && npx next start -p 3100"
+      ],
+      "port": 3100,
       "autoPort": false
     }
   ]

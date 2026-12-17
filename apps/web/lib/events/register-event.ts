@@ -86,7 +86,7 @@ export async function registerForEvent(
 
   // Paid tickets only through checkout: no free registration with a paid tier, or on an all-paid event.
   // Walk-ins are added by the host at the door (they may have paid there), so they're exempt.
-  const tiers = registrationSource === "WALK_IN" ? [] : await prisma.eventTicketTier.findMany({ where: { eventId }, select: { id: true, name: true, priceCents: true, saleStart: true, saleEnd: true } });
+  const tiers = registrationSource === "WALK_IN" ? [] : await prisma.eventTicketTier.findMany({ where: { eventId }, select: { id: true, name: true, priceCents: true, saleStart: true, saleEnd: true, quantity: true } });
   if (ticketTierId && registrationSource !== "WALK_IN") {
     const t = tiers.find((x) => x.id === ticketTierId);
     if (!t) throw new RegistrationError("Choose a valid ticket.", 400, "invalid_tier");
@@ -94,6 +94,11 @@ export async function registerForEvent(
     const nowTs = Date.now();
     if ((t.saleStart && t.saleStart.getTime() > nowTs) || (t.saleEnd && t.saleEnd.getTime() < nowTs)) {
       throw new RegistrationError(`${t.name} isn't available right now. Choose another ticket.`, 400, "invalid_tier", "ticketTierId");
+    }
+    // A free ticket type with a set quantity stops at that quantity (paid ones are counted at checkout).
+    if (t.quantity != null) {
+      const taken = await prisma.eventRegistration.count({ where: { ticketTierId: t.id, deletedAt: null, status: { in: ["CONFIRMED", "CHECKED_IN", "PENDING_APPROVAL"] } } });
+      if (taken >= t.quantity) throw new RegistrationError(`${t.name} is fully booked. Choose another ticket.`, 409, "invalid_tier", "ticketTierId");
     }
   } else if (tiers.length > 0 && tiers.every((x) => x.priceCents > 0)) {
     throw new RegistrationError("This event needs a paid ticket.", 402, "payment_required");
@@ -160,7 +165,10 @@ export async function registerForEvent(
         ${utmCampaign || null},
         (CASE
           WHEN e."approvalRequired" THEN 'PENDING_APPROVAL'
-          WHEN e."registrationCount" >= ${limit}::int THEN 'WAITLISTED'
+          WHEN e."registrationCount" + (
+            SELECT COUNT(*) FROM "EventRegistration" h
+            WHERE h."eventId" = e.id AND h.status = 'PENDING_PAYMENT' AND h."paymentExpiresAt" > NOW() AND h."deletedAt" IS NULL
+          ) >= ${limit}::int THEN 'WAITLISTED'
           ELSE 'CONFIRMED'
         END)::"RegistrationStatus",
         ${qrToken}, NOW()

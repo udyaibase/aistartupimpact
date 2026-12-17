@@ -1,4 +1,7 @@
 import { verifyUserToken } from '@/lib/user-session';
+import { watchForProbe } from '@/lib/security/probe-watch';
+import { cleanPersonName, personNameProblem } from '@/lib/security/person-name';
+import { SOCIAL_FIELDS, cleanSocialLink, isOwnMediaUrl, type SocialField } from '@/lib/security/profile-links';
 import { jwtSecret } from '@/lib/jwt-secret';
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
@@ -20,26 +23,56 @@ export async function PUT(request: NextRequest) {
     if (!ids) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const { userId, email } = ids;
 
-    const { name, bio, twitter, linkedin, instagram, facebook, github, avatar } = await request.json();
+    const body = await request.json();
+    const { bio, avatar } = body;
 
-    if (name && name.length < 2) {
-      return NextResponse.json({ error: 'Name must be at least 2 characters' }, { status: 400 });
+    // Social links: only an https address on the site it names (or a bare user name, which is turned into one).
+    const links = {} as Record<SocialField, string | null>;
+    const sent = {} as Record<SocialField, boolean>;
+    for (const field of SOCIAL_FIELDS) {
+      sent[field] = body[field] !== undefined;
+      const cleaned = cleanSocialLink(field, body[field]);
+      if (!cleaned.ok) {
+        watchForProbe({ who: email || userId, where: `a profile ${field} link`, texts: [typeof body[field] === 'string' ? body[field] : null] });
+        return NextResponse.json({ error: cleaned.error }, { status: 400 });
+      }
+      links[field] = cleaned.value;
+    }
+    // The picture: only one uploaded to our own storage, never an address on someone else's server.
+    if (avatar !== undefined && avatar !== null && avatar !== '' && !isOwnMediaUrl(avatar)) {
+      watchForProbe({ who: email || userId, where: 'a profile picture address', texts: [typeof avatar === 'string' ? avatar : null] });
+      return NextResponse.json({ error: 'Upload a picture from your device.' }, { status: 400 });
+    }
+    if (bio !== undefined && bio !== null && typeof bio !== 'string') {
+      return NextResponse.json({ error: 'Bio must be text' }, { status: 400 });
+    }
+
+    // The name is copied to the founder and organizer profiles below and used in emails: the one name rule applies.
+    let name: string | null = null;
+    if (body.name !== undefined && body.name !== null && body.name !== '') {
+      const nameProblem = personNameProblem(body.name);
+      if (nameProblem) {
+        watchForProbe({ who: email || userId, where: 'a profile name', texts: [typeof body.name === 'string' ? body.name : null] });
+        return NextResponse.json({ error: nameProblem }, { status: 400 });
+      }
+      name = cleanPersonName(body.name);
     }
     if (bio && bio.length > 500) {
       return NextResponse.json({ error: 'Bio must be less than 500 characters' }, { status: 400 });
     }
 
-    // Update WebUser
+    // Update WebUser. A field that was not sent keeps its value: saving only a new picture used to blank the
+    // bio and every link.
     await sql`
       UPDATE "WebUser"
       SET 
         name = COALESCE(${name || null}, name),
-        bio = ${bio !== undefined ? bio : null},
-        twitter = ${twitter !== undefined ? twitter : null},
-        linkedin = ${linkedin !== undefined ? linkedin : null},
-        instagram = ${instagram !== undefined ? instagram : null},
-        facebook = ${facebook !== undefined ? facebook : null},
-        github = ${github !== undefined ? github : null},
+        bio = CASE WHEN ${bio !== undefined} THEN ${bio ?? null} ELSE bio END,
+        twitter = CASE WHEN ${sent.twitter} THEN ${links.twitter} ELSE twitter END,
+        linkedin = CASE WHEN ${sent.linkedin} THEN ${links.linkedin} ELSE linkedin END,
+        instagram = CASE WHEN ${sent.instagram} THEN ${links.instagram} ELSE instagram END,
+        facebook = CASE WHEN ${sent.facebook} THEN ${links.facebook} ELSE facebook END,
+        github = CASE WHEN ${sent.github} THEN ${links.github} ELSE github END,
         avatar = COALESCE(${avatar || null}, avatar)
       WHERE id = ${userId}
     `;

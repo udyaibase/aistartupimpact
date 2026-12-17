@@ -6,11 +6,12 @@ import { prisma, Prisma } from "@udyaibase/database";
 import { revalidatePath } from "next/cache";
 import { logAuditEvent, canDelete } from '@/lib/audit-log';
 import { refreshPublic, type PublicSection } from '@/lib/refresh-public';
+import { wakeWebJobs } from '@/lib/cache-invalidate';
 import { uploadToMediaLibrary } from "@/lib/media";
 import { cleanArticleHtml } from "@/lib/article-html";
 import { articleHtml, htmlWordCount } from "@udyaibase/utils/article-content";
 import { generateSlug } from "@udyaibase/utils/slug";
-import { mentionPaths, syncArticleMentions } from "@/lib/article-mentions";
+import { mentionPaths, notifyTaggedFounders, syncArticleMentions } from "@/lib/article-mentions";
 
 /**
  * Articles. Writers draft and submit for review; only editors (Super Admin, Editor-in-Chief) publish, schedule,
@@ -255,13 +256,17 @@ export async function saveArticleAction(payload: ArticlePayload, articleId?: str
       console.error("[articles] slug history not saved:", e?.message);
     }
   }
-  // Startups and tools @-tagged in the body, for their profile pages. A failure here never loses the article.
+  // Startups, tools and founders @-tagged in the body, for their profile pages. A failure here never loses the article.
   const profilePaths = await syncArticleMentions(id, html).catch((e) => {
     console.error("[articles] mention sync failed:", e?.message);
     return [] as string[];
   });
+  // Tagged founders hear about it once, and only when the article is live (it checks both itself).
+  await notifyTaggedFounders(id);
 
   const statusChanged = !existing || existing.status !== status;
+  // The website's publishing job may be resting until the next article it knows about; this one may be sooner.
+  if (status === "SCHEDULED") await wakeWebJobs('publish-scheduled');
   const touchesSite = status === "PUBLISHED" || existing?.status === "PUBLISHED";
   if (!payload.autosave) {
     if (statusChanged || touchesSite) {
@@ -390,6 +395,7 @@ export async function updateArticleStatusAction(id: string, status: string) {
     return { success: false as const, error: "Failed to update status" };
   }
   await logAuditEvent({ action: "UPDATE", resourceType: "ARTICLE", resourceId: id, resourceName: a.title, before: { status: a.status }, after: { status } });
+  if (status === "SCHEDULED") await wakeWebJobs('publish-scheduled');
   revalidatePath("/articles");
   revalidatePath("/dashboard");
   if (status === "PUBLISHED" || a.status === "PUBLISHED") await refreshPublic(PUBLIC_SECTIONS, await mentionPaths(id).catch(() => []));

@@ -24,6 +24,14 @@ export default function ReportsClient({ reports: initialReports, stats }: Props)
     setReports(prev => prev.map(r => r.id === id ? { ...r, status } : r));
   };
 
+  const hideFounderPage = async (r: any) => {
+    const reason = await askText({ title: `Take down ${r.entityName}’s public page`, message: 'The page stops showing everywhere on the site and the founder is told in their portal. You can put it back from the founder’s page in Founders.', label: 'Reason to share with the founder', multiline: true });
+    if (reason === null) return;
+    const res = await fetch(`/api/admin/reports/${r.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ founderAction: "hide", adminNotes: reason || undefined }) });
+    if (!res.ok) { notify("Couldn't take the page down."); return; }
+    setReports(prev => prev.map(x => x.entityType === "FOUNDER" && x.entityId === r.entityId && (x.status === "PENDING" || x.status === "REVIEWING") ? { ...x, status: "RESOLVED" } : x));
+  };
+
   const jobAction = async (r: any, action: "close" | "release") => {
     let adminNotes: string | undefined;
     if (action === "close") {
@@ -92,11 +100,15 @@ export default function ReportsClient({ reports: initialReports, stats }: Props)
                 {r.reporterEmail && <p className="text-[10px] text-gray-400 font-jakarta">Reporter: {r.reporterEmail}</p>}
                 {r.job?.publishedBy && <p className="text-[10px] text-gray-400 font-jakarta">Published by: {r.job.publishedBy}</p>}
                 <div className="flex items-center gap-2">
-                  <a href={`${typeof window !== "undefined" ? window.location.origin.replace(":3001", ":3000") : "http://localhost:3000"}/${r.entityType === "STARTUP" ? "startups" : r.entityType === "TOOL" ? "tools" : r.entityType === "JOB" ? "jobs" : "events"}/${r.entitySlug}`} target="_blank" className="text-xs text-brand font-jakarta hover:underline flex items-center gap-1"><ExternalLink className="w-3 h-3"/> View</a>
+                  <a href={`${typeof window !== "undefined" ? window.location.origin.replace(":3001", ":3000") : "http://localhost:3000"}/${r.entityType === "STARTUP" ? "startups" : r.entityType === "TOOL" ? "tools" : r.entityType === "JOB" ? "jobs" : r.entityType === "FOUNDER" ? "founders" : "events"}/${r.entitySlug}`} target="_blank" className="text-xs text-brand font-jakarta hover:underline flex items-center gap-1"><ExternalLink className="w-3 h-3"/> View</a>
                   {r.status === "PENDING" && <button onClick={() => updateStatus(r.id, "REVIEWING")} className="px-2.5 py-1 text-[10px] bg-blue-100 text-blue-700 rounded font-semibold">Mark Reviewing</button>}
                   {r.entityType === "JOB" && (r.status === "PENDING" || r.status === "REVIEWING") && <>
                     {r.job?.status !== "CLOSED" && <button onClick={() => jobAction(r, "close")} className="px-2.5 py-1 text-[10px] bg-red-100 text-red-700 rounded font-semibold">Close job</button>}
                     <button onClick={() => jobAction(r, "release")} className="px-2.5 py-1 text-[10px] bg-gray-100 text-gray-700 rounded font-semibold">{r.job?.hold ? "Looks fine · release" : "Looks fine · dismiss all"}</button>
+                  </>}
+                  {r.entityType === "FOUNDER" && (r.status === "PENDING" || r.status === "REVIEWING") && <>
+                    <a href={`/founders/${r.entityId}`} className="text-xs text-brand font-semibold">Open founder</a>
+                    <button onClick={() => hideFounderPage(r)} className="px-2.5 py-1 text-[10px] bg-red-100 text-red-700 rounded font-semibold">Take page down</button>
                   </>}
                   {r.entityType !== "JOB" && (r.status === "PENDING" || r.status === "REVIEWING") && <>
                     <button onClick={() => updateStatus(r.id, "RESOLVED")} className="px-2.5 py-1 text-[10px] bg-green-100 text-green-700 rounded font-semibold">Resolve</button>

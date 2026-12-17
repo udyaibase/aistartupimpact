@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { apiRateLimit, checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
+import { bumpCounters, dailyField, jobField, safeId } from '@/lib/counters/buffer';
 
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp|pingdom|monitor/i;
 
@@ -48,7 +49,32 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid event type' }, { status: 400 });
     }
 
-    // Update inline counters for jobs
+    const source = classifySource(utmMedium, utmSource, referrer);
+    const today = new Date().toISOString().split('T')[0];
+    const view = eventType === 'VIEW' ? 1 : 0;
+    const click = eventType === 'CLICK' ? 1 : 0;
+    const share = eventType === 'SHARE' ? 1 : 0;
+    const from = (s: string) => (view && source === s ? 1 : 0);
+
+    // Normal path: add to counters in Redis; a scheduled job saves the totals every few minutes
+    // (lib/counters/buffer.ts). So a view costs no database write, however busy the page is.
+    if (safeId(entityId)) {
+      const fields: string[] = [];
+      if (entityType === 'JOB') {
+        if (view) fields.push(jobField(entityId, 'viewsCount'));
+        else if (click) fields.push(jobField(entityId, 'clicksCount'));
+        else if (eventType === 'SAVE') fields.push(jobField(entityId, 'savedCount'));
+      }
+      if (view) {
+        fields.push(dailyField(entityType, entityId, today, 'views'));
+        const col = ({ DIRECT: 'directViews', SEARCH: 'searchViews', SOCIAL: 'socialViews', EMAIL: 'emailViews', REFERRAL: 'referralViews' } as const)[source as 'DIRECT'];
+        if (col) fields.push(dailyField(entityType, entityId, today, col));
+      } else if (click) fields.push(dailyField(entityType, entityId, today, 'clicks'));
+      else if (share) fields.push(dailyField(entityType, entityId, today, 'shares'));
+      if (!fields.length || (await bumpCounters(fields))) return NextResponse.json({ success: true });
+    }
+
+    // Without Redis (local development, or Redis is down): write straight to the database, as before.
     if (entityType === 'JOB') {
       if (eventType === 'VIEW') {
         await sql`UPDATE "JobBoardListing" SET "viewsCount" = "viewsCount" + 1 WHERE id = ${entityId}`.catch(() => {});
@@ -59,38 +85,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const source = classifySource(utmMedium, utmSource, referrer);
-    const today = new Date().toISOString().split('T')[0];
-
-    // Insert or update AnalyticsDaily for all entity types
-    if (['JOB', 'EVENT', 'TOOL', 'STARTUP', 'ARTICLE'].includes(entityType)) {
-      const existing = await sql`
-        SELECT id, views, clicks, shares, "directViews", "searchViews", "socialViews", "referralViews"
-        FROM "AnalyticsDaily"
-        WHERE "entityType" = ${entityType} AND "entityId" = ${entityId} AND date = ${today}
-      `.catch(() => []);
-
-      const sourceColumn = source === 'DIRECT' ? 'directViews'
-        : source === 'SEARCH' ? 'searchViews'
-        : source === 'SOCIAL' ? 'socialViews'
-        : source === 'EMAIL' ? 'emailViews'
-        : 'referralViews';
-
-      if (existing.length > 0) {
-        if (eventType === 'VIEW') {
-          await sql`
-            UPDATE "AnalyticsDaily"
-            SET views = views + 1,
-                ${sql.unsafe(`"${sourceColumn}"`)} = ${sql.unsafe(`"${sourceColumn}"`)} + 1,
-                "updatedAt" = NOW()
-            WHERE id = ${existing[0].id}
-          `.catch(() => {});
-        } else if (eventType === 'CLICK') {
-          await sql`UPDATE "AnalyticsDaily" SET clicks = clicks + 1, "updatedAt" = NOW() WHERE id = ${existing[0].id}`.catch(() => {});
-        } else if (eventType === 'SHARE') {
-          await sql`UPDATE "AnalyticsDaily" SET shares = shares + 1, "updatedAt" = NOW() WHERE id = ${existing[0].id}`.catch(() => {});
-        }
-      } else if (eventType === 'VIEW') {
+    {
+      // One statement: add the row for today or add to it. Two first views at the same moment both count.
+      if (view) {
         await sql`
           INSERT INTO "AnalyticsDaily" (
             id, "entityType", "entityId", date,
@@ -101,14 +98,23 @@ export async function POST(request: NextRequest) {
           ) VALUES (
             gen_random_uuid()::text, ${entityType}, ${entityId}, ${today},
             1, 0, 0,
-            ${source === 'DIRECT' ? 1 : 0},
-            ${source === 'SEARCH' ? 1 : 0},
-            ${source === 'SOCIAL' ? 1 : 0},
-            ${source === 'EMAIL' ? 1 : 0},
-            ${source === 'REFERRAL' ? 1 : 0},
+            ${from('DIRECT')}, ${from('SEARCH')}, ${from('SOCIAL')}, ${from('EMAIL')}, ${from('REFERRAL')},
             ${utmSource || null}, ${utmMedium || null}, ${utmCampaign || null},
             NOW(), NOW()
           )
+          ON CONFLICT ("entityType", "entityId", date) DO UPDATE SET
+            views = "AnalyticsDaily".views + 1,
+            "directViews" = "AnalyticsDaily"."directViews" + EXCLUDED."directViews",
+            "searchViews" = "AnalyticsDaily"."searchViews" + EXCLUDED."searchViews",
+            "socialViews" = "AnalyticsDaily"."socialViews" + EXCLUDED."socialViews",
+            "emailViews" = "AnalyticsDaily"."emailViews" + EXCLUDED."emailViews",
+            "referralViews" = "AnalyticsDaily"."referralViews" + EXCLUDED."referralViews",
+            "updatedAt" = NOW()
+        `.catch(() => {});
+      } else if (click || share) {
+        await sql`
+          UPDATE "AnalyticsDaily" SET clicks = clicks + ${click}, shares = shares + ${share}, "updatedAt" = NOW()
+          WHERE "entityType" = ${entityType} AND "entityId" = ${entityId} AND date = ${today}
         `.catch(() => {});
       }
     }

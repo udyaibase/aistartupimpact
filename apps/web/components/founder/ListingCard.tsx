@@ -1,3 +1,4 @@
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Clock, CheckCircle, XCircle, Edit, Shield, AlertCircle, BarChart } from 'lucide-react';
@@ -80,7 +81,7 @@ export default function ListingCard({ id, slug, name, tagline, logoUrl, status, 
             <Image src={logoUrl} alt={name} width={40} height={40} sizes="40px" className="w-full h-full object-cover rounded-lg" />
           ) : (
             <span className="text-base font-bold text-gray-400 dark:text-gray-600">
-              {name.charAt(0)}
+              <CompanyMark />
             </span>
           )}
         </div>

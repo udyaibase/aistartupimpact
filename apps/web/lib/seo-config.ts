@@ -1,4 +1,5 @@
 import { prisma } from "@udyaibase/database";
+import { settingsMark } from "@/lib/settings-fresh";
 import { cache } from "react";
 import { isWhatsappChannelUrl } from "@/lib/whatsapp-channel";
 
@@ -29,8 +30,8 @@ const SEO_KEYS = [
 ];
 
 const DEFAULTS: SeoConfig = {
-  metaTitle: "Udyaibase – AI Startup India News & Funding",
-  metaDescription: "Udyaibase is the premier platform for Indian AI news. Discover top artificial intelligence startups, funding, tools, and founder stories.",
+  metaTitle: "Udyaibase – AI Jobs, Startups, Tools & Events in India",
+  metaDescription: "Find AI jobs, startups, tools, events and funding rounds in India on Udyaibase. One free place for founders, job seekers and builders in Indian AI.",
   canonicalDomain: "https://udyaibase.com",
   twitterHandle: "@aikitstartup",
   gaId: "",
@@ -46,7 +47,8 @@ const DEFAULTS: SeoConfig = {
   socialWhatsappChannel: "",
 };
 
-export const getSeoConfig = cache(async (): Promise<SeoConfig> => {
+/** Read the settings from the database. Null when the read fails. */
+async function readSeoConfig(): Promise<SeoConfig | null> {
   try {
     const placeholders = SEO_KEYS.map((_, i) => `$${i + 1}`).join(', ');
     const settings = await prisma.$queryRawUnsafe<Array<{ key: string; value: string }>>(
@@ -78,6 +80,21 @@ export const getSeoConfig = cache(async (): Promise<SeoConfig> => {
       socialWhatsappChannel: isWhatsappChannelUrl(map.socialWhatsappChannel) ? String(map.socialWhatsappChannel).trim() : '',
     };
   } catch {
-    return { ...DEFAULTS };
+    return null;
   }
+}
+
+// These settings are read on every page that is built for one request (the portals, searches). They change a few
+// times a year, so each server keeps them for a minute instead of asking the database every time. An admin's
+// change shows within a few seconds (lib/settings-fresh.ts). If the database can't be read, the last good values are used.
+const KEEP_MS = process.env.NODE_ENV === 'test' ? 0 : 60_000;
+let kept: { at: number; mark: string; value: SeoConfig } | null = null;
+
+export const getSeoConfig = cache(async (): Promise<SeoConfig> => {
+  // A save in the admin changes the mark, so the kept values are dropped without waiting for the minute.
+  const mark = KEEP_MS ? await settingsMark() : '';
+  if (kept && kept.mark === mark && Date.now() - kept.at < KEEP_MS) return kept.value;
+  const value = await readSeoConfig();
+  if (value) { kept = { at: Date.now(), mark, value }; return value; }
+  return kept?.value ?? { ...DEFAULTS };
 });

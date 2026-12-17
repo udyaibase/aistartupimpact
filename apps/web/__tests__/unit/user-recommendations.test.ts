@@ -56,6 +56,7 @@ const { queries, sql, me } = vi.hoisted(() => {
   };
   return { queries, sql, me };
 });
+vi.mock('@/lib/cache', () => ({ cached: (_k: string, _o: unknown, f: () => unknown) => f(), invalidateCache: async () => {} }));
 vi.mock('@/lib/db', () => ({ sql }));
 
 import { SignJWT } from 'jose';
@@ -63,7 +64,7 @@ import { GET } from '@/app/api/user/recommendations/route';
 import { slotsFor } from '@/lib/personalization/recommend';
 
 async function signedIn() {
-  const token = await new SignJWT({ userId: 'u1' }).setProtectedHeader({ alg: 'HS256' }).sign(new TextEncoder().encode('test-only-user-secret'));
+  const token = await new SignJWT({ userId: 'u1', sessionId: 's1' }).setProtectedHeader({ alg: 'HS256' }).sign(new TextEncoder().encode('test-only-user-secret'));
   return new NextRequest('https://udyaibase.com/api/user/recommendations', { headers: { cookie: `user-token=${token}` } });
 }
 type Item = { type: string; id: string; reason: string; href: string };

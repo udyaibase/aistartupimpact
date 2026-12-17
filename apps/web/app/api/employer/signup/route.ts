@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isBlockedEmail } from '@/lib/security/email-domains';
 import { verifyTurnstileToken } from '@/lib/turnstile';
 import { apiRateLimit, authRateLimit, checkRateLimit, companyCreateRateLimit, emailCodeAllowed, getClientIdentifier } from '@/lib/rate-limit';
 import { checkDomainCode } from '@/lib/startups/domain-otp';
-import { isDisposableEmail } from '@udyaibase/utils';
 import {
   addCompany, companyOptions, continueToTeam, createWorkspace, requestToJoin, searchStartups, sendSignupCode,
   setSignupPass, signupEmail, SIGNUP_PURPOSE,
@@ -44,7 +44,7 @@ async function handle(request: NextRequest) {
   if (b.action === 'code') {
     const email = String(b.email ?? '').trim().toLowerCase();
     if (!EMAIL_RE.test(email) || email.length > 254) return err('Enter a valid email address.');
-    if (isDisposableEmail(email)) return err('Use your work email, not a temporary address.');
+    if (await isBlockedEmail(email)) return err('Use your work email, not a temporary address.');
     // DPDP: the sign-up box (Terms, Privacy Policy, 18 or older) must be ticked; that is what the stored record means.
     if (b.agree !== true) return err('Tick the box to agree to the Terms and confirm you are 18 or older.');
     if (!b.turnstileToken || !(await verifyTurnstileToken(b.turnstileToken))) return err('Please complete the check that you’re human.', 403);

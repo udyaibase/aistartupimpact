@@ -114,7 +114,7 @@ export default function StoriesListClient({ initial, leads: leadStories, facets 
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden />
         <input id="stories-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
           inputMode="search" enterKeyHint="search" placeholder="Search by title, founder or topic"
-          className="w-full min-h-[44px] rounded-[12px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 pl-10 pr-11 text-[15px] text-gray-900 dark:text-white placeholder:text-gray-400 font-jakarta focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          className="w-full min-h-[44px] rounded-[12px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 pl-10 pr-11 text-[15px] text-gray-900 dark:text-white placeholder:text-gray-400 font-jakarta focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand [&::-webkit-search-cancel-button]:hidden" />
         {query && (
           <button type="button" onClick={() => { setQuery(''); setParams({ q: null }); }} aria-label="Clear search"
             className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">

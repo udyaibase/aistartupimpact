@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { getSeoConfig } from '@/lib/seo-config';
+import { SITEMAP_SECTIONS, extraSitemapParts } from '@/lib/seo/sitemap-parts';
 
 const DISALLOWED_PATHS = [
   '/api/',
@@ -23,6 +24,10 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     };
   }
 
+  // Sections with more pages than one sitemap file may hold get further parts, listed only once they exist.
+  const extra = seo.autoSitemap ? await extraSitemapParts() : null;
+  const moreSitemaps = extra ? SITEMAP_SECTIONS.flatMap((s) => extra[s].map((part) => `${domain}/sitemap-more/${s}/${part}`)) : [];
+
   return {
     rules: [
       {
@@ -45,9 +50,11 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
             `${domain}/india-ai/sitemap.xml`,
             `${domain}/opinions/sitemap.xml`,
             `${domain}/authors/sitemap.xml`,
+            `${domain}/founders/sitemap.xml`,
             `${domain}/funding/sitemap.xml`,
             `${domain}/tools/compare/sitemap.xml`,
             `${domain}/tools/alternatives/sitemap.xml`,
+            ...moreSitemaps,
           ],
         }
       : {}),

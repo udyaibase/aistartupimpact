@@ -1,11 +1,25 @@
 import { jsonLd } from "@/lib/json-ld";
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ChevronRight, Clock } from 'lucide-react';
 import { getAuthorBySlugDirect } from '@/lib/db';
 import { generatePersonSchema, generateBreadcrumbSchema } from '@/lib/seo';
+import { getPublicFounder, handleForFounderId } from '@/lib/founder/public-profile';
+import { founderPath } from '@/lib/founder/handle';
+
+/**
+ * Founders used to be shown here as /authors/founder-<id>. They have their own pages now: send the old address to
+ * /founders/<handle>, or answer "not found" when that founder has no public page (it used to show regardless of
+ * their "show my profile" setting).
+ */
+async function founderRedirect(slug: string): Promise<void> {
+  if (!slug.startsWith('founder-')) return;
+  const handle = await handleForFounderId(slug.slice(8));
+  if (handle && (await getPublicFounder(handle))) permanentRedirect(founderPath(handle));
+  notFound();
+}
 
 export const revalidate = 3600;
 
@@ -18,6 +32,7 @@ const SITE_URL = 'https://udyaibase.com';
 
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const params = await props.params;
+  if (params.slug.startsWith('founder-')) return { title: 'Founder', robots: { index: false, follow: true } };
   const author = await getAuthorBySlugDirect(params.slug);
   if (!author) return { title: 'Author Not Found' };
 
@@ -48,6 +63,7 @@ const formatDate = (d: string) =>
 
 export default async function AuthorPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
+  await founderRedirect(params.slug);
   const author = await getAuthorBySlugDirect(params.slug);
   if (!author) notFound();
 

@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       }
       // The order was created on our server at this exact total; anything else is not ours to activate.
       if (Number(entity.amount) !== payment.totalPaise || String(entity.currency ?? 'INR') !== payment.currency) {
-        console.error(`[razorpay-advertise] Amount mismatch on order ${orderId}: paid ${entity.amount} ${entity.currency}, expected ${payment.totalPaise} ${payment.currency}. Not activated; needs review.`);
+        console.error('[razorpay-advertise] Amount mismatch on order %s: paid %s %s, expected %s %s. Not activated; needs review.', String(orderId).replace(/[\n\r]/g, ''), String(entity.amount).replace(/[\n\r]/g, ''), String(entity.currency).replace(/[\n\r]/g, ''), payment.totalPaise, payment.currency);
         return NextResponse.json({ status: 'amount_mismatch' }, { status: 200 });
       }
 
@@ -137,27 +137,36 @@ async function handlePackageUpgrade(payment: PaymentRecord) {
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 365);
 
-  // Create new package at higher tier
-  const newPkg = await prisma.advPackage.create({
-    data: {
-      founderId: payment.founderId,
-      tier: meta.toTier as 'STARTER' | 'GROWTH' | 'PREMIUM',
-      status: 'ACTIVE',
-      expiresAt,
-      upgradedFromId: meta.currentPackageId,
-    },
-  });
+  const fromId = meta.currentPackageId;
+  // All three steps or none. Done one by one, a failure after the first left a second ACTIVE package behind, and
+  // the retry made another.
+  await prisma.$transaction(async (tx) => {
+    // Already upgraded (a retry, or a second upgrade paid from the same package): nothing more to do.
+    const done = await tx.advPackage.findFirst({ where: { upgradedFromId: fromId }, select: { id: true } });
+    if (done) return;
 
-  // Mark old package as upgraded
-  await prisma.advPackage.update({
-    where: { id: meta.currentPackageId },
-    data: { status: 'UPGRADED', upgradedToId: newPkg.id },
-  });
+    // Create new package at higher tier
+    const newPkg = await tx.advPackage.create({
+      data: {
+        founderId: payment.founderId,
+        tier: meta.toTier as 'STARTER' | 'GROWTH' | 'PREMIUM',
+        status: 'ACTIVE',
+        expiresAt,
+        upgradedFromId: fromId,
+      },
+    });
 
-  // Migrate existing zone activations to the new package
-  await prisma.advZoneActivation.updateMany({
-    where: { packageId: meta.currentPackageId, status: { in: ['ACTIVE', 'SCHEDULED'] } },
-    data: { packageId: newPkg.id },
+    // Mark old package as upgraded
+    await tx.advPackage.update({
+      where: { id: fromId },
+      data: { status: 'UPGRADED', upgradedToId: newPkg.id },
+    });
+
+    // Migrate existing zone activations to the new package
+    await tx.advZoneActivation.updateMany({
+      where: { packageId: fromId, status: { in: ['ACTIVE', 'SCHEDULED'] } },
+      data: { packageId: newPkg.id },
+    });
   });
 }
 

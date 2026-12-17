@@ -1,7 +1,7 @@
 import { requireFounderAuth } from '@/lib/founder-auth';
 import { workspaceOwnerIds } from '@/lib/founder/access';
 import { sql } from '@/lib/db';
-import { Rocket, Wrench, Eye, MousePointerClick, Plus, TrendingUp, Share2, Globe, Search, Link2, ArrowRight, Check, Briefcase, CalendarDays } from 'lucide-react';
+import { Rocket, Wrench, Eye, MousePointerClick, Plus, TrendingUp, Share2, Globe, Search, Link2, ArrowRight, Check } from 'lucide-react';
 import Link from 'next/link';
 import StatCard from '@/components/founder/StatCard';
 import ListingCard from '@/components/founder/ListingCard';
@@ -17,13 +17,15 @@ function greeting() {
   return 'Good evening';
 }
 
+import DashboardNudges from '@/components/founder/DashboardNudges';
+import { STALE_AFTER_DAYS, profileStrength } from '@/lib/founder/profile-strength';
 const CARD = 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[14px]';
 
 export default async function DashboardPage() {
   const session = await requireFounderAuth();
   const ownerIds = await workspaceOwnerIds(session);
 
-  const [startups, tools, currentMonth, lastMonth, counts, profile] = await Promise.all([
+  const [startups, tools, currentMonth, lastMonth, counts, profile, mainStartupRows, cofoundedRows] = await Promise.all([
     sql`
       SELECT id, name, slug, tagline, "logoUrl", "claimStatus", "isVerified", "createdAt"
       FROM "Startup"
@@ -75,7 +77,23 @@ export default async function DashboardPage() {
         (SELECT COUNT(*)::int FROM "Startup" WHERE "ownerId" = ANY(${ownerIds}) AND "deletedAt" IS NULL AND "isVerified" = true) AS verified,
         (SELECT COUNT(*)::int FROM "AiTool" WHERE "ownerId" = ANY(${ownerIds}) AND "deletedAt" IS NULL) AS tools
     `,
-    sql`SELECT name, avatar, bio FROM "FounderUser" WHERE id = ${session.userId} LIMIT 1`,
+    sql`SELECT name, avatar, bio, linkedin, headline, city, expertise, "openTo" FROM "FounderUser" WHERE id = ${session.userId} LIMIT 1`,
+    // The founder's own startup, with what the profile-strength card and the prompts below need.
+    sql`
+      SELECT s.name, s.slug, s."logoUrl", s.description, s."foundersData", s."linkedinUrl", s."headquartersCity", s."isVerified", s."updatedAt",
+             (SELECT COUNT(*)::int FROM "JobBoardListing" j WHERE j."startupId" = s.id AND j.status = 'OPEN' AND j."deletedAt" IS NULL) AS "openJobs",
+             (SELECT COUNT(*)::int FROM "Event" e WHERE e."startupId" = s.id AND e."deletedAt" IS NULL AND e."endAt" >= NOW()) AS "upcomingEvents"
+      FROM "Startup" s
+      WHERE s."ownerId" = ${session.userId} AND s."deletedAt" IS NULL
+      ORDER BY s."createdAt" ASC
+      LIMIT 1
+    `.catch(() => []),
+    // A startup they confirmed co-founding: it is already listed by its owner, so they are not asked to add it again.
+    sql`
+      SELECT s.name FROM "StartupCofounder" c JOIN "Startup" s ON s.id = c."startupId"
+      WHERE c."founderId" = ${session.userId} AND c.status = 'ACCEPTED' AND s."deletedAt" IS NULL
+      ORDER BY c."respondedAt" DESC LIMIT 1
+    `.catch(() => []),
   ]);
 
   const currentViews = Number(currentMonth[0]?.totalViews || 0);
@@ -136,13 +154,26 @@ export default async function DashboardPage() {
   const totals = counts[0] ?? { startups: 0, verified: 0, tools: 0 };
   const me = profile[0];
   const hello = String(me?.name ?? '').split(' ')[0] || 'there';
+  const cofounded: string | null = (cofoundedRows as any[])[0]?.name ?? null;
+  const ownsNone = totals.startups === 0;
   const setup = [
-    { key: 'startup', label: 'List your startup', hint: 'Add it to the directory so people can find you.', href: '/founder/startups/new', done: totals.startups > 0 },
+    // A confirmed co-founder with no startup of their own: their startup is listed and looked after by its owner.
+    ...(cofounded && ownsNone ? [] : [
+    { key: 'startup', label: 'Add your startup', hint: 'Add it to the directory so people can find you.', href: '/founder/startups/new', done: totals.startups > 0 },
     { key: 'verify', label: 'Verify your startup', hint: 'Prove you own the domain to get the Verified badge and post jobs.', href: '/founder/startups', done: totals.verified > 0 },
-    { key: 'tool', label: 'List an AI tool', hint: 'Built an AI product? Add it to the tools directory so people can discover it.', href: '/founder/tools/new', done: totals.tools > 0 },
+    ]),
+    { key: 'tool', label: 'Add your AI tool', hint: 'Built an AI product? Add it to the tools directory so people can discover it.', href: '/founder/tools/new', done: totals.tools > 0 },
     { key: 'profile', label: 'Complete your profile', hint: 'Add a photo and short bio so people know who’s behind it.', href: '/founder/profile', done: !!(me?.avatar && me?.bio) },
   ];
   const doneCount = setup.filter((step) => step.done).length;
+  // What both profiles are still missing (the same list the reminder emails use), once there is a startup.
+  const mainStartup = (mainStartupRows as any[])[0] ?? null;
+  const strength = mainStartup || cofounded ? profileStrength({ avatar: me?.avatar ?? null, bio: me?.bio ?? null, linkedin: me?.linkedin ?? null, headline: me?.headline, city: me?.city, expertise: me?.expertise, openTo: me?.openTo }, mainStartup) : null;
+  const staleDays = mainStartup ? Math.floor((Date.now() - new Date(mainStartup.updatedAt).getTime()) / 86_400_000) : 0;
+  // Hiring and events are for a verified startup; a founder who already uses one is not told about it again.
+  const canHost = !!mainStartup?.isVerified;
+  // While the setup list is on screen it already asks for the startup and the tool; the empty cards below don't repeat the button.
+  const setupShowing = doneCount < setup.length;
   const listings = [...startups.map((x: any) => ({ ...x, type: 'Startup' })), ...tools.map((x: any) => ({ ...x, type: 'Tool' }))];
 
   return (
@@ -154,23 +185,20 @@ export default async function DashboardPage() {
           <p className="portal-subtitle">
             {listings.length > 0
               ? `${totals.startups} startup${totals.startups === 1 ? '' : 's'} and ${totals.tools} tool${totals.tools === 1 ? '' : 's'} listed. ${currentViews.toLocaleString('en-IN')} view${currentViews === 1 ? '' : 's'} this month.`
-              : 'List your startup to get discovered by investors, customers and talent.'}
+              : 'Add your startup to get discovered by investors, customers and talent.'}
           </p>
         </div>
-        {totals.startups === 0 ? (
-          <Link href="/founder/startups/new" className="btn-brand gap-2 shrink-0">
-            <Plus className="w-4 h-4" aria-hidden /> Submit your startup
-          </Link>
-        ) : (
+        {/* No startup yet: the setup list just below is the one place that asks for it, so no second button here. */}
+        {totals.startups === 0 ? null : (
           // On a phone the tab bar already has Create, so this one shows from tablet width up.
           <Link href="/founder/content" className="btn-brand gap-2 shrink-0 hidden md:inline-flex">
-            <Plus className="w-4 h-4" aria-hidden /> Create
+            <Plus className="w-4 h-4" aria-hidden /> Create a post
           </Link>
         )}
       </div>
 
       {/* Setup checklist */}
-      {doneCount < setup.length && (
+      {setupShowing && (
         <section aria-labelledby="setup-title" className={`${CARD} p-4 sm:p-5 mb-6`}>
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 id="setup-title" className="portal-section-title">Finish setting up</h2>
@@ -203,6 +231,52 @@ export default async function DashboardPage() {
           </ol>
         </section>
       )}
+
+      {/* Profile strength: what both profiles still lack, each with why it matters. */}
+      {strength && strength.missing.length > 0 && (
+        <section aria-labelledby="strength-title" className={`${CARD} p-4 sm:p-5 mb-6`}>
+          <div className="flex items-center justify-between gap-4 mb-3">
+            <h2 id="strength-title" className="portal-section-title">Profile strength</h2>
+            <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">{strength.percent}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden mb-4" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={strength.percent} aria-label="Profile strength">
+            <div className="h-full bg-brand rounded-full" style={{ width: `${strength.percent}%` }} />
+          </div>
+          {/* The first few show at once; the rest open on request, so every missing field can be reached. */}
+          {[strength.missing.slice(0, 4), strength.missing.slice(4)].map((group, part) => {
+            if (group.length === 0) return null;
+            const list = (
+              <ul className="grid gap-1">
+                {group.map((item) => (
+                  <li key={item.key}>
+                    <Link href={item.href} className="flex items-center gap-3 px-2 py-2.5 rounded-[10px] hover:bg-gray-50 dark:hover:bg-gray-800/60 group">
+                      <span className="w-6 h-6 rounded-full border-2 border-gray-300 dark:border-gray-600 shrink-0" aria-hidden />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-semibold text-gray-900 dark:text-white">{item.label}</span>
+                        <span className="block text-[13px] text-gray-600 dark:text-gray-400">{item.benefit}</span>
+                      </span>
+                      <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-brand shrink-0" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            );
+            return part === 0 ? <div key="first">{list}</div> : (
+              <details key="rest" className="mt-1">
+                <summary className="px-2 py-2 text-[13px] font-semibold text-gray-700 dark:text-gray-300 cursor-pointer rounded-[10px] hover:bg-gray-50 dark:hover:bg-gray-800/60">Show {group.length} more</summary>
+                {list}
+              </details>
+            );
+          })}
+        </section>
+      )}
+
+      <DashboardNudges
+        founderId={session.userId}
+        stale={mainStartup && staleDays >= STALE_AFTER_DAYS ? { name: mainStartup.name, href: `/founder/startups/${mainStartup.slug}`, months: Math.floor(staleDays / 30) } : null}
+        showHiring={canHost && Number(mainStartup?.openJobs ?? 0) === 0}
+        showEvents={canHost && Number(mainStartup?.upcomingEvents ?? 0) === 0}
+      />
 
       {/* Stats */}
       <section aria-label="Your listings at a glance" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-6">
@@ -306,8 +380,8 @@ export default async function DashboardPage() {
             <div className={`${CARD} px-4 py-8 text-center`}>
               <span className="w-12 h-12 rounded-[12px] bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center mx-auto mb-3" aria-hidden><Rocket className="w-6 h-6" /></span>
               <p className="text-[15px] font-semibold text-gray-900 dark:text-white">No startup yet</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">List your startup so people can find it. We’ll review it and email you once it’s live.</p>
-              <Link href="/founder/startups/new" className="btn-brand gap-2 mt-4"><Plus className="w-4 h-4" aria-hidden /> Submit your startup</Link>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">Add your startup so people can find it. We’ll review it and email you once it’s live.</p>
+              {!setupShowing && <Link href="/founder/startups/new" className="btn-brand gap-2 mt-4"><Plus className="w-4 h-4" aria-hidden /> Add your startup</Link>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -327,8 +401,8 @@ export default async function DashboardPage() {
             <div className={`${CARD} px-4 py-8 text-center`}>
               <span className="w-12 h-12 rounded-[12px] bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center mx-auto mb-3" aria-hidden><Wrench className="w-6 h-6" /></span>
               <p className="text-[15px] font-semibold text-gray-900 dark:text-white">No AI tool yet</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">Built an AI product? List it so people can discover it in the tools directory.</p>
-              <Link href="/founder/tools/new" className="btn-brand gap-2 mt-4"><Plus className="w-4 h-4" aria-hidden /> Submit a tool</Link>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">Built an AI product? Add it so people can discover it in the tools directory.</p>
+              {!setupShowing && <Link href="/founder/tools/new" className="btn-brand gap-2 mt-4"><Plus className="w-4 h-4" aria-hidden /> Add your AI tool</Link>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -340,23 +414,6 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      {/* Other portals */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <Link href="/founder/hiring" className={`${CARD} p-4 flex items-center gap-3 hover:border-gray-300 dark:hover:border-gray-700 transition-colors group`}>
-          <span className="w-10 h-10 rounded-[10px] bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0" aria-hidden><Briefcase className="w-5 h-5" /></span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-white group-hover:text-brand transition-colors">Hiring? Post a job</span>
-            <span className="block text-[13px] text-gray-600 dark:text-gray-400">Reach 45K+ AI professionals</span>
-          </span>
-        </Link>
-        <Link href="/organizer/login" className={`${CARD} p-4 flex items-center gap-3 hover:border-gray-300 dark:hover:border-gray-700 transition-colors group`}>
-          <span className="w-10 h-10 rounded-[10px] bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0" aria-hidden><CalendarDays className="w-5 h-5" /></span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-white group-hover:text-brand transition-colors">Hosting an event? Create one</span>
-            <span className="block text-[13px] text-gray-600 dark:text-gray-400">List your AI event for free</span>
-          </span>
-        </Link>
-      </div>
     </div>
   );
 }

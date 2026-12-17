@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { memo, useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Clock } from 'lucide-react';
@@ -44,7 +45,7 @@ function SlideContent({ s, onClick }: { s: HeroSlide; onClick?: (e: React.MouseE
                 <>
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-red-500/20 flex items-center justify-center text-xs text-red-400 font-bold">
-                      {s.authorName.charAt(0)}
+                      <PersonMark />
                     </div>
                     <span className="text-gray-300 font-medium">{s.authorName}</span>
                   </div>

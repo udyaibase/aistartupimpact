@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { X, Linkedin, Twitter, Globe, Briefcase, Building2, Shield, CheckCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -116,7 +117,7 @@ export default function FounderProfileModal({ founder, isOpen, onClose, startupN
                       sizes="96px"
                     />
                   ) : (
-                    <span>{founder.name.charAt(0).toUpperCase()}</span>
+                    <span><PersonMark /></span>
                   )}
                 </div>
 

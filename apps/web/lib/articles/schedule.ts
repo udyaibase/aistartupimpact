@@ -17,3 +17,10 @@ export async function publishScheduledArticles(now = new Date()) {
   if (published.length || datesFixed) refreshSections(['news', 'stories', 'opinions', 'authors', 'home']);
   return { published: published.length, datesFixed };
 }
+
+/** When the earliest scheduled article goes live (null = none waiting). Lets the job rest until then. */
+export async function nextScheduledArticleAt(): Promise<Date | null> {
+  const rows = await prisma.$queryRaw<{ at: Date | string | null }[]>`
+    SELECT MIN("scheduledAt") AS at FROM "Article" WHERE status = 'SCHEDULED' AND "deletedAt" IS NULL`;
+  return rows[0]?.at ? new Date(rows[0].at) : null;
+}

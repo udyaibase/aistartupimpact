@@ -1,9 +1,11 @@
 'use client';
 
+import { CompanyMark } from '@/components/ui/DefaultMarks';
 import { useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Building2, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, MapPin, ChevronLeft, ChevronRight, Shapes } from 'lucide-react';
+import SectionIcon from '@/components/startups/SectionIcon';
 
 interface SimilarStartup {
   name: string;
@@ -43,89 +45,71 @@ const STAGE_LABELS: Record<string, string> = {
   PUBLIC: 'Public',
 };
 
+/** Card width in pixels; the arrows move by two cards. */
+const CARD = 252;
+
 export default function SimilarStartupsCarousel({ startups }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   if (!startups?.length) return null;
 
   const scroll = (dir: 'left' | 'right') => {
-    if (!scrollRef.current) return;
-    const cardWidth = 220;
-    scrollRef.current.scrollBy({ left: dir === 'left' ? -cardWidth * 2 : cardWidth * 2, behavior: 'smooth' });
+    scrollRef.current?.scrollBy({ left: (dir === 'left' ? -1 : 1) * (CARD + 12) * 2, behavior: 'smooth' });
   };
+  const arrow = 'flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors';
 
   return (
     <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between gap-4 mb-4">
         <div>
-          <h2 className="font-sora font-bold text-xl text-navy dark:text-white">Similar Startups</h2>
-          <p className="text-xs text-gray-400 font-jakarta mt-0.5">Based on sector, stage, and location</p>
+          <h2 className="font-sora font-bold text-base sm:text-lg text-navy dark:text-white flex items-center gap-2.5"><SectionIcon><Shapes /></SectionIcon> Similar Startups</h2>
+          <p className="text-[13px] text-gray-500 dark:text-gray-400 font-jakarta mt-1">Based on sector, stage and location</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => scroll('left')}
-            className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:border-brand hover:text-brand transition-colors text-gray-500"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => scroll('right')}
-            className="w-8 h-8 rounded-full border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:border-brand hover:text-brand transition-colors text-gray-500"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        {/* Arrows only when there is more than fits on a computer screen */}
+        <div className={`${startups.length > 4 ? 'hidden sm:flex' : 'hidden'} items-center gap-2`}>
+          <button type="button" onClick={() => scroll('left')} aria-label="Earlier startups" className={arrow}><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+          <button type="button" onClick={() => scroll('right')} aria-label="More startups" className={arrow}><ChevronRight className="w-4 h-4" aria-hidden /></button>
         </div>
       </div>
 
-      <div
-        ref={scrollRef}
-        className="flex gap-4 overflow-x-auto scrollbar-hide pb-2"
-        style={{ scrollSnapType: 'x mandatory' }}
-      >
+      <div ref={scrollRef} className="flex gap-3 overflow-x-auto scrollbar-hide pb-2 -mx-4 px-4 sm:mx-0 sm:px-0" style={{ scrollSnapType: 'x mandatory' }}>
         {startups.map((s) => (
           <Link
             key={s.slug}
             href={`/startups/${s.slug}`}
-            style={{ scrollSnapAlign: 'start', minWidth: '210px', maxWidth: '210px' }}
-            className="group flex flex-col bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 hover:border-brand/40 hover:shadow-lg transition-all duration-200 shrink-0"
+            style={{ scrollSnapAlign: 'start', width: CARD }}
+            className="group flex shrink-0 flex-col rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition-colors hover:border-gray-400 dark:hover:border-gray-600"
           >
-            {/* Logo */}
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand/10 to-gray-100 dark:from-brand/20 dark:to-gray-800 flex items-center justify-center overflow-hidden mb-3 shrink-0">
-              {s.logoUrl ? (
-                <Image src={s.logoUrl} alt={s.name} className="w-10 h-10 object-contain" width={40} height={40} sizes="40px" />
-              ) : (
-                <Building2 className="w-6 h-6 text-brand" />
-              )}
-            </div>
-
-            {/* Name + tagline */}
-            <h3 className="font-sora font-bold text-sm text-navy dark:text-white group-hover:text-brand transition-colors line-clamp-1 mb-1">
-              {s.name}
-            </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 font-jakarta leading-relaxed line-clamp-2 flex-1 mb-3">
-              {s.tagline}
-            </p>
-
-            {/* Meta */}
-            <div className="space-y-1.5 mt-auto">
-              {s.headquartersCity && (
-                <span className="flex items-center gap-1 text-xs text-gray-400 font-jakarta">
-                  <MapPin className="w-2.5 h-2.5 shrink-0" />
-                  {s.headquartersCity}
-                </span>
-              )}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {s.stage && (
-                  <span className="text-xs font-bold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 px-1.5 py-0.5 rounded-full uppercase">
-                    {STAGE_LABELS[s.stage] || s.stage}
-                  </span>
-                )}
-                {s.matchReason && (
-                  <span className="text-xs font-bold bg-brand/10 text-brand px-1.5 py-0.5 rounded-full">
-                    {s.matchReason}
-                  </span>
+            {/* Logo beside the name and city */}
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800">
+                {s.logoUrl ? (
+                  <Image src={s.logoUrl} alt="" className="h-full w-full object-cover" width={44} height={44} sizes="44px" />
+                ) : (
+                  <span className="font-sora text-base font-bold text-gray-500 dark:text-gray-400" aria-hidden><CompanyMark /></span>
                 )}
               </div>
+              <div className="min-w-0">
+                <h3 className="font-sora text-sm font-bold text-navy dark:text-white truncate group-hover:underline">{s.name}</h3>
+                {s.headquartersCity && (
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
+                    <MapPin className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{s.headquartersCity}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <p className="mt-3 flex-1 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400 font-jakarta line-clamp-2">{s.tagline}</p>
+
+            {/* Stage, and why it is here */}
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-gray-800 pt-3">
+              {s.stage ? (
+                <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-[11px] font-semibold text-gray-700 dark:text-gray-300">{STAGE_LABELS[s.stage] || s.stage}</span>
+              ) : <span />}
+              <span className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-gray-500 dark:text-gray-400 font-jakarta">
+                <span className="truncate">{s.matchReason}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-gray-900 dark:group-hover:text-white" aria-hidden />
+              </span>
             </div>
           </Link>
         ))}

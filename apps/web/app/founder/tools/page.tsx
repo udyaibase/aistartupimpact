@@ -94,7 +94,7 @@ export default async function ToolsPage() {
         <EmptyGuide
           icon={Wrench}
           title="You haven’t listed a tool yet"
-          action={<Link href="/founder/tools/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> List your tool</Link>}
+          action={<Link href="/founder/tools/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> Add your AI tool</Link>}
         >
           Built an AI product? List it so people can discover it in the tools directory. We review every submission and email you once it’s live.
         </EmptyGuide>

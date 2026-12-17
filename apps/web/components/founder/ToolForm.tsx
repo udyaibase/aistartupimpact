@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Upload, X, Loader2, Plus } from 'lucide-react';
 import { submitToolAction, updateToolAction, getTagGroupsForFounderAction, getToolTagIdsAction } from '@/app/founder/tools/actions';
-import { toolRequiredError, toolMissingList, founderMustHaveError } from '@udyaibase/utils/tool-required';
+import { toolRequiredError, toolMissingList, founderMustHaveErrors, withHttps } from '@udyaibase/utils/tool-required';
 import { FormProblemList, useFormProblems } from '@/components/ui/FormProblems';
 import { TOOL_DESCRIPTION_MAX, TOOL_TAGLINE_MAX } from '@/lib/founder/listing-validation';
 import { FAQManager, type FAQ } from '@/components/shared/FAQManager';
@@ -59,7 +59,10 @@ type ToolFormTool = AiTool & {
 };
 
 const NEW_TOOL: ToolFormTool = { id: '', name: '', slug: '', tagline: '', description: '', websiteUrl: '', pricingModel: 'FREEMIUM', status: 'PENDING', useCases: [], launchYear: new Date().getFullYear() };
-const NEW_DRAFT_KEY = 'draft_founder_new_tool';
+/** The older draft, shared by everyone who used this browser. It is deleted on arrival: nobody can say whose it is. */
+const OLD_SHARED_DRAFT_KEY = 'draft_founder_new_tool';
+/** A new tool's unfinished form, kept in this browser for one account only (the id, never the email). */
+const newDraftKey = (owner: string | undefined) => (owner ? `draft_founder_new_tool:${owner}` : null);
 
 /** The site's host, to warn when an edit moves a verified listing to another domain. The server makes the final call. */
 function hostOf(url: string | null | undefined): string {
@@ -71,7 +74,7 @@ function hostOf(url: string | null | undefined): string {
 }
 
 /** The form for a tool. Pass the listing to edit it; without one, it's the form for a new tool. */
-export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
+export default function ToolForm({ tool: existing, draftOwner }: { tool?: ToolFormTool; /** The signed-in founder's id: a new tool's unfinished form is kept for this account only. */ draftOwner?: string }) {
   const isNew = !existing;
   const tool = existing ?? NEW_TOOL;
   const [success, setSuccess] = useState(false);
@@ -103,8 +106,10 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
 
   // Load draft from localStorage on mount
   useEffect(() => {
-    const draftKey = isNew ? NEW_DRAFT_KEY : `draft_founder_edit_tool_${tool.id}`;
-    const draft = localStorage.getItem(draftKey);
+    // Another person may have used this browser: their unfinished form must never open in this account.
+    try { localStorage.removeItem(OLD_SHARED_DRAFT_KEY); } catch { /* storage is off */ }
+    const draftKey = isNew ? newDraftKey(draftOwner) : `draft_founder_edit_tool_${tool.id}`;
+    const draft = draftKey ? localStorage.getItem(draftKey) : null;
     if (draft) {
       try {
         const { formData: dForm, faqs: dFaqs, screenshots: dScreenshots, socialLinks: dSocial } = JSON.parse(draft);
@@ -162,11 +167,12 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
   // Save draft on changes
   useEffect(() => {
     if (!draftLoaded) return;
-    const draftKey = isNew ? NEW_DRAFT_KEY : `draft_founder_edit_tool_${tool.id}`;
+    const draftKey = isNew ? newDraftKey(draftOwner) : `draft_founder_edit_tool_${tool.id}`;
+    if (!draftKey) return;
     // Browser storage is readable by anyone using this computer, so the draft never holds people's names.
     const { founderNames: _names, ...companyDetails } = formData;
     localStorage.setItem(draftKey, JSON.stringify({ formData: companyDetails, faqs, screenshots, socialLinks }));
-  }, [formData, faqs, screenshots, socialLinks, draftLoaded, tool.id]);
+  }, [formData, faqs, screenshots, socialLinks, draftLoaded, tool.id, isNew, draftOwner]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const value = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
@@ -275,8 +281,8 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
       // Only a new listing must be complete here; for an edit the server allows details that were already missing.
       // The LinkedIn page and the headquarters are asked for on every save.
       const incomplete = isNew
-        ? toolRequiredError({ ...formData, features: bare(featuresArray), useCases: bare(useCasesArray) })
-        : founderMustHaveError({ linkedinUrl: formData.linkedinUrl, headquarters: formData.headquartersCountry });
+        ? toolRequiredError({ ...formData, linkedinUrl: withHttps(formData.linkedinUrl), features: bare(featuresArray), useCases: bare(useCasesArray) })
+        : founderMustHaveErrors({ linkedinUrl: withHttps(formData.linkedinUrl), headquarters: formData.headquartersCountry }).join(' ') || null;
       if (incomplete) throw new Error(incomplete);
 
       const founderNamesArray = formData.founderNames
@@ -311,14 +317,15 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
         pros: pros.length > 0 ? pros : undefined,
         cons: cons.length > 0 ? cons : undefined,
         twitterUrl: formData.twitterUrl || undefined,
-        linkedinUrl: formData.linkedinUrl || undefined,
+        linkedinUrl: withHttps(formData.linkedinUrl) || undefined,
         socialLinks: socialLinks.filter(l => l.url.trim()).length > 0 ? socialLinks.filter(l => l.url.trim()) : undefined,
       };
 
       if (isNew) {
         const created = await submitToolAction(payload);
         if (!created.success) throw new Error(created.error || 'Submission failed');
-        localStorage.removeItem(NEW_DRAFT_KEY);
+        const newKey = newDraftKey(draftOwner);
+        if (newKey) localStorage.removeItem(newKey);
         setSuccess(true);
         return;
       }
@@ -537,7 +544,7 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
 
       {/* Social Links */}
       <div className="border-t border-gray-100 dark:border-gray-800 pt-6">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Social Links</h3>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Social links</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
             <label htmlFor="tool-twitter-x" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Twitter / X</label>
@@ -557,14 +564,16 @@ export default function ToolForm({ tool: existing }: { tool?: ToolFormTool }) {
               name="linkedinUrl"
               value={formData.linkedinUrl}
               onChange={handleChange}
+              // Typed without https:// is fine: it is completed on leaving the field.
+              onBlur={() => setFormData((f) => (f.linkedinUrl.trim() && withHttps(f.linkedinUrl) !== f.linkedinUrl ? { ...f, linkedinUrl: withHttps(f.linkedinUrl) } : f))}
               className="input-field text-sm"
-              placeholder="https://linkedin.com/company/..."
+              placeholder="linkedin.com/company/your-company"
               required
             />
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Additional Social Links</label>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Additional social links</label>
           <div className="space-y-2">
             {socialLinks.map((link, index) => (
               <div key={index} className="flex gap-2 items-center">

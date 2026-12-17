@@ -1,5 +1,5 @@
 import { prisma } from '@udyaibase/database';
-import { sendEmailFireAndForget } from '@/lib/email/send';
+import { sendEmailBatch, sendEmailFireAndForget } from '@/lib/email/send';
 import { effectiveHostPlan, registrationLimit, EVENT_BOOST, HOST_PLANS } from '@/lib/events/plans';
 import { sendConfirmationEmail } from '@/lib/events/register-event';
 import { refreshPaths } from '@/lib/revalidate';
@@ -60,8 +60,9 @@ export async function sendMeetingLinkUpdate(eventId: string): Promise<number> {
   const timeZone = ev.timezone || 'Asia/Kolkata';
   const when = `${ev.startAt.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone })}, ${ev.startAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone })}`;
   const link = esc(ev.meetingLink);
-  for (const p of people) {
-    sendEmailFireAndForget({
+  // 100 emails per call to the email service, and each call is waited for: a big event is a few calls, and none
+  // is cut off when the request ends (one un-awaited send per person could be, and ran into the rate limit).
+  const mail = people.map((p) => ({
       to: p.guestEmail!,
       from: FROM,
       subject: `Join link for ${ev.title}`,
@@ -71,9 +72,13 @@ export async function sendMeetingLinkUpdate(eventId: string): Promise<number> {
 <p style="margin:0 0 16px">${button(link, 'Join the event')}</p>
 <p style="margin:0 0 16px;font-size:13px;color:#6b7280;word-break:break-all">${link}</p>
 <p style="margin:0;font-size:12px;color:#6b7280">This link is for registered attendees. Please don’t share it.</p>`),
-    });
+  }));
+  let sent = 0;
+  for (let i = 0; i < mail.length; i += 100) {
+    const results = await sendEmailBatch(mail.slice(i, i + 100));
+    sent += results.filter((r) => r.success).length;
   }
-  return people.length;
+  return sent;
 }
 
 /** Tell the host, once per event, that people are being waitlisted because of their plan's cap. */
@@ -112,7 +117,9 @@ export async function promoteWaitlist(eventId: string): Promise<number> {
     select: { id: true, status: true, endAt: true, approvalRequired: true, capacity: true, boostedAt: true, registrationCount: true, deletedAt: true, organizer: { select: { plan: true, planExpiresAt: true, email: true } } },
   });
   if (!ev || ev.deletedAt || ev.status !== 'PUBLISHED' || ev.endAt < new Date() || !ev.organizer) return 0;
-  const open = registrationLimit(effectiveHostPlan(ev.organizer), ev) - ev.registrationCount;
+  // A seat someone is paying for right now is taken: its buyer is always confirmed when the payment lands.
+  const holds = await prisma.eventRegistration.count({ where: { eventId, status: 'PENDING_PAYMENT', paymentExpiresAt: { gt: new Date() }, deletedAt: null } });
+  const open = registrationLimit(effectiveHostPlan(ev.organizer), ev) - ev.registrationCount - holds;
   if (open <= 0) return 0;
 
   const promoted = await prisma.$queryRawUnsafe<{ guestName: string | null; guestEmail: string; qrToken: string }[]>(

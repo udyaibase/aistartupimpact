@@ -51,7 +51,7 @@ export default function MyEventsClient() {
       <div className="space-y-3">
         {[1, 2, 3].map(i => (
           <div key={i} className="flex gap-3 p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 animate-pulse">
-            <div className="w-[72px] h-[72px] rounded-xl bg-gray-100 dark:bg-gray-800 shrink-0" />
+            <div className="w-24 aspect-[16/9] self-start rounded-xl bg-gray-100 dark:bg-gray-800 shrink-0" />
             <div className="flex-1 space-y-2 py-1">
               <div className="h-4 w-3/4 bg-gray-100 dark:bg-gray-800 rounded" />
               <div className="h-3 w-1/2 bg-gray-100 dark:bg-gray-800 rounded" />
@@ -122,9 +122,9 @@ function EventRegCard({ reg, isPast }: { reg: Registration; isPast?: boolean }) 
     <div className={`bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-4 transition-all ${isPast ? "opacity-70" : ""}`}>
       <div className="flex gap-3">
         {/* Cover */}
-        <div className="w-[72px] h-[72px] rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
+        <div className="w-24 aspect-[16/9] self-start rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">
           {reg.eventCoverImageUrl ? (
-            <Image src={reg.eventCoverImageUrl} alt="" width={72} height={72} className="w-full h-full object-cover" />
+            <Image src={reg.eventCoverImageUrl} alt="" width={96} height={54} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center"><Calendar className="w-6 h-6 text-gray-300" /></div>
           )}

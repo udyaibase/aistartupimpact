@@ -1,5 +1,12 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import LanguagePicker from './LanguagePicker';
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: 'How Udyaibase collects, uses, stores and protects personal data, and how to see, correct or delete yours.',
+  alternates: { canonical: '/privacy' },
+};
+
 export default function PrivacyPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">

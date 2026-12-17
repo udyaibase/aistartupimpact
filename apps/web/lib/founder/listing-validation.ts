@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isOwnMediaUrl } from '@/lib/own-media';
 
 /**
  * Server checks for what founders submit about their listings. These are public pages, and server actions can be
@@ -91,6 +92,18 @@ export function overFormLimit(label: string, value: string | null | undefined, m
   if (text.length <= max) return null;
   if (stored !== undefined && stored !== null && text === stored.trim()) return null;
   return `${label} must be ${max.toLocaleString('en-IN')} characters or fewer`;
+}
+
+/**
+ * A logo must be a picture uploaded here (our own media storage), never a link to someone else's server: our
+ * share-image maker and every visitor's and reviewer's browser load it. A logo that is already on the listing and
+ * wasn't changed may stay, so older listings can still be edited.
+ */
+export function ownLogoProblem(value: string | null | undefined, stored?: string | null): string | null {
+  const url = (value ?? '').trim();
+  if (!url) return null;
+  if (stored !== undefined && stored !== null && url === stored.trim()) return null;
+  return isOwnMediaUrl(url) ? null : 'Upload the logo here instead of pasting a link.';
 }
 
 /** Startup descriptions are capped at 1,000 characters everywhere (founder portal and admin). */

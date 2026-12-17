@@ -1,6 +1,10 @@
 'use client';
 
-import Link from 'next/link';
+// Pages are loaded ahead only when someone points at, touches or tabs to a link, not for every link on screen:
+// on a phone that was dozens of background downloads on each page view.
+import { ADVERTISE_OPEN } from '@/lib/advertise-open';
+import { usePathname } from 'next/navigation';
+import Link from '@/components/IntentLink';
 import { CookieSettingsLink } from '@/components/CookieConsent';
 import Logo from '@/components/Logo';
 import SubscribeForm from '@/components/SubscribeForm';
@@ -16,6 +20,7 @@ const footerColumns: FooterGroup[][] = [
       title: 'Platform',
       links: [
         { label: 'AI Startups', href: '/startups' },
+        { label: 'Founders', href: '/founders' },
         { label: 'AI Tools', href: '/tools' },
         { label: 'AI Jobs', href: '/jobs' },
         { label: 'Events', href: '/events' },
@@ -34,7 +39,8 @@ const footerColumns: FooterGroup[][] = [
         { label: 'List Your Startup', href: '/submit-startup' },
         { label: 'Submit AI Tool', href: '/submit-tool' },
         { label: 'Founder Login', href: '/auth/login' },
-        { label: 'Advertise', href: '/advertise' },
+        { label: 'Feature Your Story', href: '/feature-your-story' },
+        ...(ADVERTISE_OPEN ? [{ label: 'Advertise', href: '/advertise' }] : []),
         { label: 'Pricing', href: '/hire/pricing' },
       ],
     },
@@ -63,6 +69,7 @@ const footerColumns: FooterGroup[][] = [
         { label: 'About', href: '/about' },
         { label: 'Careers', href: '/careers' },
         { label: 'Newsletter', href: '/newsletter' },
+        { label: 'Partner With Us', href: '/partner' },
         { label: 'Contact', href: '/contact' },
         // Set the URL once the status page (BetterStack or Upptime) is live.
         { label: 'Status', href: null, soon: true },
@@ -231,13 +238,17 @@ export const DPIIT_CERTIFICATE_URL = 'https://recognition-be.startupindia.gov.in
  * its links.
  */
 export default function Footer() {
+  // The newsletter page is itself the sign-up: a second form right under it would repeat the first one.
+  const pathname = usePathname() || '';
+  const onNewsletterPage = pathname === '/newsletter' || pathname.startsWith('/newsletter/');
   return (
     <footer className="hidden lg:block bg-black relative">
       {/* Red top stroke with glow */}
       <div className="h-[2px] bg-brand shadow-[0_4px_20px_rgba(239,68,68,0.5)]" />
       <div className="h-6 bg-gradient-to-b from-[color:color-mix(in_srgb,var(--brand-color)_15%,transparent)] to-transparent" />
 
-      {/* Newsletter card */}
+      {/* Newsletter card: on every page except the newsletter page itself */}
+      {!onNewsletterPage && (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
         <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#17171b] via-[#0f0f12] to-[#0a0a0b]">
           {/* Faint grid, fading out toward the right */}
@@ -287,6 +298,7 @@ export default function Footer() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Main footer: brand block + 4 link columns */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 sm:pt-14 sm:pb-14">
@@ -359,8 +371,8 @@ export default function Footer() {
 
       {/* Bottom bar: legal links, then copyright + cookie settings + socials */}
       <div className="border-t border-gray-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <nav aria-label="Legal" className="mb-5 sm:mb-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+          <nav aria-label="Legal" className="mb-5 border-b border-gray-900 pb-5 sm:mb-6 sm:pb-6">
             <ul className="flex flex-wrap items-center justify-center gap-y-2 text-[12px] font-jakarta text-gray-500">
               {legalLinks.map((link, i) => (
                 <li key={link.href} className="flex items-center">

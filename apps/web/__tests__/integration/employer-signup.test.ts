@@ -9,6 +9,7 @@ vi.mock('@/lib/employer/signup', () => ({ ...m, SIGNUP_PURPOSE: 'employer_signup
 vi.mock('@/lib/startups/domain-otp', () => ({ checkDomainCode: m.checkDomainCode }));
 vi.mock('@/lib/turnstile', () => ({ verifyTurnstileToken: m.verifyTurnstileToken }));
 vi.mock('@udyaibase/utils', () => ({ isDisposableEmail: (e: string) => e.endsWith('@mailinator.com') }));
+vi.mock('@/lib/security/email-domains', () => ({ isBlockedEmail: async (e: string) => e.endsWith('@mailinator.com') }));
 vi.mock('@udyaibase/database', () => ({ prisma: { startup: { findFirst: m.startupFind } } }));
 vi.mock('@/lib/rate-limit', () => ({
   authRateLimit: null, apiRateLimit: null, companyCreateRateLimit: null, getClientIdentifier: () => '1.2.3.4',

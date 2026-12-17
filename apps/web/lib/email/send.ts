@@ -77,13 +77,27 @@ export function emailLogText(html: string): string {
 function skipTestEmail(opts: { to: string; subject: string; html: string; type?: string }): SendResult {
   if (process.env.NODE_ENV !== 'production') {
     const text = emailLogText(opts.html);
-    console.info(`[email:test-inbox] to=${logSafe(opts.to)} type=${logSafe(opts.type || 'unknown')}\n  subject: ${logSafe(opts.subject)}\n  ${logSafe(text.slice(0, 600))}`);
+    // Each value is put on one line here, at the call, so a crafted address or subject cannot start a fake log line.
+    const line = (v: unknown) => String(v ?? '').replace(/[\n\r]/g, ' ').slice(0, 600);
+    console.info('[email:test-inbox] to=%s type=%s\n  subject: %s\n  %s', line(opts.to), line(opts.type || 'unknown'), line(opts.subject), line(text));
   }
   logEmail({ type: opts.type || 'unknown', to: opts.to, subject: opts.subject, status: 'skipped_test_address' });
   return { success: true };
 }
 
-export async function sendEmail(opts: SendEmailOptions): Promise<SendResult> {
+/**
+ * Header fields kept to one clean line, whatever the caller passed. Subjects often carry a name someone typed
+ * (a person, a startup, an event): line breaks and control characters are removed here, in the one place every
+ * email passes through, so no caller has to remember. A reply-to that isn't a single plain address is dropped.
+ */
+export function headerSafe<T extends { subject: string; replyTo?: string }>(opts: T): T {
+  const subject = String(opts.subject ?? '').replace(/[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 250);
+  const replyTo = opts.replyTo && /^[^\s<>,;"\\]+@[^\s<>,;"\\]+\.[^\s<>,;"\\]+$/.test(opts.replyTo) && opts.replyTo.length <= 254 ? opts.replyTo : undefined;
+  return { ...opts, subject, replyTo };
+}
+
+export async function sendEmail(input: SendEmailOptions): Promise<SendResult> {
+  const opts = headerSafe(input);
   if (isTestAddress(opts.to)) return skipTestEmail(opts);
   const client = getResend();
   if (!client) {
@@ -153,9 +167,10 @@ export function sendEmailFireAndForget(opts: SendEmailOptions): void {
  * Returns one result per input, in order.
  */
 export async function sendEmailBatch(
-  items: Array<Omit<SendEmailOptions, 'attachments'>>,
+  input: Array<Omit<SendEmailOptions, 'attachments'>>,
   opts: { idempotencyKey?: string } = {},
 ): Promise<SendResult[]> {
+  const items = input.map(headerSafe);
   const client = getResend();
   if (!client) return items.map(() => ({ success: false, error: 'Resend not configured' }));
   if (items.length === 0) return [];

@@ -20,7 +20,6 @@ const ROUTES: [string, string, Record<string, unknown>?][] = [
   ['/api/reports', '@/app/api/reports/route'],
   ['/api/jobs/x/report', '@/app/api/jobs/[slug]/report/route'],
   ['/api/events/x/report', '@/app/api/events/[slug]/report/route'],
-  ['/api/startups/submit', '@/app/api/startups/submit/route'],
   ['/api/funding-data/send-code', '@/app/api/funding-data/send-code/route', { email: 'a@b.co' }],
 ];
 

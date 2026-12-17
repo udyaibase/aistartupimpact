@@ -171,7 +171,7 @@ export default function FoundersDetailsManager({ founders, onChange, maxFounders
           </div>
 
           {/* Row 2: LinkedIn + Twitter */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[13px] font-semibold text-gray-600 dark:text-gray-300 mb-1">LinkedIn URL</label>
               <input

@@ -248,7 +248,7 @@ function EventCard({ event, now }: { event: Event; now: Date | null }) {
         {/* Cover image */}
         {event.coverImageUrl && (
           <div className="hidden sm:block shrink-0 self-center">
-            <div className="w-[140px] h-[140px] rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800">
+            <div className="w-[200px] aspect-[16/9] rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={event.coverImageUrl}

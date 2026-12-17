@@ -85,6 +85,11 @@ export async function startTicketCheckout(p: CheckoutParams) {
     if (existing && !existing.deletedAt && ['CONFIRMED', 'CHECKED_IN', 'PENDING_APPROVAL', 'WAITLISTED'].includes(existing.status)) {
       throw new TicketError('You are already registered for this event.', 409, 'already_registered');
     }
+    // This row is the only record of a payment we still owe back (a refund that has not gone through yet).
+    // Starting a new checkout on it would wipe that record, so the buyer waits until the refund is done.
+    if (existing && (existing.paymentStatus === 'REFUND_PENDING' || (existing.status === 'CANCELLED' && existing.paymentStatus === 'PAID'))) {
+      throw new TicketError('A refund for your earlier payment is still on its way. You can buy again once it is done, or contact support.', 409, 'refund_pending');
+    }
     // Same buyer, same ticket, hold still running (a retry or a second tab): hand back the order they already have.
     // Replacing it would leave the first order with no record, so paying it would take money and issue no ticket.
     if (
@@ -173,11 +178,15 @@ export async function confirmTicketPayment(orderId: string, paymentId: string): 
     const cur = await tx.eventRegistration.findUnique({ where: { id: reg.id }, select: { status: true, paymentStatus: true, paymentExpiresAt: true } });
     if (!cur || !['PENDING', 'FAILED', 'EXPIRED'].includes(cur.paymentStatus ?? '')) return 'already' as const;
     const now = new Date();
+    // The host cancelled or deleted the event while this buyer was paying. Cancelling refunds only tickets that
+    // were already paid at that moment, so this payment would otherwise be kept for an event that is not happening.
+    const ev = await tx.event.findUnique({ where: { id: reg.eventId }, select: { status: true, deletedAt: true } });
+    const eventOff = !ev || !!ev.deletedAt || ev.status === 'CANCELLED';
     const holdValid = cur.status === 'PENDING_PAYMENT' && !!cur.paymentExpiresAt && cur.paymentExpiresAt > now;
-    if (!holdValid && !(await seatStillFree(tx, reg.eventId, reg.ticketTierId, reg.guestEmail ?? '', now))) {
+    if (eventOff || (!holdValid && !(await seatStillFree(tx, reg.eventId, reg.ticketTierId, reg.guestEmail ?? '', now)))) {
       // Claim it for refund first, so the webhook and the checkout callback can't both refund.
       await tx.eventRegistration.update({ where: { id: reg.id }, data: { status: 'CANCELLED', paymentStatus: 'REFUND_PENDING', razorpayPaymentId: paymentId, paidAt: now, paymentExpiresAt: null, cancelledAt: now } });
-      return 'no_room' as const;
+      return eventOff ? 'event_off' as const : 'no_room' as const;
     }
     await tx.eventRegistration.update({
       where: { id: reg.id },
@@ -188,8 +197,8 @@ export async function confirmTicketPayment(orderId: string, paymentId: string): 
   });
 
   if (outcome === 'already') return 'already';
-  if (outcome === 'no_room') {
-    await refundSoldOutPayment(reg.id, paymentId, reg.amountPaise ?? 0, reg.eventId, reg.guestEmail, reg.guestName);
+  if (outcome === 'no_room' || outcome === 'event_off') {
+    await refundSoldOutPayment(reg.id, paymentId, reg.amountPaise ?? 0, reg.eventId, reg.guestEmail, reg.guestName, outcome === 'event_off');
     return 'refunded';
   }
   sendConfirmationEmail(reg.eventId, reg.guestEmail!, reg.guestName || 'there', reg.qrToken).catch(() => {});
@@ -238,7 +247,7 @@ export async function recoverSupersededTicketOrder(orderId: string, paymentId: s
     await refundPayment(paymentId, order.amount, { registrationId, reason: 'superseded_order' }, { reverseTransfers: true });
     refunded = true;
   } catch (err) {
-    console.error('[ticket] superseded-order refund failed', orderId, err instanceof Error ? err.message : err);
+    console.error('[ticket] superseded-order refund failed %s %s', String(orderId).replace(/[\n\r]/g, ''), String(err instanceof Error ? err.message : err).replace(/[\n\r]/g, ''));
   }
   await opsAlert(
     refunded ? 'ticket-duplicate-refunded' : 'ticket-orphan-payment',
@@ -287,9 +296,9 @@ async function seatStillFree(tx: Tx, eventId: string, ticketTierId: string | nul
 }
 
 /** Refund a payment that arrived after its seat sold (full amount, host transfer reversed) and tell the buyer. */
-async function refundSoldOutPayment(registrationId: string, paymentId: string, amountPaise: number, eventId: string, email: string | null, name: string | null) {
+async function refundSoldOutPayment(registrationId: string, paymentId: string, amountPaise: number, eventId: string, email: string | null, name: string | null, eventOff = false) {
   try {
-    const refundId = await refundPayment(paymentId, amountPaise, { registrationId, reason: 'sold_out_after_hold_expired' }, { reverseTransfers: true });
+    const refundId = await refundPayment(paymentId, amountPaise, { registrationId, reason: eventOff ? 'event_cancelled_during_payment' : 'sold_out_after_hold_expired' }, { reverseTransfers: true });
     await prisma.eventRegistration.update({ where: { id: registrationId }, data: { paymentStatus: 'REFUNDED', refundId, refundedAt: new Date() } });
   } catch (err) {
     // Stays REFUND_PENDING: visible to admins and retried from the dashboard; the buyer still gets told.
@@ -299,9 +308,12 @@ async function refundSoldOutPayment(registrationId: string, paymentId: string, a
   const ev = await prisma.event.findUnique({ where: { id: eventId }, select: { title: true } });
   sendEmailFireAndForget({
     to: email,
-    subject: `Sold out: your payment for ${ev?.title ?? 'the event'} is being refunded`,
+    subject: eventOff ? `Event cancelled: your payment for ${ev?.title ?? 'the event'} is being refunded` : `Sold out: your payment for ${ev?.title ?? 'the event'} is being refunded`,
     type: 'event_ticket_sold_out_refund',
-    html: shell(`
+    html: shell(eventOff ? `
+<h1 style="font-size:20px;margin:0 0 8px">This event was cancelled while you were paying</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.6">Hi ${esc(name || 'there')}, the host cancelled <strong>${esc(ev?.title ?? 'the event')}</strong> just as your payment came through, so no ticket was issued. We are refunding the full ₹${(amountPaise / 100).toLocaleString('en-IN')} to your original payment method. Banks usually show it within 5–7 working days.</p>
+<p style="margin:0">${button(`${SITE}/events`, 'Find other events')}</p>` : `
 <h1 style="font-size:20px;margin:0 0 8px">Sorry, the last seat sold while you were paying</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.6">Hi ${esc(name || 'there')}, your payment for <strong>${esc(ev?.title ?? 'the event')}</strong> came through after your 15-minute hold ended, and the event had sold out by then. We've refunded the full ₹${(amountPaise / 100).toLocaleString('en-IN')} to your original payment method. Banks usually show it within 5–7 working days.</p>
 <p style="margin:0">${button(`${SITE}/events`, 'Find other events')}</p>`),

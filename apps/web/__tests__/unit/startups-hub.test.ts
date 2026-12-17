@@ -45,10 +45,12 @@ describe('the startup directory is two pages', () => {
   });
 
   it('the home has its browsing sections, each hidden when it has nothing to show', () => {
-    for (const id of ['startups-sectors', 'startups-funded', 'startups-hiring', 'startups-cities', 'startups-stages', 'startups-stories', 'startups-new', 'startups-all', 'startups-submit']) {
+    for (const id of ['startups-sectors', 'startups-latest', 'startups-hiring', 'startups-cities', 'startups-stages', 'startups-stories', 'startups-new', 'startups-all', 'startups-submit']) {
       expect(hub).toContain(`id="${id}"`);
     }
-    expect(hub).toContain('hub.rounds.length > 0 &&');
+    // Funding rounds show once, in the hero card; when there are none it lists the newest startups instead.
+    expect(hub).toContain('hub.rounds.length\n    ? {');
+    expect(hub).not.toContain('id="startups-funded"');
     expect(hub).toContain('hub.hiring.length > 0 &&');
     expect(hub).toContain('hub.stories.length > 0 &&');
   });
@@ -60,7 +62,8 @@ describe('the startup directory is two pages', () => {
   it('the founder banner is the last section and only claims what the site does', () => {
     expect(hub.indexOf('id="startups-submit"')).toBeGreaterThan(hub.indexOf('id="startups-all"'));
     expect(hub).toContain('usually within 2 to 3 business days');
-    expect(src('app/founder/startups/new/page.tsx')).toMatch(/within 2.3 business days/);
+    // The same promise is made to the founder on the card they see after submitting.
+    expect(src('components/founder/StartupForm.tsx')).toMatch(/within 2.3 business days/);
     expect(src('app/founder/analytics/page.tsx')).toContain(`"entityType" = 'STARTUP'`);
   });
 });
@@ -86,7 +89,9 @@ describe('the filter sidebar on the full startup list', () => {
   const sidebar = src('components/startups/StartupFilterSidebar.tsx');
 
   it('counts each filter with the other filters applied but not its own', () => {
-    expect(dir).toContain('baseWhere({ ...f, [key]: undefined }, text)');
+    expect(dir).toContain('baseWhere({ ...f, [key]: undefined }, null)');
+    // With a text search the matching startups are found once, and all eight counts read from that list.
+    expect(dir).toContain('WITH matched AS MATERIALIZED (SELECT s.* FROM "Startup" s WHERE s."deletedAt" IS NULL AND s."isApproved" = true AND ${text.where})');
     for (const key of ['category', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status']) {
       expect(dir).toContain(`without('${key}')`);
     }
@@ -120,7 +125,7 @@ describe('sticky parts never sit under the site header or the search bar', () =>
     expect(src('app/(public)/tools/[slug]/page.tsx')).toContain('lg:sticky lg:top-32');
   });
   it('header links stay on one line at laptop widths', () => {
-    expect(src('components/layout/Navbar.tsx')).toContain('px-2 xl:px-3 py-2 whitespace-nowrap');
+    expect(src('components/layout/NavMenus.tsx')).toContain('px-2 xl:px-3 py-2 whitespace-nowrap');
   });
 });
 
@@ -131,10 +136,12 @@ describe('the startups hub has its own look, not a copy of the tools hub', () =>
     expect(hub).toContain("label: 'Latest funding rounds'");
     expect(hub).not.toContain('AI startup tracker');
   });
-  it('shows sectors as a ranked list, and sectors hidden on phones still appear as chips', () => {
-    expect(hub).toContain('const ranked = hub.sectorList.slice(0, RANKED);');
-    expect(hub).toContain("rank > MOBILE_RANKED ? 'hidden sm:block'");
-    expect(hub).toContain('const mobileOnlyChips = ranked.slice(MOBILE_RANKED);');
+  it('shows the biggest sector as a tall card, the next seven as small cards, and a link to all of them', () => {
+    expect(hub).toContain('const [topSector, ...restSectors] = hub.sectorList;');
+    expect(hub).toContain('const gridSectors = restSectors.slice(0, 7);');
+    // Phones show five small cards; the link to every sector is always there.
+    expect(hub).toContain("i >= 5 ? 'hidden sm:block'");
+    expect(hub).toContain('All {hub.sectorCount} sectors');
   });
 });
 

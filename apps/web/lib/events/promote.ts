@@ -84,6 +84,12 @@ export async function startPromo(organizerId: string, eventId: string, note: str
     if (source === 'BOOST') {
       const took = await tx.event.updateMany({ where: { id: ev.id, promoCredits: { gt: 0 } }, data: { promoCredits: { decrement: 1 } } });
       if (!took.count) throw new Error('no_credit');
+    } else {
+      // The plan's allowance is "count, then send": one host's promos wait for each other here and the count is
+      // read again, or two sent at the same moment for two events both used the last one.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'host-promo:' + organizerId}))`;
+      const again = await hostPlanStatus(organizerId);
+      if (!again || again.promo.left <= 0) throw new Error('no_credit');
     }
     const c = await tx.eventEmailCampaign.create({
       data: { eventId: ev.id, organizerId, subject, bodyJson: { note: cleanNote }, status: 'SENDING', recipientCount: ids.length, creditSource: source },

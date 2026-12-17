@@ -6,13 +6,13 @@ import { sendAdminReviewAlert, sendSubmissionReceivedEmail } from '@/lib/founder
 import { prisma, saveListingEdit } from '@udyaibase/database';
 import { revalidatePath } from 'next/cache';
 import { validateInput } from '@/lib/validation';
-import { toolSubmissionSchema, overFormLimit, TOOL_TAGLINE_MAX, TOOL_DESCRIPTION_MAX } from '@/lib/founder/listing-validation';
+import { toolSubmissionSchema, overFormLimit, ownLogoProblem, TOOL_TAGLINE_MAX, TOOL_DESCRIPTION_MAX } from '@/lib/founder/listing-validation';
 import { listingFieldLabel } from '@udyaibase/utils';
 import { listingAccess } from '@/lib/founder/listing-access';
 import { refreshPublicListing } from '@/lib/founder/refresh-listing';
 import { logFounderActivity } from '@/lib/founder/activity';
 import { founderAtToolLimit, TOOL_LIMIT_MESSAGE } from '@/lib/founder/limits';
-import { toolRequiredError, toolEditError, founderMustHaveError } from '@udyaibase/utils/tool-required';
+import { toolRequiredError, toolEditError, founderMustHaveError, withHttps } from '@udyaibase/utils/tool-required';
 import { after } from 'next/server';
 import { runToolAiCheck } from '@/lib/startups/ai-check';
 
@@ -59,6 +59,7 @@ export async function submitToolAction(data: ToolSubmission) {
     const checked = validateInput(toolSubmissionSchema, data);
     if (!checked.success) return { success: false, error: checked.error };
     data = checked.data as unknown as ToolSubmission;
+    if (data.linkedinUrl) data.linkedinUrl = withHttps(data.linkedinUrl); // typed without https:// is completed
     // A listing needs its logo, description, LinkedIn page, features, use cases, launch year and country.
     const incomplete = toolRequiredError(data);
     if (incomplete) return { success: false, error: incomplete };
@@ -69,7 +70,7 @@ export async function submitToolAction(data: ToolSubmission) {
       data = { ...data, headquartersCity: loc.city ?? undefined, headquartersCountry: loc.country ?? undefined };
     }
     // Say so, rather than quietly cutting the text off.
-    const limitProblem = overFormLimit('Tagline', data.tagline, TOOL_TAGLINE_MAX) ?? overFormLimit('Description', data.description, TOOL_DESCRIPTION_MAX);
+    const limitProblem = overFormLimit('Tagline', data.tagline, TOOL_TAGLINE_MAX) ?? overFormLimit('Description', data.description, TOOL_DESCRIPTION_MAX) ?? ownLogoProblem(data.logoUrl);
     if (limitProblem) return { success: false, error: limitProblem };
 
     // Generate slug from name
@@ -265,6 +266,7 @@ export async function updateToolAction(id: string, data: ToolSubmission) {
     const checked = validateInput(toolSubmissionSchema, data);
     if (!checked.success) return { success: false, error: checked.error };
     data = checked.data as unknown as ToolSubmission;
+    if (data.linkedinUrl) data.linkedinUrl = withHttps(data.linkedinUrl); // typed without https:// is completed
     // Headquarters city and country only from the standard lists.
     if (data.headquartersCity || data.headquartersCountry) {
       const loc = await checkLocation({ city: data.headquartersCity ?? '', country: data.headquartersCountry ?? '' });
@@ -295,7 +297,8 @@ export async function updateToolAction(id: string, data: ToolSubmission) {
     const mustHave = founderMustHaveError({ linkedinUrl: data.linkedinUrl, headquarters: data.headquartersCountry });
     if (mustHave) return { success: false, error: mustHave };
     const limitProblem = overFormLimit('Tagline', data.tagline, TOOL_TAGLINE_MAX, stored?.tagline ?? null)
-      ?? overFormLimit('Description', data.description, TOOL_DESCRIPTION_MAX, stored?.description ?? null);
+      ?? overFormLimit('Description', data.description, TOOL_DESCRIPTION_MAX, stored?.description ?? null)
+      ?? ownLogoProblem(data.logoUrl, stored?.logoUrl ?? '');
     if (limitProblem) return { success: false, error: limitProblem };
 
     const result = await saveListingEdit('tool', id, {

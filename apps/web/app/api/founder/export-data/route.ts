@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const { success } = await checkRateLimit(strictRateLimit, identifier);
     if (!success) return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 });
 
-    const guard = await founderApi();
+    const guard = await founderApi({ allowUnproven: true }); // data rights hold before the access gate too
     if (guard.error) return guard.error;
     const session = guard.session;
 
@@ -32,6 +32,12 @@ export async function GET(request: NextRequest) {
         website: true,
         company: true,
         previousCompany: true,
+        handle: true,
+        headline: true,
+        city: true,
+        expertise: true,
+        github: true,
+        openTo: true,
         companyEmail: true,
         authProvider: true,
         lastLoginAt: true,
@@ -97,7 +103,7 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    const [settings, team, milestones, content, tickets, verificationLogs, activityLog, payments, webAccount] = await Promise.all([
+    const [settings, team, milestones, content, tickets, feedback, verificationLogs, activityLog, payments, webAccount] = await Promise.all([
       prisma.founder_settings.findFirst({ where: { user_id: session.userId }, select: { public_profile: true } }),
       prisma.founderTeamMember.findMany({ where: { founderId: session.userId }, select: { email: true, name: true, role: true, status: true, createdAt: true } }),
       prisma.founderMilestone.findMany({ where: { founderId: session.userId }, select: { type: true, title: true, description: true, date: true, status: true, createdAt: true } }),
@@ -106,6 +112,7 @@ export async function GET(request: NextRequest) {
         select: { title: true, slug: true, type: true, status: true, content: true, createdAt: true, publishedAt: true },
       }),
       prisma.supportTicket.findMany({ where: { submitterId: session.userId }, select: { ticketNumber: true, subject: true, description: true, status: true, createdAt: true } }),
+      prisma.portalFeedback.findMany({ where: { portal: 'FOUNDER', accountId: session.userId }, select: { kind: true, message: true, rating: true, status: true, reply: true, repliedAt: true, createdAt: true } }),
       prisma.startupVerificationLog.findMany({ where: { userId: session.userId }, select: { action: true, method: true, success: true, ipAddress: true, createdAt: true } }),
       prisma.founderActivityLog.findMany({ where: { founderId: session.userId }, select: { action: true, ipAddress: true, userAgent: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 500 }),
       prisma.advPayment.findMany({ where: { founderId: session.userId }, select: { purpose: true, totalPaise: true, currency: true, createdAt: true } }),
@@ -127,6 +134,7 @@ export async function GET(request: NextRequest) {
       milestones,
       content,
       supportTickets: tickets,
+      feedback,
       verificationLogs,
       securityActivity: activityLog,
       payments,

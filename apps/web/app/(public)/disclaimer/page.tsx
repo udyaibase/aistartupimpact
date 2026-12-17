@@ -1,3 +1,10 @@
+import type { Metadata } from 'next';
+export const metadata: Metadata = {
+  title: 'Legal Disclaimer',
+  description: 'What the information on Udyaibase is and is not: general information, not financial, legal or investment advice.',
+  alternates: { canonical: '/disclaimer' },
+};
+
 export default function DisclaimerPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">

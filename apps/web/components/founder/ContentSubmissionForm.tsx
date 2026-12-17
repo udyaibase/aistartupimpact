@@ -1,5 +1,6 @@
 "use client";
 
+import FollowerReach from "@/components/founder/FollowerReach";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Loader2, Save, Send, Image as ImageIcon, X, Clock } from "lucide-react";
 
@@ -8,6 +9,8 @@ interface Startup {
   name: string;
   slug: string;
   role: string;
+  /** Followers who get the weekly email about this startup. */
+  followerReach?: number;
 }
 
 interface ContentSubmissionFormProps {
@@ -235,6 +238,7 @@ export default function ContentSubmissionForm({
           )}
         </div>
         <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2">
+          <FollowerReach count={startups.find((s) => s.id === startupId)?.followerReach ?? 0} story={isStory} />
           {onCancel && (
             <button onClick={onCancel} className="min-h-[44px] px-4 py-2.5 text-sm font-jakarta font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Cancel</button>
           )}

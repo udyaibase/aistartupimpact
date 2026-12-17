@@ -1,3 +1,4 @@
+import { ToolMark } from '@/components/ui/DefaultMarks';
 import Image from 'next/image';
 import { Star } from 'lucide-react';
 import IntentLink from '@/components/IntentLink';
@@ -64,7 +65,7 @@ export default function ToolMiniCard({ tool, className = '' }: { tool: MiniTool;
           {tool.logoUrl ? (
             <Image src={tool.logoUrl} alt="" width={40} height={40} sizes="40px" className="h-full w-full object-cover" />
           ) : (
-            <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400">{tool.name.charAt(0).toUpperCase()}</span>
+            <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400"><ToolMark /></span>
           )}
         </div>
         <div className="min-w-0 flex-1">

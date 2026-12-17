@@ -4,6 +4,7 @@ import {
 } from '@udyaibase/utils/auto-approve';
 import { toolProblems } from '@udyaibase/utils/tool-required';
 import { calculateImpactScore } from '@/lib/impact-score';
+import { refreshImpactScores } from '@udyaibase/database/impact-score';
 import { sendApprovalEmail } from '@/lib/founder-email';
 import { notifyFounder } from '@/lib/founder/notify';
 import { refreshPublicListing } from '@/lib/founder/refresh-listing';
@@ -118,6 +119,8 @@ async function publishStartup(s: NonNullable<StartupRow>, now: Date) {
     },
   });
   if (!done.count) return false;
+  // The score stored above only knows the basics; this adds verification, profile and activity.
+  await refreshImpactScores([s.id]);
   const founder = s.ownerId ? await prisma.founderUser.findUnique({ where: { id: s.ownerId }, select: { email: true, name: true } }) : null;
   if (founder?.email) await sendApprovalEmail(founder.email, founder.name || 'there', 'startup', s.name, s.slug).catch(() => {});
   await notifyFounder(s.ownerId, { type: 'listing_approved', title: `${s.name} is live`, message: 'Your startup qualified for fast approval and is public on Udyaibase.', link: '/founder/startups' });
@@ -196,4 +199,14 @@ export async function runFastApproval(now: Date = new Date()): Promise<FastAppro
   }
   if (out.published) refreshSections(['startups', 'tools', 'india-ai', 'home']);
   return out;
+}
+
+/** When the earliest scheduled fast approval comes due (null = none scheduled). Lets the job rest until then. */
+export async function nextFastApprovalAt(): Promise<Date | null> {
+  const [s, t] = await Promise.all([
+    prisma.startup.findFirst({ where: { deletedAt: null, isApproved: false, autoApproveAt: { not: null } }, orderBy: { autoApproveAt: 'asc' }, select: { autoApproveAt: true } }),
+    prisma.aiTool.findFirst({ where: { deletedAt: null, status: 'PENDING', autoApproveAt: { not: null } }, orderBy: { autoApproveAt: 'asc' }, select: { autoApproveAt: true } }),
+  ]);
+  const times = [s?.autoApproveAt, t?.autoApproveAt].filter((v): v is Date => !!v).map((v) => new Date(v).getTime());
+  return times.length ? new Date(Math.min(...times)) : null;
 }

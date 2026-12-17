@@ -20,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             AND alt."categoryId" = t."categoryId"
         )
       ORDER BY t."updatedAt" DESC
+      LIMIT 49000
     `;
 
     return (tools as any[]).map((t) => ({

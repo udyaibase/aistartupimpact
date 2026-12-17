@@ -61,9 +61,10 @@ export async function GET(request: NextRequest) {
         select: { toolSlug: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
       }),
-      prisma.savedStartup.findMany({
-        where: { userId: user.id },
-        select: { startupSlug: true, createdAt: true },
+      // Startups they follow (saving a startup became following it), with what they agreed to and when.
+      prisma.startupFollow.findMany({
+        where: { OR: [{ userId: user.id }, { email: user.email.toLowerCase() }] },
+        select: { createdAt: true, source: true, emailUpdates: true, consentText: true, consentAt: true, confirmedAt: true, unsubscribedAt: true, Startup: { select: { slug: true, name: true } } },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.savedEvent.findMany({
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest) {
       reviews,
       savedJobs,
       savedTools,
-      savedStartups,
+      followedStartups: savedStartups.map(({ Startup, ...f }) => ({ slug: Startup.slug, name: Startup.name, ...f })),
       savedEvents: savedEvents.map((s) => ({ slug: s.Event.slug, title: s.Event.title, savedAt: s.createdAt })),
       savedStories: savedStories.map((s) => ({ slug: s.Article.slug, title: s.Article.title, savedAt: s.createdAt })),
       newsletterSubscription,

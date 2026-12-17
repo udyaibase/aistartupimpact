@@ -6,7 +6,7 @@ import { logAuditEvent } from '@/lib/audit-log';
 import { sendEmailFireAndForget } from '@/lib/email-send';
 import { notifyFounder } from '@/lib/founder-notify';
 import { refreshPublic } from '@/lib/refresh-public';
-import { calculateImpactScore } from '@/lib/impact-score';
+import { refreshImpactScores } from '@udyaibase/database/impact-score';
 
 const ROLES = ['SUPER_ADMIN', 'EDITOR_IN_CHIEF'];
 export const dynamic = 'force-dynamic';
@@ -56,17 +56,8 @@ export async function POST(request: NextRequest) {
     const { listing } = result;
     const fields = [...result.approved, ...result.rejected].map(listingFieldLabel).join(', ');
 
-    // The impact score follows what's live.
-    if (listing.type === 'startup' && result.approved.some((f) => ['fundingRounds', 'employeeCount', 'stage', 'foundedYear'].includes(f))) {
-      const s = await prisma.startup.findUnique({ where: { id: listing.id }, select: { employeeCount: true, stage: true, foundedYear: true, FundingRound: { select: { amountUsd: true } } } });
-      if (s) {
-        const { total } = calculateImpactScore({
-          totalFundingUsdCents: s.FundingRound.reduce((sum, r) => sum + Number(r.amountUsd ?? 0), 0),
-          employeeCount: s.employeeCount, stage: s.stage, foundedYear: s.foundedYear,
-        });
-        await prisma.startup.update({ where: { id: listing.id }, data: { impactScore: total }, select: { id: true } });
-      }
-    }
+    // The impact score follows what's live (funding, team, stage, and how complete the profile is).
+    if (listing.type === 'startup' && result.approved.length) await refreshImpactScores([listing.id]);
 
     if (listing.ownerId) {
       const approved = action === 'approve';

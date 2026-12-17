@@ -66,7 +66,7 @@ export default function ClaimStartupClient({ startup, startupId, takeover = fals
         
         {/* Step 1: Confirm Claim */}
         {step === 'confirm' && (
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-8">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-brand/10 dark:bg-red-900/30 rounded-full mb-4">
                 <Shield className="w-8 h-8 text-brand dark:text-red-400" />
@@ -139,7 +139,7 @@ export default function ClaimStartupClient({ startup, startupId, takeover = fals
 
         {/* Step 2: DNS Verification */}
         {step === 'verify' && (
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-5 sm:p-8">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-8">
             <div className="text-center mb-6">
               <div className="inline-flex items-center justify-center w-14 h-14 bg-brand/10 dark:bg-red-900/30 rounded-full mb-3">
                 <Shield className="w-7 h-7 text-brand dark:text-red-400" />
@@ -172,7 +172,7 @@ export default function ClaimStartupClient({ startup, startupId, takeover = fals
 
         {/* Step 3: Success */}
         {step === 'success' && (
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8 text-center">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-8 text-center">
             <div className="inline-flex items-center justify-center w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full mb-6">
               <CheckCircle className="w-10 h-10 text-green-600 dark:text-green-400" />
             </div>

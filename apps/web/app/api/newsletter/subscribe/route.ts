@@ -3,7 +3,7 @@ import { humanCheckFailed } from '@/lib/turnstile';
 import { sql } from '@/lib/db';
 import { apiRateLimit, checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import { newsletterSchema, validateInput } from '@/lib/validation';
-import { newsletterWelcomeHtml } from '@udyaibase/utils';
+import { newsletterConfirmHtml, newsletterWelcomeHtml } from '@udyaibase/utils';
 
 export const runtime = 'edge';
 
@@ -54,7 +54,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return NextResponse.json({ success: false, error: 'Enter your email address.' }, { status: 400 });
 
     // Required (it was only checked when a token was sent): each sign-up emails a confirmation to the address given.
     const notHuman = await humanCheckFailed(body.turnstileToken);
@@ -70,7 +71,9 @@ export async function POST(request: Request) {
     }
 
     const { email, source, name } = validation.data;
-    const tags = body.tags;
+    // Only short, plain topic names are kept; anything else falls back to the default list.
+    const tags = Array.isArray(body.tags) && body.tags.length > 0 && body.tags.length <= 10 && body.tags.every((t: unknown) => typeof t === 'string' && /^[a-z0-9-]{1,40}$/.test(t))
+      ? (body.tags as string[]) : null;
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://udyaibase.com';
 
     const existing = await sql`
@@ -82,43 +85,38 @@ export async function POST(request: Request) {
     if (existing.length > 0) {
       const sub = existing[0];
 
+      // Already on the list: the same answer a new subscriber gets, and nothing is sent. (It used to say "already
+      // subscribed", which told anyone who typed an address whether that person is on the list.)
       if (sub.isActive) {
-        return NextResponse.json(
-          { success: false, error: 'This email is already subscribed' },
-          { status: 400 }
-        );
+        return NextResponse.json({ success: true, message: "You're subscribed! Check your inbox for a welcome email." });
       }
 
-      // Re-subscribe (previously unsubscribed)
+      // This address unsubscribed before. Only its owner may undo that: the form needs no sign-in, so anyone could
+      // type someone else's address here. We email a confirm link and change nothing until it is clicked.
+      const token = crypto.randomUUID();
       await sql`
         UPDATE "NewsletterSubscriber"
-        SET "isActive" = true,
-            "emailVerified" = true,
-            "subscribedAt" = NOW(),
-            "unsubscribedAt" = NULL,
-            "verificationToken" = NULL,
+        SET "verificationToken" = ${token},
             source = ${source || 'india-ai'},
-            tags = ${tags || ['india-ai']},
-            "consentAt" = NOW(),
-            "consentText" = ${CONSENT_TEXT},
-            "consentVersion" = ${CONSENT_VERSION},
-            "consentSource" = ${source || 'website'}
-        WHERE email = ${email.toLowerCase()}
+            tags = ${tags || ['india-ai']}
+        WHERE email = ${email.toLowerCase()} AND "isActive" = false
       `;
-
       try {
         await sendEmailEdge(
           email.toLowerCase(),
-          'Welcome back to Udyaibase Newsletter!',
-          newsletterWelcomeHtml(true),
+          'Confirm your newsletter subscription — Udyaibase',
+          newsletterConfirmHtml(`${siteUrl}/api/newsletter/confirm?token=${token}`),
+          undefined,
+          'newsletter_confirm',
         );
       } catch (emailError) {
-        console.error('Welcome email error:', emailError);
+        console.error('Confirm email error:', emailError);
       }
 
       return NextResponse.json({
         success: true,
-        message: "You're subscribed! Welcome back.",
+        pending: true,
+        message: 'Almost done. We sent you an email: click the link in it to confirm.',
       });
     }
 

@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 
 const SESSION = { userId: 'f1', email: 'meera@startup.test', name: 'Meera', onboardingCompleted: true };
 const mockSession = vi.fn();
-vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession() }));
+vi.mock('@/lib/founder-auth', () => ({ getFounderSession: () => mockSession(), getFounderSessionAnyAccess: async () => { const s = await (mockSession()); return s ? { ...s, accessProven: true } : s; } }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }) }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn(async () => ({ success: true, reset: 0 })), getClientIdentifier: () => 'ip',

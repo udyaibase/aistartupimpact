@@ -1,4 +1,5 @@
 import { claimHostAutoOffers } from '@/lib/offers/claim';
+import { personNameOr, nameFromEmail } from '@/lib/security/person-name';
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@udyaibase/database";
 import crypto from "crypto";
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
     const googleUser = {
       googleId: payload.sub,
       email: normalizeEmail(payload.email),
-      name: payload.name || payload.email.split("@")[0],
+      name: personNameOr(payload.name, nameFromEmail(payload.email)),
       avatar: payload.picture || null,
     };
 

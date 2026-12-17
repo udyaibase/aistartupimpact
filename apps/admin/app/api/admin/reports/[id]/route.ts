@@ -6,6 +6,7 @@ import { prisma } from "@udyaibase/database";
 import { sendEmailFireAndForget } from "@/lib/email-send";
 import { withPublicRefresh } from '@/lib/refresh-public';
 import { logAuditEvent } from '@/lib/audit-log';
+import { setFounderPageHidden } from '@/lib/founder-page';
 
 async function putHandler(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -14,7 +15,21 @@ async function putHandler(request: NextRequest, props: { params: Promise<{ id: s
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { status, adminNotes, jobAction } = await request.json();
+  const { status, adminNotes, jobAction, founderAction } = await request.json();
+
+  // Founder page reports: take the page down. Resolves every open report on that founder.
+  if (founderAction === 'hide') {
+    const report = await prisma.contentReport.findUnique({ where: { id: params.id } });
+    if (!report || report.entityType !== 'FOUNDER') return NextResponse.json({ error: "Not a founder report" }, { status: 400 });
+    const handle = await setFounderPageHidden(report.entityId, true, typeof adminNotes === 'string' ? adminNotes : null);
+    if (handle === null) return NextResponse.json({ error: "That founder no longer exists" }, { status: 404 });
+    await prisma.contentReport.updateMany({
+      where: { entityType: 'FOUNDER', entityId: report.entityId, status: { in: ['PENDING', 'REVIEWING'] } },
+      data: { status: 'RESOLVED', resolvedAt: new Date(), resolvedBy: session.user.id, adminNotes: typeof adminNotes === 'string' ? adminNotes.slice(0, 1000) : undefined },
+    });
+    await logAuditEvent({ action: 'UPDATE', resourceType: 'CONTENT_REPORT', resourceId: params.id, after: { founderAction: 'hide', founderId: report.entityId } });
+    return NextResponse.json({ success: true });
+  }
 
   // Job reports: close the job, or release a moderation hold. Resolves every open report on that job.
   if (jobAction === 'close' || jobAction === 'release') {

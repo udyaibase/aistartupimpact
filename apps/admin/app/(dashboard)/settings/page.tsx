@@ -8,6 +8,7 @@ import SystemInfoSection from './SystemInfoSection';
 import { notify } from '@/components/Toast';
 import { BrandDesignSection } from './BrandDesignSection';
 import { SecuritySection } from './SecuritySection';
+import { BlockedDomains } from './BlockedDomains';
 
 const sections = [
   { id: 'general', label: 'General', icon: Settings },
@@ -252,7 +253,10 @@ export default function SettingsPage() {
           )}
 
           {active === 'security' && (
-            <SecuritySection settings={settings} updateSetting={updateSetting} Toggle={Toggle} userRole={userRole} />
+            <>
+              <SecuritySection settings={settings} updateSetting={updateSetting} Toggle={Toggle} userRole={userRole} />
+              {userRole === 'SUPER_ADMIN' && <BlockedDomains />}
+            </>
           )}
 
           {active === 'system' && <SystemInfoSection />}

@@ -74,23 +74,28 @@ export async function loadTalentPool(employerId: string, now = new Date()): Prom
   ]);
 
   const hiredEmails = new Set(all.filter((a) => a.status === 'HIRED' && !a.withdrawnAt).map((a) => a.email.toLowerCase()));
+  // Group everything once (by person, by application) so building the list is one pass, not a search per person.
+  const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
   const byPerson = new Map<string, typeof rows>();
-  for (const r of rows) {
-    const key = r.email.toLowerCase();
-    byPerson.set(key, [...(byPerson.get(key) ?? []), r]);
-  }
+  for (const r of rows) push(byPerson, r.email.toLowerCase(), r);
+  const stagesByApp = new Map<string, string[]>();
+  for (const e of events) push(stagesByApp, e.applicationId, e.toStatus);
+  const notesByApp = new Map<string, typeof notes>();
+  for (const n of notes) push(notesByApp, n.applicationId, n);
+  const appliedByPerson = new Map<string, string[]>();
+  for (const a of all) push(appliedByPerson, a.email.toLowerCase(), a.listingId);
 
   const people: PoolCandidate[] = [];
   let hiredHidden = 0;
   for (const [key, mine] of byPerson) {
     if (hiredEmails.has(key)) { hiredHidden++; continue; }
     const latest = mine[0];
-    const ids = new Set(mine.map((m) => m.id));
     const { rank, label: furthestStage } = stageFor(
       mine.map((m) => m.status),
-      events.filter((e) => ids.has(e.applicationId)).map((e) => e.toStatus),
+      mine.flatMap((m) => stagesByApp.get(m.id) ?? []),
     );
-    const myNotes = notes.filter((n) => ids.has(n.applicationId));
+    // Newest first, as before (each application's notes are already in that order).
+    const myNotes = mine.flatMap((m) => notesByApp.get(m.id) ?? []).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     const until = mine.reduce((d, m) => (m.talentPoolUntil! > d ? m.talentPoolUntil! : d), latest.talentPoolUntil!);
     people.push({
       id: latest.id,
@@ -107,7 +112,7 @@ export async function loadTalentPool(employerId: string, now = new Date()): Prom
       poolUntil: until.toISOString(),
       expiringSoon: until.getTime() - now.getTime() <= POOL_REMINDER_DAYS * DAY,
       invitedTo: mine.flatMap((m) => m.TalentInvites.map((i) => i.listingId)),
-      appliedTo: all.filter((a) => a.email.toLowerCase() === key).map((a) => a.listingId),
+      appliedTo: appliedByPerson.get(key) ?? [],
       tags: Array.from(new Set(mine.flatMap((m) => m.talentTags))),
       noteCount: myNotes.length,
       lastNote: myNotes[0] ? { authorName: myNotes[0].authorName, body: myNotes[0].body.slice(0, 280), createdAt: myNotes[0].createdAt.toISOString() } : null,

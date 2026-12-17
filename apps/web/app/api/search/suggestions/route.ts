@@ -55,7 +55,8 @@ export async function GET(request: NextRequest) {
     ] = await Promise.all([
       // Recent popular searches matching the query
       sql`
-        SELECT DISTINCT "normalizedQuery" as suggestion
+        -- GROUP BY already gives one row per query (DISTINCT with this ORDER BY is not valid SQL and always failed).
+        SELECT "normalizedQuery" as suggestion
         FROM "SearchQuery"
         WHERE 
           "normalizedQuery" ILIKE ${searchTerm + '%'}

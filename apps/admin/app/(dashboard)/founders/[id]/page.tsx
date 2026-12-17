@@ -13,6 +13,8 @@ import type { ConfirmRequest, FounderDetail } from './types';
 import StartupReviewModal from './StartupReviewModal';
 import FounderSubmissions from './FounderSubmissions';
 import FounderOverview from './FounderOverview';
+import FounderPublicPage from './FounderPublicPage';
+import FounderPortalAccess from './FounderPortalAccess';
 
 export default function FounderDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
@@ -183,6 +185,8 @@ Directory listings they only claimed stay public, without an owner. Paid invoice
       </div>
 
       <FounderOverview founder={founder} />
+      <FounderPortalAccess founder={founder} onChanged={loadFounder} />
+      <FounderPublicPage founder={founder} onChanged={loadFounder} />
 
       <FounderSubmissions founder={founder} setViewingStartup={setViewingStartup} setIsRejecting={setIsRejecting} setRejectReason={setRejectReason} setConfirmAction={setConfirmAction} setRejectingTool={setRejectingTool} loadFounder={loadFounder} />
 

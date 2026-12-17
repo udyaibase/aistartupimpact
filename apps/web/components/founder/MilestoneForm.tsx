@@ -106,7 +106,7 @@ export default function MilestoneForm({ milestoneId }: { milestoneId?: string })
         return;
       }
       if (!res.ok || !d.success) throw new Error(d.error || "Couldn’t save the milestone. Please try again.");
-      try { sessionStorage.setItem("founder-content-flash", editing ? "Milestone updated." : "Milestone added. It’s on your public profile now."); } catch {}
+      try { sessionStorage.setItem("founder-content-flash", editing ? "Milestone updated." : "Milestone added. People see it on your startup’s profile when the listing is live."); } catch {}
       router.push("/founder/content");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t save the milestone.");
@@ -129,9 +129,9 @@ export default function MilestoneForm({ milestoneId }: { milestoneId?: string })
   if (startups.length === 0) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-16 text-center">
-        <p className="text-[15px] font-semibold font-jakarta text-gray-900 dark:text-white">List your startup first</p>
+        <p className="text-[15px] font-semibold font-jakarta text-gray-900 dark:text-white">Add your startup first</p>
         <p className="text-sm font-jakarta text-gray-600 dark:text-gray-400 mt-1">Milestones are recorded against a startup, so list yours first. It only takes a few minutes.</p>
-        <button onClick={() => router.push("/founder/startups/new")} className="btn-brand mt-4">List your startup</button>
+        <button onClick={() => router.push("/founder/startups/new")} className="btn-brand mt-4">Add your startup</button>
       </div>
     );
   }

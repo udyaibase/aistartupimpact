@@ -12,6 +12,8 @@ vi.mock('@udyaibase/database', () => ({ prisma: db }));
 vi.mock('@/lib/revalidate', () => ({ refreshSections }));
 vi.mock('@/lib/ops/alert', () => ({ opsAlert: vi.fn() }));
 vi.mock('@/lib/ops/checks', () => ({ runOpsChecks }));
+// The job's rest note lives in Redis; these tests cover the publishing itself.
+vi.mock('@/lib/ops/job-rest', () => ({ jobResting: vi.fn(async () => false), restJob: vi.fn(async () => null) }));
 
 const sqlOf = (call: any[]) => (call[0] as TemplateStringsArray).join('?');
 

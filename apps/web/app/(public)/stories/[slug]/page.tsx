@@ -1,3 +1,4 @@
+import { CompanyMark, PersonMark } from '@/components/ui/DefaultMarks';
 import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -6,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { ChevronLeft, ChevronRight, ChevronDown, ArrowRight, ArrowUpRight, BadgeCheck } from 'lucide-react';
 import ReadingProgress from '@/components/stories/ReadingProgress';
 import StoryCard, { FounderBadge } from '@/components/stories/StoryCard';
-import { formatStoryDate, initials, isFounderWritten, storyTopic } from '@/components/stories/storyMeta';
+import { formatStoryDate, isFounderWritten, storyTopic } from '@/components/stories/storyMeta';
 import StorySaveButton from '@/components/StorySaveButton';
 import { sql, getArticleBySlugDirect, getRelatedArticlesDirect } from '@/lib/db';
 import { defaultFounderSpotlights } from '@/lib/fallbacks';
@@ -56,7 +57,7 @@ function Avatar({ src, name, size, square = false }: { src?: string | null; name
   return (
     <span aria-hidden className={`flex shrink-0 items-center justify-center overflow-hidden bg-gray-100 dark:bg-gray-800 font-sora font-bold text-gray-600 dark:text-gray-300 ${square ? 'rounded-[10px]' : 'rounded-full'}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>
-      {src ? <Image src={src} alt="" width={size} height={size} sizes={`${size}px`} className="h-full w-full object-cover" /> : initials(name)}
+      {src ? <Image src={src} alt="" width={size} height={size} sizes={`${size}px`} className="h-full w-full object-cover" /> : square ? <CompanyMark /> : <PersonMark />}
     </span>
   );
 }
@@ -160,7 +161,9 @@ export default async function StoryDetailPage(props: { params: Promise<{ slug: s
               <p className="truncate text-[14px] font-semibold text-gray-900 dark:text-white font-jakarta">
                 {author.slug && !founder
                   ? <Link href={`/authors/${author.slug}`} className="hover:text-brand">{author.name}</Link>
-                  : (author.name || 'Udyaibase')}
+                  : namedFounder && author.handle
+                    ? <Link href={`/founders/${author.handle}`} className="hover:text-brand">{author.name}</Link>
+                    : (author.name || 'Udyaibase')}
               </p>
               {/* Role, startup, date and reading time on one line; on a narrow phone the date drops to its own line. */}
               <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">
@@ -224,7 +227,9 @@ export default async function StoryDetailPage(props: { params: Promise<{ slug: s
                 <div className="mt-2 flex items-start gap-3">
                   <Avatar src={author.avatar} name={author.name} size={44} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-sora text-[15px] font-bold leading-snug text-gray-900 dark:text-white">{author.name}</p>
+                    <p className="font-sora text-[15px] font-bold leading-snug text-gray-900 dark:text-white">
+                      {author.handle ? <Link href={`/founders/${author.handle}`} className="hover:text-brand">{author.name}</Link> : author.name}
+                    </p>
                     <p className="text-sm text-gray-500 dark:text-gray-400 font-jakarta">{[author.role || 'Founder', startup?.name].filter(Boolean).join(', ')}</p>
                     {author.bio && <p className="mt-2 text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 font-jakarta line-clamp-4">{author.bio}</p>}
                     {author.linkedin && /^https?:\/\//i.test(author.linkedin) && (
@@ -232,6 +237,11 @@ export default async function StoryDetailPage(props: { params: Promise<{ slug: s
                         className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-[10px] border border-gray-200 dark:border-gray-700 px-3 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-gray-300">
                         LinkedIn <ArrowUpRight className="h-4 w-4" aria-hidden />
                       </a>
+                    )}
+                    {author.handle && (
+                      <Link href={`/founders/${author.handle}`} className="mt-2 ml-0 flex min-h-[36px] w-fit items-center gap-1 text-sm font-semibold text-brand hover:underline">
+                        View {author.name.split(' ')[0]}’s profile <ArrowRight className="h-4 w-4" aria-hidden />
+                      </Link>
                     )}
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { CompanyMark, ToolMark } from '@/components/ui/DefaultMarks';
 import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -361,7 +362,7 @@ export default async function OpinionDetailPage(props: { params: Promise<{ slug:
                       <Image src={tool.logoUrl} alt={tool.name} width={40} height={40} className="rounded-lg object-cover shrink-0" />
                     ) : (
                       <div className="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center text-brand font-bold text-sm font-sora shrink-0">
-                        {tool.name.charAt(0)}
+                        <ToolMark />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
@@ -397,7 +398,7 @@ export default async function OpinionDetailPage(props: { params: Promise<{ slug:
                       <Image src={job.companyLogo} alt={job.companyName} width={36} height={36} className="rounded-lg object-cover shrink-0" />
                     ) : (
                       <div className="w-9 h-9 rounded-lg bg-brand/10 flex items-center justify-center text-brand font-bold text-xs font-sora shrink-0">
-                        {job.companyName?.charAt(0)}
+                        <CompanyMark />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">

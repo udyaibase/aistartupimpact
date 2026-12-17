@@ -1,3 +1,4 @@
+import { forgetPublicFounder } from '@/lib/founder/public-profile';
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { founderApi, tooMany } from '@/lib/founder/api-session';
@@ -130,6 +131,11 @@ export async function PATCH(request: NextRequest) {
       `;
     }
 
+    if ('public_profile' in updates) {
+      // The public founder page appears or disappears with this switch: drop its cached copy now.
+      const [me] = await sql`SELECT handle FROM "FounderUser" WHERE id = ${session.userId} LIMIT 1`;
+      await forgetPublicFounder(me?.handle);
+    }
     if ('public_profile' in updates) await logFounderActivity(session.userId, 'public_profile_changed', { request, metadata: { visible: updates.public_profile } });
     if ('email_notifications' in updates) await logFounderActivity(session.userId, 'email_tips_changed', { request, metadata: { on: updates.email_notifications } });
 

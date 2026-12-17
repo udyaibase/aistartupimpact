@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { personNameOr, nameFromEmail } from '@/lib/security/person-name';
 import { logFounderSignIn } from '@/lib/founder/activity';
 import { secondFactorChallenge } from '@/lib/auth/second-factor';
 import { sql } from '@/lib/db';
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     if (!verified.emailVerified) {
       return clearOAuthState(NextResponse.redirect(new URL('/auth/signup?error=oauth_failed', request.url)));
     }
-    const googleUser = { ...verified, email: verified.email.toLowerCase() };
+    const googleUser = { ...verified, email: verified.email.toLowerCase(), name: personNameOr(verified.name, nameFromEmail(verified.email)) };
     
     // Check if email is company email
     if (!isCompanyEmail(googleUser.email)) {

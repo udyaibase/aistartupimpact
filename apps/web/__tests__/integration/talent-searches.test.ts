@@ -11,7 +11,7 @@ const db = vi.hoisted(() => ({
     findMany: vi.fn(async (): Promise<any[]> => []), count: vi.fn(async () => 0), create: vi.fn(async (a: any) => ({ id: 's1', ...a.data })),
     updateMany: vi.fn(async () => ({ count: 1 })), deleteMany: vi.fn(async () => ({ count: 1 })), update: vi.fn(),
   },
-  jobBoardTeamMember: { findFirst: vi.fn(async (): Promise<any> => null) },
+  jobBoardTeamMember: { findFirst: vi.fn(async (): Promise<any> => null), findMany: vi.fn(async (): Promise<any[]> => []) },
 }));
 const mail = vi.hoisted(() => ({ sendEmailFireAndForget: vi.fn(), sendEmail: vi.fn(async () => ({ success: true })) }));
 const who = vi.hoisted(() => ({ role: 'OWNER', jobIds: null as string[] | null }));

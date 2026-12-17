@@ -13,7 +13,8 @@ const { prisma, sendEmail } = vi.hoisted(() => {
   return { prisma, sendEmail: vi.fn() };
 });
 vi.mock('@udyaibase/database', () => ({ prisma }));
-vi.mock('@/lib/email/send', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
+// Follow-ups go out 100 per call; each email in a call is passed to the same spy, so the checks below read as before.
+vi.mock('@/lib/email/send', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a), sendEmailBatch: async (items: unknown[]) => Promise.all(items.map((i) => sendEmail(i))) }));
 
 import {
   certificateSettings, fillTemplate, followUpSettings, followUpsLeft, hostOptOutToken, isCertificateCode, newCertificateCode, verifyHostOptOutToken,

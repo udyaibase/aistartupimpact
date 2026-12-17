@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { startTwoStepSetup, TwoStepRecheckField, type Recheck } from '@/components/auth/TwoStepRecheck';
 import { Shield, X, Copy, Check, Download } from 'lucide-react';
 import Image from 'next/image';
 
@@ -27,21 +28,21 @@ export default function TwoFactorSetup({ isEnabled, apiBasePath, onClose, onSucc
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [copiedBackup, setCopiedBackup] = useState(false);
 
+  // The server first wants proof it is the account holder (password, or an emailed code): see TwoStepRecheck.
+  const [recheck, setRecheck] = useState<Recheck | null>(null);
+  const [proof, setProof] = useState('');
   const handleGenerate = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${apiBasePath}/2fa-setup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'generate' }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setQrCode(data.qrCode);
-        setSecret(data.secret);
+      const result = await startTwoStepSetup(apiBasePath, recheck, proof);
+      if (result.ok) {
+        setQrCode(result.qrCode);
+        setSecret(result.secret);
+        setProof('');
         setStep('qr');
       } else {
-        onError(data.error || 'Failed to generate QR code');
+        if (result.recheck) { setRecheck(result.recheck); setProof(''); }
+        if (result.error) onError(result.error);
       }
     } catch {
       onError('Failed to generate QR code');
@@ -132,8 +133,9 @@ export default function TwoFactorSetup({ isEnabled, apiBasePath, onClose, onSucc
                 <p className="text-sm text-gray-500">Google Authenticator, Microsoft Authenticator, Authy</p>
               </div>
             </div>
-            <button onClick={handleGenerate} disabled={loading} className="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-all disabled:opacity-50">
-              {loading ? 'Generating...' : 'Get Started'}
+            {recheck && <TwoStepRecheckField recheck={recheck} value={proof} onChange={setProof} />}
+            <button onClick={handleGenerate} disabled={loading || (!!recheck && !proof)} className="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-all disabled:opacity-50">
+              {loading ? 'Checking...' : recheck ? 'Continue' : 'Get Started'}
             </button>
           </>
         )}
@@ -157,7 +159,7 @@ export default function TwoFactorSetup({ isEnabled, apiBasePath, onClose, onSucc
               </div>
             </div>
             <button onClick={() => setStep('verify')} className="w-full px-6 py-3 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 font-semibold rounded-xl transition-all">
-              Next: Verify Code
+              Next: Verify code
             </button>
           </>
         )}
@@ -165,7 +167,7 @@ export default function TwoFactorSetup({ isEnabled, apiBasePath, onClose, onSucc
         {step === 'verify' && (
           <>
             <div className="text-center mb-6">
-              <h3 className="font-semibold text-xl text-gray-900 dark:text-white mb-1">Verify Code</h3>
+              <h3 className="font-semibold text-xl text-gray-900 dark:text-white mb-1">Verify code</h3>
               <p className="text-gray-600 dark:text-gray-400 text-sm">Enter the 6-digit code from your authenticator app</p>
             </div>
             <form onSubmit={handleVerify} className="space-y-4">

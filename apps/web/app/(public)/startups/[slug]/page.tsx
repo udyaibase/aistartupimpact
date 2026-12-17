@@ -1,12 +1,15 @@
+import { PersonMark } from '@/components/ui/DefaultMarks';
+import BrowseSignupPrompt from '@/components/auth/BrowseSignupPrompt';
 import { milestoneAmount } from '@/lib/milestones/amount';
 import { salaryText } from '@/lib/jobs/format';
 import { articlePath } from '@/lib/seo';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import BackToListLink from '@/components/shared/BackToListLink';
 import Image from 'next/image';
 import { cache } from 'react';
 import { Metadata } from 'next';
-import { Building2, MapPin, IndianRupee, TrendingUp, ExternalLink, ChevronRight, Globe, Users, Calendar, Star, ArrowUpRight, Tag, ThumbsUp, Shield, BookOpen, Cpu, Briefcase, Clock } from 'lucide-react';
+import { Building2, MapPin, IndianRupee, TrendingUp, ExternalLink, ChevronRight, Globe, Users, Calendar, Star, ArrowUpRight, Tag, ThumbsUp, Shield, BookOpen, Cpu, Briefcase, Clock, Megaphone, Sparkles, CalendarDays, MessageSquareQuote, Flag, Newspaper, BellRing } from 'lucide-react';
 import { sql } from '@/lib/db';
 import { appendUtmParams } from '@/lib/utm';
 // import EmbedBadge from '@/components/EmbedBadge'; // Temporarily hidden - can be shown in future
@@ -15,15 +18,18 @@ import { detectCategory } from '@/lib/categories';
 import WriteStartupReviewClient from '@/components/WriteStartupReviewClient';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import FoundersSection from '@/components/FoundersSection';
-import BookmarkButton from '@/components/BookmarkButton';
+import FollowButton from '@/components/startups/FollowButton';
+import SocialLinkRow from '@/components/startups/SocialLinkRow';
+import AboutText from '@/components/startups/AboutText';
+import SectionIcon from '@/components/startups/SectionIcon';
+import StartupMenu from '@/components/startups/StartupMenu';
 import { StartupSchema, FAQSchema } from '@/components/seo';
 import { generateStartupFAQs, formatUsd as formatUsdUtil } from '@/lib/seo-utils';
 import FAQSection from '@/components/FAQSection';
 import SimilarStartupsCarousel from '@/components/SimilarStartupsCarousel';
 import ImpactScoreBadge from '@/components/ImpactScoreBadge';
-import { calculateImpactScore } from '@/lib/impact-score';
-import ShareMenu from '@/components/shared/ShareMenu';
-import ReportButton from '@/components/ReportButton';
+import { calculateImpactScore, type ImpactInputs } from '@/lib/impact-score';
+import { impactInputs } from '@udyaibase/database/impact-score';
 import SubscribeForm from '@/components/SubscribeForm';
 import SignInGate from '@/components/SignInGate';
 import TrackView from '@/components/TrackView';
@@ -32,7 +38,12 @@ import { fitTitle, metaSnippet } from '@/lib/seo-text';
 import { roundLabel } from '@/lib/funding/format';
 import { MilestoneIcon } from '@/components/milestones/MilestoneIcon';
 
+import { founderEntries, matchLinks, ownerEntry } from '@/lib/startups/founder-entries';
 export const revalidate = 3600;
+
+/** The platforms a startup can add in the social links form (components/shared/SocialLinksManager.tsx), besides website, LinkedIn and X. */
+const SOCIAL_PLATFORMS = ['facebook', 'crunchbase', 'github', 'instagram', 'youtube', 'producthunt', 'discord'];
+const SOCIAL_LABELS: Record<string, string> = { facebook: 'Facebook', crunchbase: 'Crunchbase', github: 'GitHub', instagram: 'Instagram', youtube: 'YouTube', producthunt: 'Product Hunt', discord: 'Discord' };
 
 export async function generateStaticParams() {
   try {
@@ -162,7 +173,9 @@ const getStartup = cache(async (slug: string) => {
          ORDER BY "impactScore" DESC NULLS LAST LIMIT 3)
       `,
       s.claimedBy
-        ? sql`SELECT name, role, bio, avatar, linkedin, twitter, website FROM "FounderUser"
+        ? sql`SELECT name, role, bio, avatar, linkedin, twitter, website,
+                    CASE WHEN "deletedAt" IS NULL AND status <> 'SUSPENDED' AND "profileHiddenAt" IS NULL THEN handle END AS handle
+             FROM "FounderUser"
              WHERE id = ${s.claimedBy} AND "deactivatedAt" IS NULL
                AND COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = ${s.claimedBy} LIMIT 1), true)
              LIMIT 1`
@@ -217,20 +230,46 @@ const getStartup = cache(async (slug: string) => {
     if (founderProfile.length > 0) {
       const profile = founderProfile[0] as any;
       if (enrichedFoundersData.length > 0) {
-        enrichedFoundersData[0] = {
-          ...enrichedFoundersData[0],
-          bio: profile.bio || enrichedFoundersData[0].bio,
-          avatar: profile.avatar || enrichedFoundersData[0].avatar,
-          linkedin: profile.linkedin || enrichedFoundersData[0].linkedin,
-          twitter: profile.twitter || enrichedFoundersData[0].twitter,
-          website: profile.website || enrichedFoundersData[0].website,
+        // The owner's own line: the one with their name, else the first (as before). A co-founder listed first no
+        // longer gets the owner's photo and link.
+        const own = ownerEntry(founderEntries(enrichedFoundersData), profile.name)?.pos ?? 0;
+        enrichedFoundersData[own] = {
+          ...enrichedFoundersData[own],
+          bio: profile.bio || enrichedFoundersData[own].bio,
+          avatar: profile.avatar || enrichedFoundersData[own].avatar,
+          linkedin: profile.linkedin || enrichedFoundersData[own].linkedin,
+          twitter: profile.twitter || enrichedFoundersData[own].twitter,
+          website: profile.website || enrichedFoundersData[own].website,
+          // Their own page on the site. This startup is approved (or this page wouldn't load), so the page exists.
+          profilePath: profile.handle ? `/founders/${profile.handle}` : undefined,
         };
       } else {
         enrichedFoundersData = [{
           name: profile.name, role: profile.role || 'Founder',
           bio: profile.bio, avatar: profile.avatar,
           linkedin: profile.linkedin, twitter: profile.twitter, website: profile.website,
+          profilePath: profile.handle ? `/founders/${profile.handle}` : undefined,
         }];
+      }
+    }
+
+    // Co-founders who confirmed the link to their own account: their name links to their founder page (when it's live).
+    if (Array.isArray(enrichedFoundersData) && enrichedFoundersData.length > 0) {
+      const linked: any[] = await sql`
+        SELECT c.id, c.name, c."nameIndex", fu.handle FROM "StartupCofounder" c
+        JOIN "FounderUser" fu ON fu.id = c."founderId"
+        WHERE c."startupId" = ${s.id} AND c.status = 'ACCEPTED' AND fu.handle IS NOT NULL
+          AND fu."deletedAt" IS NULL AND fu."deactivatedAt" IS NULL AND fu.status <> 'SUSPENDED' AND fu."profileHiddenAt" IS NULL
+          AND COALESCE((SELECT public_profile FROM founder_settings WHERE user_id = fu.id LIMIT 1), true)
+      `;
+      if (linked.length) {
+        // Each link goes to its own line in the list (name and which one of that name), so two founders with the
+        // same name never share one profile link.
+        const byPos = new Map(matchLinks(founderEntries(enrichedFoundersData), linked as any[]).filter((m) => m.entry).map((m) => [m.entry!.pos, (m.link as any).handle as string]));
+        enrichedFoundersData = enrichedFoundersData.map((f: any, pos: number) => {
+          const handle = byPos.get(pos);
+          return handle && !f.profilePath ? { ...f, profilePath: `/founders/${handle}` } : f;
+        });
       }
     }
 
@@ -333,8 +372,8 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   const description = metaSnippet(s.description || s.tagline || '');
   const url = `https://udyaibase.com/startups/${s.slug}`;
 
-  // Use dynamic OG image (auto-generated from opengraph-image.tsx)
-  const image = `${url}/opengraph-image`;
+  // The share image comes from opengraph-image.tsx in this folder. Next adds its address by itself; the address
+  // has a generated ending, so writing it by hand here pointed every share at a page that does not exist.
 
   return {
     title,
@@ -361,12 +400,6 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
       description,
       url,
       siteName: 'Udyaibase',
-      images: [{
-        url: image,
-        width: 1200,
-        height: 630,
-        alt: `${s.name} - ${s.tagline || 'AI Startup'}`
-      }],
       locale: 'en_IN',
       type: 'website',
     },
@@ -374,7 +407,6 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
       card: 'summary_large_image',
       title,
       description,
-      images: [image],
       creator: '@udyaibase',
       site: '@udyaibase',
     },
@@ -413,16 +445,39 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
       if (e?.digest?.startsWith('NEXT_REDIRECT')) throw e;
     }
 
-    return (
-      <div className="max-w-2xl mx-auto px-4 py-20 text-center">
-        <Building2 className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-        <h1 className="font-sora font-bold text-xl text-navy dark:text-white mb-2">Startup not found</h1>
-        <p className="text-gray-500 font-jakarta text-sm mb-6">We couldn&apos;t find a startup with this URL.</p>
-        <Link href="/startups" className="btn-brand">Browse All Startups</Link>
-      </div>
-    );
+    // A real "not found" answer (404), like the tool, job and event pages. Before, this returned a normal page
+    // (200, "index, follow"), so any made-up address under /startups/ could be indexed by search engines.
+    // The message itself is in not-found.tsx in this folder.
+    notFound();
   }
 
+  // Impact score, worked out from what is in the database now (the same reading the stored score is refreshed from),
+  // and how many approved startups score lower. The comparison is only shown when it is a compliment.
+  const impactInput = (await impactInputs([startup.id]).catch(() => new Map<string, ImpactInputs>())).get(startup.id);
+  const impact = impactInput ? calculateImpactScore(impactInput) : null;
+  let aheadOf: number | null = null;
+  if (impact && impact.total > 0) {
+    try {
+      const [row]: any[] = await sql`
+        SELECT COUNT(*) FILTER (WHERE "impactScore" < ${impact.total})::int AS below, COUNT(*)::int AS total
+        FROM "Startup" WHERE "isApproved" = true AND "deletedAt" IS NULL AND id <> ${startup.id}
+      `;
+      const pct = row?.total >= 10 ? Math.round((row.below / row.total) * 100) : 0;
+      aheadOf = pct >= 50 ? pct : null;
+    } catch { /* the score still shows without the comparison */ }
+  }
+
+  // The link icons in the header, in the order they are drawn: website, LinkedIn, X, then the rest. Named here so the
+  // "+N" list (components/startups/SocialLinkRow.tsx) can show the ones that don't fit as words.
+  const headerLinks: { label: string; url: string }[] = [
+    ...(startup.websiteUrl ? [{ label: 'Website', url: appendUtmParams(startup.websiteUrl, 'ai_startups_directory', startup.slug) }] : []),
+    ...(startup.linkedinUrl ? [{ label: 'LinkedIn', url: startup.linkedinUrl }] : []),
+    ...(startup.twitterUrl ? [{ label: 'X (Twitter)', url: startup.twitterUrl }] : []),
+    ...(Array.isArray(startup.socialLinks) ? startup.socialLinks : [])
+      .filter((l: any) => l?.url && SOCIAL_PLATFORMS.includes(l.platform))
+      .map((l: any) => ({ label: SOCIAL_LABELS[l.platform] ?? l.platform, url: l.url })),
+  ];
+  const socialCount = headerLinks.length;
   const totalRaised = startup.fundingRounds.reduce((sum: number, r: any) => sum + Number(r.amountUsd || 0), 0);
   const industryTag = getIndustryTag(startup);
   const relativeTime = getRelativeTime(startup.updatedAt);
@@ -474,9 +529,9 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
       {/* Claim Banner - Removed (now in sidebar only) */}
 
       {/* ── Header: in the same card as the sections below it ── */}
-      <div className="card p-5 sm:p-6 mb-6">
-        {/* Row 1: Logo + Name/Tagline + Impact Score */}
-        <div className="flex items-start gap-4 mb-4">
+      <div className="card px-5 py-6 sm:px-7 sm:py-8 mb-6">
+        {/* Row 1: Logo + Name/Tagline/Location + Impact Score */}
+        <div className="flex items-start gap-4 sm:gap-5 mb-6">
           {/* Logo */}
           <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-brand/10 dark:bg-brand/20 flex items-center justify-center shrink-0 shadow-md ring-2 ring-white dark:ring-gray-700 border border-brand/10 overflow-hidden">
             {startup.logoUrl ? (
@@ -494,31 +549,29 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                   <h1 className="font-sora font-bold text-base sm:text-xl text-navy dark:text-white leading-tight">{startup.name}</h1>
                   {startup.isVerified && <VerifiedBadge size="lg" />}
                 </div>
-                <p className="text-gray-500 dark:text-gray-400 font-jakarta text-xs sm:text-sm mt-1 line-clamp-2">{startup.tagline}</p>
+                <p className="text-gray-500 dark:text-gray-400 font-jakarta text-xs sm:text-sm mt-1.5 line-clamp-2">{startup.tagline}</p>
+                {startup.headquartersCity && (
+                  <p className="mt-2 hidden md:flex items-center gap-1 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden />{startup.headquartersCity}
+                  </p>
+                )}
               </div>
-              {/* Impact Score — top right, parallel to logo */}
-              {startup.impactScore > 0 && (() => {
-                const totalFundingUsdCents = (startup.fundingRounds || []).reduce((sum: number, r: any) => sum + Number(r.amountUsd || 0), 0);
-                const breakdown = calculateImpactScore({
-                  totalFundingUsdCents,
-                  employeeCount: startup.employeeCount,
-                  stage: startup.stage,
-                  foundedYear: startup.foundedYear,
-                });
-                return (
-                  <div className="relative shrink-0">
-                    <ImpactScoreBadge score={breakdown.total} breakdown={breakdown} />
-                  </div>
-                );
-              })()}
+              {/* Impact score: top right, level with the logo */}
+              {impact && impact.total > 0 && (
+                <div className="relative shrink-0">
+                  <ImpactScoreBadge breakdown={impact} aheadOf={aheadOf} />
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* Row 2: Tags (Left) + Actions (Right) */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        {/* Phone: tags, then one line of link icons with Follow at the right. Computer: tags and, under them, the link
+            icons on the left with Follow and the three dots on the same line at the right. */}
+        <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6 md:gap-y-3">
           {/* Left Side: Tags */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 md:col-start-1 md:row-start-1">
             {industryTag && (
               <span className="flex items-center gap-1 text-[11px] font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-2 py-0.5 rounded-full">
                 <Tag className="w-3 h-3" />{industryTag}
@@ -532,49 +585,45 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             <span className="text-[11px] font-semibold bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-full">
               {stageLabel(startup.stage)}
             </span>
-            {startup.status && (
-              <span className={`flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                startup.status === 'ACTIVE'
-                  ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30'
-                  : startup.status === 'PUBLIC'
-                  ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 border-blue-100 dark:border-blue-900/30'
-                  : startup.status === 'ACQUIRED'
-                  ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 border-purple-100 dark:border-purple-900/30'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700'
-              }`}>
-                {startup.status === 'ACTIVE' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                )}
-                {startup.status}
-              </span>
-            )}
+            {/* Phone only: the city sits here with the tags (on a computer it is under the tagline). */}
             {startup.headquartersCity && (
-              <span className="flex items-center gap-1 text-[11px] text-gray-400 font-jakarta">
-                <MapPin className="w-3 h-3" />{startup.headquartersCity}
+              <span className="flex md:hidden items-center gap-1 text-[11px] font-medium text-gray-600 dark:text-gray-400 font-jakarta">
+                <MapPin className="w-3 h-3 shrink-0" aria-hidden />{startup.headquartersCity}
               </span>
             )}
-            {startup.isFeatured && (
-              <span className="text-[11px] font-semibold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 px-2 py-0.5 rounded-full">★ Featured</span>
-            )}
+            {/* Money raised sits beside the stage it belongs with, in a plain grey tag so it doesn't read as a status. */}
             {totalRaised > 0 && (
-              <span className="flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
                 {formatUsd(totalRaised)} raised
               </span>
             )}
-            {relativeTime && (
-              <span className="flex items-center gap-1 text-[11px] font-medium bg-gray-100 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">
-                <Clock className="w-3 h-3 text-gray-400 dark:text-gray-500" /> {relativeTime}
+            {/* Status: a small dot and a word, no box. Green only for a company that is running. */}
+            {startup.status && (
+              <span className="flex items-center gap-1.5 text-[11px] font-medium font-jakarta text-gray-600 dark:text-gray-400">
+                <span className={`h-1.5 w-1.5 rounded-full ${
+                  startup.status === 'ACTIVE' ? 'bg-emerald-500'
+                    : startup.status === 'PUBLIC' ? 'bg-blue-500'
+                    : startup.status === 'ACQUIRED' ? 'bg-purple-500'
+                    : 'bg-gray-400'
+                }`} aria-hidden />
+                {String(startup.status).charAt(0) + String(startup.status).slice(1).toLowerCase().replace(/_/g, ' ')}
               </span>
             )}
-            <ReportButton entityType="STARTUP" entityId={startup.id} entityName={startup.name} entitySlug={startup.slug} />
+            {relativeTime && (
+              <span className="flex items-center gap-1 text-[10px] font-medium bg-gray-100 dark:bg-gray-800/80 text-gray-500 dark:text-gray-400 px-1.5 py-px rounded-full">
+                <Clock className="w-2.5 h-2.5 text-gray-400 dark:text-gray-500" /> {relativeTime}
+              </span>
+            )}
           </div>
 
-          {/* Right Side: Action Buttons */}
-          <div className="flex items-center gap-2 shrink-0 md:justify-end">
+          {/* Right side: the startup's own links, then (apart from them) what a visitor can do: follow and share. */}
+          <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-3 md:contents">
+          {/* Round link icons, on the same line as Share and Follow. A phone shows up to three (or two and a "+N" list); a computer up to five (or four and "+N"). */}
+          <SocialLinkRow links={headerLinks} className="md:col-start-1 md:row-start-2">
             {startup.websiteUrl && (
               <div className="relative group">
                 <a href={appendUtmParams(startup.websiteUrl, 'ai_startups_directory', startup.slug)} target="_blank" rel="noopener noreferrer"
-                  className="w-11 h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-blue-500 dark:text-blue-400 hover:text-blue-600 dark:hover:text-blue-300 hover:border-blue-500 dark:hover:border-blue-450 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors"
+                  className="w-9 h-9 md:w-10 md:h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-blue-500 dark:text-blue-400 hover:text-blue-600 dark:hover:text-blue-300 hover:border-blue-500 dark:hover:border-blue-450 hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-colors"
                 >
                   <Globe className="w-5 h-5" />
                 </a>
@@ -589,7 +638,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             {startup.linkedinUrl && (
               <div className="relative group">
                 <a href={startup.linkedinUrl} target="_blank" rel="noopener noreferrer"
-                  className="w-11 h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-[#0A66C2] hover:scale-105 hover:border-[#0A66C2] hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-all"
+                  className="w-9 h-9 md:w-10 md:h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-[#0A66C2] hover:scale-105 hover:border-[#0A66C2] hover:bg-blue-50/30 dark:hover:bg-blue-950/20 transition-all"
                 >
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
@@ -606,7 +655,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             {startup.twitterUrl && (
               <div className="relative group">
                 <a href={startup.twitterUrl} target="_blank" rel="noopener noreferrer"
-                  className="w-11 h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-gray-900 dark:text-gray-100 hover:scale-105 hover:border-gray-900 dark:hover:border-gray-100 hover:bg-gray-50/30 dark:hover:bg-gray-950/20 transition-all"
+                  className="w-9 h-9 md:w-10 md:h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm text-gray-900 dark:text-gray-100 hover:scale-105 hover:border-gray-900 dark:hover:border-gray-100 hover:bg-gray-50/30 dark:hover:bg-gray-950/20 transition-all"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -623,7 +672,8 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             {Array.isArray(startup.socialLinks) && startup.socialLinks.map((link: any) => {
               const platform = link.platform;
               const url = link.url;
-              if (!url) return null;
+              // Only the platforms the "add a social link" form offers get an icon; anything else is not shown.
+              if (!url || !SOCIAL_PLATFORMS.includes(platform)) return null;
 
               let icon = <Globe className="w-5 h-5" />;
               let hoverColor = "hover:text-brand hover:border-brand";
@@ -708,7 +758,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
               return (
                 <div key={platform} className="relative group animate-in fade-in zoom-in-95 duration-150">
                   <a href={url} target="_blank" rel="noopener noreferrer"
-                    className={`w-11 h-11 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm ${hoverColor} ${hoverBg} hover:scale-105 transition-all`}
+                    className={`w-9 h-9 md:w-10 md:h-10 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 flex items-center justify-center shadow-sm ${hoverColor} ${hoverBg} hover:scale-105 transition-all`}
                   >
                     {icon}
                   </a>
@@ -721,16 +771,12 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                 </div>
               );
             })}
-            <BookmarkButton type="startup" itemId={startup.slug} itemName={startup.name} variant="icon" size="lg" />
-            <ShareMenu
-              url={`https://udyaibase.com/startups/${startup.slug}`}
-              title={`${startup.name} — ${startup.tagline}`}
-              utmCampaign="startup_share"
-              variant="icon"
-              size="lg"
-              entityType="STARTUP"
-              entityId={startup.id}
-            />
+          </SocialLinkRow>
+          {/* On a phone Follow sits at the right end; on a computer it comes first, then the three dots (share, report). */}
+          <div className={`ml-auto flex shrink-0 flex-row-reverse items-center gap-2 md:ml-0 md:flex-row md:col-start-2 md:self-center ${socialCount > 0 ? 'md:row-start-2' : 'md:row-start-1'}`}>
+            <FollowButton slug={startup.slug} name={startup.name} />
+            <StartupMenu url={`https://udyaibase.com/startups/${startup.slug}`} name={startup.name} tagline={startup.tagline} startupId={startup.id} slug={startup.slug} />
+          </div>
           </div>
         </div>
       </div>
@@ -739,59 +785,42 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
         {/* ── Main ── */}
         <div className="flex-1 space-y-6">
 
-          {/* About */}
-          <div className="card p-5 sm:p-6">
-            <h2 className="section-title mb-4">About</h2>
+          {/* About: the description, then the basic facts as plain label and value pairs (no icons). */}
+          <div className="card !rounded-md p-4 sm:p-5">
+            <h2 className="font-sora text-sm sm:text-base font-bold text-navy dark:text-white mb-3 flex items-center gap-2.5"><SectionIcon><Building2 /></SectionIcon> About</h2>
+            <AboutText text={startup.description || ''} />
 
-            {/* Description — 4 lines, 500 word limit */}
-            <p className="text-gray-600 dark:text-gray-300 font-jakarta text-xs sm:text-sm leading-relaxed line-clamp-4">
-              {startup.description}
-            </p>
-
-            {/* Info grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-gray-100 dark:border-gray-800 pt-4 sm:grid-cols-4 font-jakarta">
               {startup.foundedYear && (
                 <div>
-                  <span className="text-xs text-gray-400 font-jakarta flex items-center gap-1 mb-1">
-                    <Calendar className="w-3 h-3" /> Founded
-                  </span>
-                  <span className="font-sora font-bold text-xs text-navy dark:text-white">{startup.foundedYear}</span>
+                  <dt className="text-[11px] text-gray-500 dark:text-gray-400">Founded</dt>
+                  <dd className="mt-0.5 text-[13px] font-semibold text-gray-900 dark:text-white">{startup.foundedYear}</dd>
                 </div>
               )}
               {startup.employeeCount && (
                 <div>
-                  <span className="text-xs text-gray-400 font-jakarta flex items-center gap-1 mb-1">
-                    <Users className="w-3 h-3" /> Employees
-                  </span>
-                  <span className="font-sora font-bold text-xs text-navy dark:text-white block">{startup.employeeCount}+</span>
-                  {startup.foundedYear && (
-                    <span className="text-xs text-brand font-jakarta flex items-center gap-0.5 mt-0.5">
-                      <ArrowUpRight className="w-3 h-3" />
-                      Growing since {startup.foundedYear}
-                    </span>
-                  )}
+                  <dt className="text-[11px] text-gray-500 dark:text-gray-400">Team size</dt>
+                  <dd className="mt-0.5 text-[13px] font-semibold text-gray-900 dark:text-white">{startup.employeeCount}+</dd>
                 </div>
               )}
               {startup.headquartersCity && (
                 <div>
-                  <span className="text-xs text-gray-400 font-jakarta flex items-center gap-1 mb-1">
-                    <MapPin className="w-3 h-3" /> Location
-                  </span>
-                  <span className="font-sora font-bold text-xs text-navy dark:text-white">{startup.headquartersCity}</span>
+                  <dt className="text-[11px] text-gray-500 dark:text-gray-400">Location</dt>
+                  <dd className="mt-0.5 text-[13px] font-semibold text-gray-900 dark:text-white">{startup.headquartersCity}</dd>
                 </div>
               )}
               {startup.websiteUrl && (
-                <div>
-                  <span className="text-xs text-gray-400 font-jakarta flex items-center gap-1 mb-1">
-                    <Globe className="w-3 h-3" /> Website
-                  </span>
-                  <a href={appendUtmParams(startup.websiteUrl, 'ai_startups_directory', startup.slug)} target="_blank" rel="noopener noreferrer"
-                    className="font-sora font-bold text-xs text-brand hover:underline break-all block">
-                    {startup.websiteUrl.replace('https://', '').replace('http://', '').replace(/\/$/, '')}
-                  </a>
+                <div className="min-w-0">
+                  <dt className="text-[11px] text-gray-500 dark:text-gray-400">Website</dt>
+                  <dd className="mt-0.5">
+                    <a href={appendUtmParams(startup.websiteUrl, 'ai_startups_directory', startup.slug)} target="_blank" rel="noopener noreferrer"
+                      className="block truncate text-[13px] font-semibold text-brand hover:underline">
+                      {startup.websiteUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+                    </a>
+                  </dd>
                 </div>
               )}
-            </div>
+            </dl>
           </div>
 
           {/* Founders */}
@@ -803,7 +832,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {startup.startupUpdates?.length > 0 && (
             <div className="card p-5 sm:p-6">
               <h2 className="section-title mb-4 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-brand" /> Latest Updates
+                <SectionIcon><Megaphone /></SectionIcon> Latest Updates
               </h2>
               <div className="space-y-3">
                 {startup.startupUpdates.map((u: any) => (
@@ -824,7 +853,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             <div className="card overflow-hidden">
               <div className="p-5 sm:p-6">
                 <h2 className="section-title mb-4 flex items-center gap-2">
-                  <IndianRupee className="w-4 h-4 text-brand" /> Funding History
+                  <SectionIcon><IndianRupee /></SectionIcon> Funding History
                 </h2>
                 <div className="relative">
                   <div className="space-y-3">
@@ -874,7 +903,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {startup.products?.length > 0 && (
           <div className="card p-5 sm:p-6">
             <h2 className="section-title mb-4 flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-brand" /> AI Products
+              <SectionIcon><Sparkles /></SectionIcon> AI Products
             </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {startup.products.map((product: any) => (
@@ -910,7 +939,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           <div className="card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="section-title flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-brand" /> Jobs at {startup.name}
+                <SectionIcon><Briefcase /></SectionIcon> Jobs at {startup.name}
               </h2>
               <Link href={startup.jobs?.[0]?.companySlug ? `/jobs/company/${startup.jobs[0].companySlug}` : '/jobs'} className="text-brand font-semibold text-xs sm:text-sm hover:underline flex items-center gap-1 font-jakarta">
                 {startup.jobs?.length ? `${startup.jobs.length} open role${startup.jobs.length === 1 ? '' : 's'}` : 'View all jobs'} &rsaquo;
@@ -956,7 +985,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           <div className="card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="section-title flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-brand" /> Events at {startup.name}
+                <SectionIcon><CalendarDays /></SectionIcon> Events at {startup.name}
               </h2>
               <Link href="/events" className="text-brand font-semibold text-xs sm:text-sm hover:underline flex items-center gap-1 font-jakarta">
                 View all events &rsaquo;
@@ -996,7 +1025,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
             <div className="card p-5 sm:p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="section-title flex items-center gap-2">
-                  <Star className="w-4 h-4 text-brand" /> Community Reviews
+                  <SectionIcon><MessageSquareQuote /></SectionIcon> Community Reviews
                 </h2>
                 {startup.reviewCount > 0 && (
                   <div className="flex items-center gap-1">
@@ -1014,7 +1043,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center gap-2">
                           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-white text-xs font-bold">
-                            {review.userName?.charAt(0) || 'U'}
+                            <PersonMark />
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
@@ -1062,6 +1091,9 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
               <WriteStartupReviewClient startupSlug={startup.slug} startupName={startup.name} />
             </div>
           )}
+
+          {/* FAQ: the last box of the left column, so it lines up with the sections above and stays clear of the sidebar */}
+          <FAQSection faqs={faqs} />
         </div>
 
         {/* ── Sidebar ── */}
@@ -1079,7 +1111,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {startup.startupMilestones?.length > 0 && (
             <div className="card p-5">
               <h2 className="font-sora font-bold text-xs text-navy dark:text-white mb-4 flex items-center gap-2">
-                <Star className="w-4 h-4 text-brand" aria-hidden /> Milestones
+                <SectionIcon small><Flag /></SectionIcon> Milestones
               </h2>
               <ol className="relative space-y-4">
                 <span className="absolute left-[15px] top-1 bottom-1 w-px bg-gray-200 dark:bg-gray-700" aria-hidden />
@@ -1112,7 +1144,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {/* Stories */}
           {startup.founderStories?.length > 0 && (
             <div className="card p-5">
-              <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-4">Founder Stories</h4>
+              <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-4 flex items-center gap-2"><SectionIcon small><BookOpen /></SectionIcon> Founder Stories</h4>
               <div className="space-y-3">
                 {startup.founderStories.map((story: any) => (
                   <Link key={story.slug} href={`/stories/${story.slug}`} className="group block">
@@ -1129,7 +1161,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {/* Related News */}
           {startup.relatedNews.length > 0 && (
             <div className="card p-5">
-              <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-4">Related News</h4>
+              <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-4 flex items-center gap-2"><SectionIcon small><Newspaper /></SectionIcon> Related News</h4>
               <div className="space-y-3">
                 {startup.relatedNews.map((n: any) => (
                   <Link key={n.slug} href={articlePath(n.type, n.slug)} className="group block">
@@ -1145,7 +1177,7 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
 
           {/* Track startup */}
           <div className="card p-5 bg-gradient-to-br from-brand-50 to-white dark:from-brand-900/20 dark:to-gray-900">
-            <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-2">Track this startup</h4>
+            <h4 className="font-sora font-bold text-xs text-navy dark:text-white mb-2 flex items-center gap-2"><SectionIcon small><BellRing /></SectionIcon> Track this startup</h4>
             <p className="text-xs text-gray-500 dark:text-gray-400 font-jakarta mb-4">
               Get notified about funding rounds, product launches, and news.
             </p>
@@ -1154,13 +1186,9 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
         </aside>
       </div>
 
-      {/* FAQ Section */}
-      <div className="mt-12">
-        <FAQSection faqs={faqs} />
-      </div>
-
       {/* Similar Startups Carousel */}
       <SimilarStartupsCarousel startups={startup.similarStartups || []} />
+      <BrowseSignupPrompt kind="startup" />
     </div>
   );
 }

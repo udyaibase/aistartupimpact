@@ -1,6 +1,7 @@
 import { prisma } from '@udyaibase/database';
 import type { Prisma } from '@prisma/client';
 import { websiteDomain } from '@/lib/jobs/trust';
+import { wakeJobs } from '@/lib/ops/job-rest';
 
 type Tx = Prisma.TransactionClient | typeof prisma;
 
@@ -74,6 +75,8 @@ export async function markStartupVerified(
     });
   }
   if (founderUserId) await adoptStartupContent(tx, startupId, domain, founderUserId);
+  // A proven domain can make a waiting submission ready for fast approval; the job may be resting (lib/ops/job-rest).
+  await wakeJobs('fast-approval');
 }
 
 /**

@@ -25,7 +25,7 @@ export default function ClearConsentButton() {
   };
 
   // Only show in development, and not in the signed-in portals, where it sits on top of save bars.
-  if (process.env.NODE_ENV !== 'development' || /^\/(employer|founder|organizer)(\/|$)/.test(path)) {
+  if (process.env.NODE_ENV !== 'development' || /^\/(employer|founder|organizer|onboarding)(\/|$)/.test(path)) {
     return null;
   }
 

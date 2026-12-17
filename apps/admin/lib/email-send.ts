@@ -46,7 +46,9 @@ function isTestAddress(to: string): boolean {
   return /\.(test|invalid|example|localhost)$/.test(domain) || /(^|\.)example\.(com|org|net)$/.test(domain);
 }
 
-export async function sendEmail(opts: SendEmailOptions): Promise<SendResult> {
+export async function sendEmail(input: SendEmailOptions): Promise<SendResult> {
+  // Subjects often carry a name someone typed: keep them to one clean line, here, for every email.
+  const opts = { ...input, subject: String(input.subject ?? '').replace(/[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 250) };
   if (isTestAddress(opts.to)) {
     const oneLine = (v: unknown) => String(v ?? '').replace(/[\r\n\u2028\u2029]+/g, ' ').slice(0, 300);
     if (process.env.NODE_ENV !== 'production') console.info(`[email:test-inbox] to=${oneLine(opts.to)} subject: ${oneLine(opts.subject)}`);

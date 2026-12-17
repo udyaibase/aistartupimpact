@@ -1,8 +1,12 @@
 'use client';
 
+import { PersonMark } from '@/components/ui/DefaultMarks';
 import { useState } from 'react';
 import Image from 'next/image';
-import { Crown } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Crown, Users } from 'lucide-react';
+import SectionIcon from '@/components/startups/SectionIcon';
 import FounderProfileModal from './FounderProfileModal';
 import SignInModal from '@/components/auth/SignInModal';
 import { useUser } from '@/components/UserProvider';
@@ -16,6 +20,8 @@ interface Founder {
   linkedin?: string;
   twitter?: string;
   website?: string;
+  /** Their own public page on the site (/founders/<handle>), when they have one. */
+  profilePath?: string;
 }
 
 interface FoundersSectionProps {
@@ -28,8 +34,11 @@ export default function FoundersSection({ founders, startupName }: FoundersSecti
   const isSignedIn = !!useUser().user;
   const [selectedFounder, setSelectedFounder] = useState<Founder | null>(null);
   const [showSignIn, setShowSignIn] = useState(false);
+  const router = useRouter();
 
   const handleFounderClick = (founder: Founder) => {
+    // A founder with a public page: go there. It's public, so no sign-in is asked for.
+    if (founder.profilePath) { router.push(founder.profilePath); return; }
     if (!isSignedIn) {
       setShowSignIn(true);
       return;
@@ -49,7 +58,7 @@ export default function FoundersSection({ founders, startupName }: FoundersSecti
   return (
     <>
       <div className="card p-5 sm:p-6">
-        <h2 className="section-title mb-4">Founders & CEOs</h2>
+        <h2 className="section-title mb-4"><SectionIcon><Users /></SectionIcon> Founders & CEOs</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {founders.map((founder) => (
             <div
@@ -68,14 +77,21 @@ export default function FoundersSection({ founders, startupName }: FoundersSecti
                     sizes="48px"
                   />
                 ) : (
-                  <span>{founder.name.charAt(0).toUpperCase()}</span>
+                  <span><PersonMark /></span>
                 )}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-sora font-bold text-xs sm:text-sm text-navy dark:text-white block group-hover:text-brand transition-colors truncate">
-                    {founder.name}
-                  </span>
+                  {founder.profilePath ? (
+                    // A real link, so search engines and keyboards reach the founder's page.
+                    <Link href={founder.profilePath} onClick={(e) => e.stopPropagation()} className="font-sora font-bold text-xs sm:text-sm text-navy dark:text-white block hover:text-brand group-hover:text-brand transition-colors truncate">
+                      {founder.name}
+                    </Link>
+                  ) : (
+                    <span className="font-sora font-bold text-xs sm:text-sm text-navy dark:text-white block group-hover:text-brand transition-colors truncate">
+                      {founder.name}
+                    </span>
+                  )}
                   {founder.linkedin && (
                     <a
                       href={isSignedIn ? founder.linkedin : '#'}
@@ -90,7 +106,7 @@ export default function FoundersSection({ founders, startupName }: FoundersSecti
                       </svg>
                     </a>
                   )}
-                  {!isSignedIn && (
+                  {!isSignedIn && !founder.profilePath && (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 shrink-0" title="Sign in to unlock">
                       <Crown className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
                     </span>

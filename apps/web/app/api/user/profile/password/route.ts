@@ -8,6 +8,7 @@ import { sql } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { setFounderSession } from '@/lib/founder-auth';
 import { setAccountPassword } from '@/lib/auth/set-password';
+import { confirmAccountPassword } from '@/lib/founder/account';
 import { logFounderActivity } from '@/lib/founder/activity';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,9 @@ export async function PUT(request: NextRequest) {
     const { userId, email } = ids;
     if (!email) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { currentPassword, newPassword } = await request.json();
+    const body = await request.json().catch(() => null);
+    const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
     if (!newPassword || newPassword.length < 8) {
       return NextResponse.json({ error: 'New password must be at least 8 characters' }, { status: 400 });
     }
@@ -45,6 +48,11 @@ export async function PUT(request: NextRequest) {
       if (!currentPassword) return NextResponse.json({ error: 'Current password required' }, { status: 400 });
       const valid = await bcrypt.compare(currentPassword, user.passwordHash);
       if (!valid) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
+    } else if (!(await confirmAccountPassword(email, currentPassword))) {
+      // This record has no password, but the same person's founder or workspace record does, and saving below
+      // replaces that one too. So it must be confirmed first: a borrowed session must not be able to set a new
+      // password for every portal without knowing the old one.
+      return NextResponse.json({ error: currentPassword ? 'Current password is incorrect' : 'Current password required' }, { status: currentPassword ? 401 : 400 });
     }
 
     // Hash and update

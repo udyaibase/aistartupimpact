@@ -100,10 +100,16 @@ export default function NewsletterAdminPage() {
   const handleSend = async (id: string) => {
     setSendConfirm(null);
     setSending(id);
-    const res = await sendCampaignAction(id);
+    // A big list is sent in runs of a few minutes. Each run says how many people are left; carry on until none are.
+    let res = await sendCampaignAction(id);
+    while (res.success && res.status === 'SENDING' && (res.left ?? 0) > 0) {
+      showToast(`Sent to ${res.sent} so far, ${res.left} to go. Keep this page open.`);
+      res = await sendCampaignAction(id);
+    }
     setSending(null);
-    if (res.success) { showToast(`Sent to ${res.sent} subscribers`); load(); }
+    if (res.success) showToast(`Sent to ${res.sent} subscribers`);
     else showToast(res.error || 'Send failed', false);
+    load();
   };
 
   const handleDelete = async () => {
@@ -165,10 +171,10 @@ export default function NewsletterAdminPage() {
       key: 'actions', header: 'Actions', align: 'right',
       cell: (c) => (
         <div className="flex items-center justify-end gap-1">
-          {(c.status === 'DRAFT' || c.status === 'SCHEDULED') && (
+          {c.status !== 'SENT' && (
             <button onClick={() => setSendConfirm({ type: 'send', id: c.id })} disabled={sending === c.id} aria-label={`Send ${c.subject} to subscribers`}
               className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 inline-flex items-center gap-1">
-              {sending === c.id ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden /> : <Send className="w-3 h-3" aria-hidden />} Send
+              {sending === c.id ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden /> : <Send className="w-3 h-3" aria-hidden />} {c.status === 'SENDING' || c.status === 'FAILED' ? 'Continue' : 'Send'}
             </button>
           )}
           {c.status !== 'SENT' && (
@@ -430,7 +436,7 @@ export default function NewsletterAdminPage() {
             </h3>
             <p className="text-sm text-gray-500 font-jakarta mt-1">
               {sendConfirm.type === 'send'
-                ? 'This will deliver the newsletter to all active subscribers. This cannot be undone.'
+                ? 'This will deliver the newsletter to all active subscribers. This cannot be undone. If it was started before, only the people who have not got it yet are emailed.'
                 : `A test email will be sent to ${testEmail || 'the specified address'}.`}
             </p>
             <div className="flex gap-3 mt-5">

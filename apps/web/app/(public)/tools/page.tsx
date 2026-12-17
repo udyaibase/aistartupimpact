@@ -1,3 +1,4 @@
+import { ToolMark } from '@/components/ui/DefaultMarks';
 import { jsonLd } from "@/lib/json-ld";
 import Link from 'next/link';
 import { Metadata } from 'next';
@@ -128,7 +129,7 @@ function Logo({ tool, size }: { tool: MiniTool; size: number }) {
       {tool.logoUrl ? (
         <NextImage src={tool.logoUrl} alt="" width={size} height={size} sizes={`${size}px`} className="h-full w-full object-cover" />
       ) : (
-        <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400">{tool.name.charAt(0).toUpperCase()}</span>
+        <span className="font-sora text-sm font-bold text-gray-500 dark:text-gray-400"><ToolMark /></span>
       )}
     </span>
   );
@@ -249,8 +250,55 @@ export default async function ToolsPage() {
 
   const spotlightRating = Number(spotlight?.rating ?? spotlight?.avgRating ?? 0);
 
+  // Launches sit high on the page when there are some. An empty month moves the section down to just above the
+  // submit card, so an empty box never pushes real tools down the page.
+  const launchesSection = (
+    <section aria-labelledby="tools-launches" className="mt-12 sm:mt-14">
+      <div>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 id="tools-launches" className={SECTION_TITLE}>
+            Launching {launches.window === 'week' ? 'this week' : 'this month'}
+          </h2>
+          <Link href="/tools/all?sort=newest" className="shrink-0 text-sm font-semibold text-brand hover:underline font-jakarta">See all new</Link>
+        </div>
+        {launches.tools.length > 0 ? (
+          <ol className="divide-y divide-gray-100 dark:divide-gray-800 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+            {(launches.tools as (MiniTool & { upvoteCount?: number; categoryName?: string; categorySlug?: string })[]).map((t) => (
+              <li key={t.slug} className="group/row flex items-center gap-4 px-4 py-4 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40 sm:px-5">
+                <IntentLink href={`/tools/${t.slug}`} className="group flex min-w-0 flex-1 items-center gap-4 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <span className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
+                    {t.logoUrl ? (
+                      <NextImage src={t.logoUrl} alt="" width={56} height={56} sizes="56px" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="font-sora text-lg font-bold text-gray-500 dark:text-gray-400"><ToolMark /></span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-sora text-[15px] font-bold text-navy dark:text-white line-clamp-1 transition-colors group-hover:text-brand">{t.name}</span>
+                    <span className="mt-0.5 text-sm text-gray-600 dark:text-gray-400 font-jakarta line-clamp-1">{t.tagline}</span>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
+                      {t.categoryName && <span>{t.categoryName}</span>}
+                      {t.categoryName && <span aria-hidden className="text-gray-300 dark:text-gray-600">•</span>}
+                      <PriceChip pricing={t.pricingModel} />
+                    </span>
+                  </span>
+                </IntentLink>
+                <UpvoteButton toolSlug={t.slug} initialCount={t.upvoteCount || 0} size="stack" />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="rounded-xl border border-dashed border-gray-200 dark:border-gray-800 px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400 font-jakarta">
+            Nothing launched this month yet. Yours could be first.
+          </p>
+        )}
+      </div>
+
+    </section>
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-0 sm:py-8 sm:pb-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 sm:py-8 sm:pb-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemListSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(collectionSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }} />
@@ -300,7 +348,7 @@ export default async function ToolsPage() {
                     className="group inline-flex shrink-0 items-center gap-1.5 sm:gap-2 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 py-0.5 pl-0.5 pr-2.5 sm:py-1 sm:pl-1 sm:pr-3 transition-colors hover:border-gray-400 dark:hover:border-gray-500"
                   >
                     <span className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-500">
-                      {t.logoUrl ? <NextImage src={t.logoUrl} alt="" width={24} height={24} sizes="24px" className="h-full w-full object-cover" /> : t.name.charAt(0).toUpperCase()}
+                      {t.logoUrl ? <NextImage src={t.logoUrl} alt="" width={24} height={24} sizes="24px" className="h-full w-full object-cover" /> : <ToolMark />}
                     </span>
                     <span className="whitespace-nowrap text-xs sm:text-[13px] font-semibold text-navy dark:text-white font-jakarta transition-colors group-hover:text-brand">{t.name}</span>
                   </IntentLink>
@@ -377,121 +425,88 @@ export default async function ToolsPage() {
         </section>
       )}
 
-      {/* Tool of the week */}
+      {/* Tool of the week: one card. The editors' pick on the left, two more picks on the right behind a thin line. */}
       {spotlight && (
         <section aria-labelledby="tools-spotlight" className="mt-8 sm:mt-12">
-          <div className="grid items-start gap-x-3 gap-y-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <div className="min-w-0">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 id="tools-spotlight" className={SECTION_TITLE}>Tool of the week</h2>
-              <span className="text-xs sm:text-sm text-gray-400 font-jakarta">Chosen by our editors</span>
-            </div>
-            <IntentLink href={`/tools/${spotlight.slug}`} className={`${TILE} group grid items-center gap-4 p-4 sm:p-5 ${extras.screenshot ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]' : ''}`}>
-              <div className="min-w-0">
-                <div className="flex items-center gap-3">
-                  <Logo tool={spotlight} size={48} />
+          <div className="mb-3 flex items-baseline justify-between gap-3 sm:mb-4">
+            <h2 id="tools-spotlight" className={SECTION_TITLE}>Tool of the week</h2>
+            <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">Chosen by our editors</span>
+          </div>
+          <div className={`grid overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 ${runnersUp.length > 0 ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : ''}`}>
+            <IntentLink
+              href={`/tools/${spotlight.slug}`}
+              className={`group grid min-w-0 items-stretch transition-colors hover:bg-gray-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand dark:hover:bg-gray-800/40 ${extras.screenshot ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]' : ''}`}
+            >
+              <div className="flex min-w-0 flex-col p-5 sm:p-7">
+                <div className="flex items-center gap-3.5">
+                  <Logo tool={spotlight} size={52} />
                   <div className="min-w-0">
-                    <h3 className="font-sora font-bold text-base sm:text-lg text-navy dark:text-white line-clamp-1 transition-colors group-hover:text-brand">{spotlight.name}</h3>
-                    <p className="text-xs text-gray-400 font-jakarta">{spotlight.parentCategory || spotlight.category || spotlight.categoryName}</p>
+                    <h3 className="font-sora text-xl sm:text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-navy dark:text-white line-clamp-1">{spotlight.name}</h3>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">
+                      <span>{spotlight.parentCategory || spotlight.category || spotlight.categoryName}</span>
+                      {spotlightRating > 0 && (
+                        <span className="inline-flex items-center gap-1 font-bold text-gray-700 dark:text-gray-200">
+                          <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" aria-hidden /> {spotlightRating.toFixed(1)}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-gray-600 dark:text-gray-300 font-jakarta line-clamp-3">
+                <p className="mt-4 max-w-[52ch] flex-1 text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 font-jakarta line-clamp-3">
                   {/* The description arrives cut at 130 characters; end it on a word, not mid-word */}
                   {spotlight.verdict ? trimToSentence(spotlight.verdict, 125) : spotlight.tagline}
                 </p>
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  {spotlightRating > 0 && (
-                    <span className="flex items-center gap-1 text-sm font-bold text-gray-700 dark:text-gray-300">
-                      <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" aria-hidden /> {spotlightRating.toFixed(1)}
-                    </span>
-                  )}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <PriceChip pricing={spotlight.pricing ?? spotlight.pricingModel} />
-                  <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-brand font-jakarta">View tool <ArrowRight className="h-4 w-4" aria-hidden /></span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-brand font-jakarta">
+                    View tool <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                  </span>
                 </div>
               </div>
               {extras.screenshot && (
-                <div className="relative aspect-[16/10] overflow-hidden rounded-md border border-gray-100 dark:border-gray-800 bg-gray-100 dark:bg-gray-800">
+                <div className="relative min-h-[180px] border-t border-gray-100 bg-gray-100 dark:border-gray-800 dark:bg-gray-800 sm:border-l sm:border-t-0">
                   {/* Plain img, as on the tool page: screenshots can sit on any host */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={extras.screenshot} alt={`${spotlight.name} screenshot`} loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover object-top" />
                 </div>
               )}
             </IntentLink>
-            </div>
-            {(
-              <div className="min-w-0 lg:pt-[2.6rem]">
-              {runnersUp.length > 0 && (
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                {runnersUp.map((t) => {
-                  const r = Number(t.rating ?? t.avgRating ?? 0);
-                  return (
-                    <li key={t.slug}>
-                      <IntentLink href={`/tools/${t.slug}`} className={`${TILE} group flex h-full items-center gap-3 p-4`}>
-                        <Logo tool={t} size={40} />
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-sora font-bold text-sm text-navy dark:text-white line-clamp-1 transition-colors group-hover:text-brand">{t.name}</h3>
-                          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 font-jakarta line-clamp-1">{t.tagline}</p>
-                        </div>
-                        {r > 0 && (
-                          <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-gray-700 dark:text-gray-300">
-                            <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" aria-hidden /> {r.toFixed(1)}
-                          </span>
-                        )}
-                      </IntentLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+
+            {runnersUp.length > 0 && (
+              <div className="flex min-w-0 flex-col border-t border-gray-100 p-2 dark:border-gray-800 lg:border-l lg:border-t-0 sm:p-3">
+                <p className="px-3 pb-1 pt-2.5 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta">Also worth a look</p>
+                <ul className="flex flex-1 flex-col justify-center">
+                  {runnersUp.map((t) => {
+                    const r = Number(t.rating ?? t.avgRating ?? 0);
+                    return (
+                      <li key={t.slug}>
+                        <IntentLink href={`/tools/${t.slug}`} className="group flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:hover:bg-gray-800/60">
+                          <Logo tool={t} size={40} />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="flex items-center gap-2 font-sora text-[15px] font-bold text-navy dark:text-white">
+                              <span className="truncate">{t.name}</span>
+                              {r > 0 && (
+                                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-gray-700 dark:text-gray-300 font-jakarta">
+                                  <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" aria-hidden /> {r.toFixed(1)}
+                                </span>
+                              )}
+                            </h3>
+                            <p className="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400 font-jakarta line-clamp-1">{t.tagline}</p>
+                          </div>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-gray-300 transition-colors group-hover:text-brand dark:text-gray-600" aria-hidden />
+                        </IntentLink>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
           </div>
         </section>
       )}
 
-      {/* New launches, Product Hunt style */}
-      <section aria-labelledby="tools-launches" className="mt-12 sm:mt-14">
-        <div>
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="tools-launches" className={SECTION_TITLE}>
-              Launching {launches.window === 'week' ? 'this week' : 'this month'}
-            </h2>
-            <Link href="/tools/all?sort=newest" className="shrink-0 text-sm font-semibold text-brand hover:underline font-jakarta">See all new</Link>
-          </div>
-          {launches.tools.length > 0 ? (
-            <ol className="divide-y divide-gray-100 dark:divide-gray-800 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-              {(launches.tools as (MiniTool & { upvoteCount?: number; categoryName?: string; categorySlug?: string })[]).map((t) => (
-                <li key={t.slug} className="group/row flex items-center gap-4 px-4 py-4 transition-colors hover:bg-gray-50/70 dark:hover:bg-gray-800/40 sm:px-5">
-                  <IntentLink href={`/tools/${t.slug}`} className="group flex min-w-0 flex-1 items-center gap-4 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <span className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800">
-                      {t.logoUrl ? (
-                        <NextImage src={t.logoUrl} alt="" width={56} height={56} sizes="56px" className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="font-sora text-lg font-bold text-gray-500 dark:text-gray-400">{t.name.charAt(0).toUpperCase()}</span>
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="font-sora text-[15px] font-bold text-navy dark:text-white line-clamp-1 transition-colors group-hover:text-brand">{t.name}</span>
-                      <span className="mt-0.5 text-sm text-gray-600 dark:text-gray-400 font-jakarta line-clamp-1">{t.tagline}</span>
-                      <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400 font-jakarta">
-                        {t.categoryName && <span>{t.categoryName}</span>}
-                        {t.categoryName && <span aria-hidden className="text-gray-300 dark:text-gray-600">•</span>}
-                        <PriceChip pricing={t.pricingModel} />
-                      </span>
-                    </span>
-                  </IntentLink>
-                  <UpvoteButton toolSlug={t.slug} initialCount={t.upvoteCount || 0} size="stack" />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="rounded-xl border border-dashed border-gray-200 dark:border-gray-800 px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400 font-jakarta">
-              Nothing launched this month yet. Yours could be first.
-            </p>
-          )}
-        </div>
-
-      </section>
+      {/* New launches, Product Hunt style: here when there are some */}
+      {showLaunches && launchesSection}
 
       {/* Short lists, one at a time */}
       <ToolTabs tabs={tabs} heading="Tools to start with" />
@@ -519,7 +534,7 @@ export default async function ToolsPage() {
                       <span className="flex -space-x-1.5" aria-hidden>
                         {cat.top.map((t: MiniTool) => (
                           <span key={t.slug} className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md border border-white dark:border-gray-900 bg-gray-100 dark:bg-gray-800 text-[10px] font-bold text-gray-500 dark:text-gray-400">
-                            {t.logoUrl ? <NextImage src={t.logoUrl} alt="" width={24} height={24} sizes="24px" className="h-full w-full object-cover" /> : t.name.charAt(0).toUpperCase()}
+                            {t.logoUrl ? <NextImage src={t.logoUrl} alt="" width={24} height={24} sizes="24px" className="h-full w-full object-cover" /> : <ToolMark />}
                           </span>
                         ))}
                       </span>
@@ -571,6 +586,9 @@ export default async function ToolsPage() {
           </Link>
         </div>
       </section>
+
+      {/* No launches yet: the "yours could be first" note sits here, next to the card that asks makers to submit */}
+      {!showLaunches && launchesSection}
 
       {/* For makers: the last thing on the page, just above the footer */}
       <section aria-labelledby="tools-submit" className="mt-10 sm:mt-16 overflow-hidden rounded-xl sm:rounded-2xl bg-navy dark:bg-gray-900 dark:border dark:border-gray-800 text-white">

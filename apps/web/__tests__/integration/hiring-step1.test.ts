@@ -49,6 +49,45 @@ const bulk = (body: unknown) => BULK(new NextRequest('http://localhost/api/emplo
 beforeEach(() => {
   vi.clearAllMocks();
   who.session = { id: 'emp1', email: 'hr@acme.co', role: 'OWNER', jobIds: null, memberId: null, memberName: null };
+  db.jobBoardApplication.findMany.mockResolvedValue([]);
+});
+
+// 17 December 2026: a plain "move" could do what recording the final decision refuses to anyone but the decision owner.
+describe('the final decision belongs to the decision owner, also through a plain move', () => {
+  const job = { decisionOwnerEmail: 'boss@acme.co', decisionDelegateEmail: null };
+  const at = (status: string) => db.jobBoardApplication.findMany.mockResolvedValue([{ status, Listing: job }] as any);
+  const recruiter = () => { who.session = { ...who.session, email: 'rec@acme.co', role: 'RECRUITER' }; };
+
+  it('a recruiter cannot move a candidate to Offer, or to Hired without an offer', async () => {
+    recruiter();
+    at('DECISION');
+    expect((await patch({ toStatus: 'OFFER' })).status).toBe(403);
+    at('INTERVIEW');
+    expect((await patch({ toStatus: 'HIRED' })).status).toBe(403);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('a recruiter cannot reject a candidate who is at the final decision', async () => {
+    recruiter();
+    at('DECISION');
+    expect((await patch({ toStatus: 'REJECTED', reason: 'OTHER', note: 'x' })).status).toBe(403);
+    expect((await bulk({ toStatus: 'REJECTED', ids: ['a1'], batchKey: 'batch-key-123', reason: 'OTHER', note: 'x' })).status).toBe(403);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('ordinary screening stays open to recruiters: rejecting earlier, and Hired after an offer', async () => {
+    recruiter();
+    at('APPLIED');
+    expect((await patch({ toStatus: 'REJECTED', reason: 'OTHER', note: 'x' })).status).toBe(200);
+    at('OFFER');
+    expect((await patch({ toStatus: 'HIRED' })).status).toBe(200);
+  });
+
+  it('the decision owner can do all of it', async () => {
+    who.session = { ...who.session, email: 'boss@acme.co', role: 'RECRUITER' };
+    at('DECISION');
+    expect((await patch({ toStatus: 'OFFER' })).status).toBe(200);
+  });
 });
 
 describe('reject with a reason, On hold', () => {

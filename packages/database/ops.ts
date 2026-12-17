@@ -8,9 +8,12 @@ import { prisma } from './index';
 /** Scheduled jobs (apps/web/vercel.json) and how long after the last successful run they count as missed. */
 export const CRON_JOBS: Record<string, { label: string; maxGapHours: number }> = {
   'data-retention': { label: 'Data retention and plan maintenance (daily)', maxGapHours: 26 },
+  'impact-scores': { label: 'Startup impact scores worked out again (daily)', maxGapHours: 26 },
   'founder-engagement': { label: 'Founder tips and reports (daily)', maxGapHours: 26 },
   'daily-digest': { label: 'Admin daily digest (daily)', maxGapHours: 26 },
   'india-ai-stats': { label: 'India AI stats refresh (every 6 hours)', maxGapHours: 8 },
+  // Logged at least once an hour (a run with nothing to save is not logged every time), so allow two.
+  'flush-counters': { label: 'Save view counts and page views from Redis (every 5 minutes)', maxGapHours: 2 },
   'publish-scheduled': { label: 'Publish scheduled articles (every 10 minutes)', maxGapHours: 1 },
   'fast-approval': { label: 'Fast approval of startups and AI tools (every 5 minutes)', maxGapHours: 1 },
   'verification-lifecycle': { label: 'Startup verification re-checks and expiry (daily)', maxGapHours: 26 },
@@ -19,6 +22,7 @@ export const CRON_JOBS: Record<string, { label: string; maxGapHours: number }> =
   'event-series': { label: 'Event series: new-event emails to followers and repeat drafts (hourly)', maxGapHours: 3 },
   'weekly-hiring-report': { label: 'Monday hiring report to employers (weekly)', maxGapHours: 170 },
   'job-alerts': { label: 'Weekly job alert emails to site visitors (weekly)', maxGapHours: 170 },
+  'startup-follow-digest': { label: 'Weekly email to people who follow startups (weekly)', maxGapHours: 170 },
   'talent-alerts': { label: 'Saved talent search alerts to employers (daily)', maxGapHours: 30 },
   'skill-suggestions': { label: 'AI suggestions for unknown skills (weekly, for admin review)', maxGapHours: 24 * 8 },
   // Saturday 16:00 to Monday 10:00 IST is the longest gap.

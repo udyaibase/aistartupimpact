@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { escapeEmailHtml } from '@udyaibase/utils';
 import { z } from 'zod';
 import { createTicket } from '@/lib/support-tickets';
 import { checkRateLimit, getClientIdentifier, strictRateLimit } from '@/lib/rate-limit';
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest) {
     }
 
     const { name, email, category, subject, message } = validation.data;
+    // In the emails below, what the visitor typed is shown as plain text: never as HTML of their own.
+    const shown = (t: string) => escapeEmailHtml(sanitizeText(t));
 
     const ticket = await createTicket({
       subject: sanitizeText(subject),
@@ -54,10 +57,10 @@ export async function POST(request: NextRequest) {
       subject: `We received your message — ${ticket.ticketNumber}`,
       html: `
         <div style="font-family: sans-serif; max-width: 600px;">
-          <h2 style="color: #1a1a2e;">Thanks for reaching out, ${sanitizeText(name)}!</h2>
+          <h2 style="color: #1a1a2e;">Thanks for reaching out, ${shown(name)}!</h2>
           <p>We've received your message and created ticket <strong>${ticket.ticketNumber}</strong>.</p>
-          <p><strong>Subject:</strong> ${sanitizeText(subject)}</p>
-          <p><strong>Category:</strong> ${category.replace('_', ' ')}</p>
+          <p><strong>Subject:</strong> ${shown(subject)}</p>
+          <p><strong>Category:</strong> ${shown(category.replace('_', ' '))}</p>
           <p>Our team typically responds within 24–48 hours. If your matter is urgent, email us directly at <a href="mailto:hello@udyaibase.com">hello@udyaibase.com</a>.</p>
           <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 24px 0;" />
           <p style="color: #888; font-size: 13px;">Udyaibase Technologies Pvt Ltd · Vijayawada, India</p>
@@ -74,11 +77,11 @@ export async function POST(request: NextRequest) {
         <div style="font-family: sans-serif; max-width: 600px;">
           <h2>New Contact Form Submission</h2>
           <p><strong>Ticket:</strong> ${ticket.ticketNumber}</p>
-          <p><strong>From:</strong> ${sanitizeText(name)} (${email})</p>
-          <p><strong>Category:</strong> ${category}</p>
-          <p><strong>Subject:</strong> ${sanitizeText(subject)}</p>
+          <p><strong>From:</strong> ${shown(name)} (${shown(email)})</p>
+          <p><strong>Category:</strong> ${shown(category)}</p>
+          <p><strong>Subject:</strong> ${shown(subject)}</p>
           <hr style="border: none; border-top: 1px solid #e5e5e5;" />
-          <p>${sanitizeText(message).replace(/\n/g, '<br/>')}</p>
+          <p>${shown(message).replace(/\n/g, '<br/>')}</p>
         </div>
       `,
       from: process.env.RESEND_FROM_EMAIL || 'noreply@udyaibase.com',

@@ -53,10 +53,10 @@ export default async function StartupsPage() {
         {!ownsOne && (
 <Link
           href="/founder/startups/new"
-          className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 text-sm font-medium rounded-lg transition-colors"
+          className="btn-brand gap-2 shrink-0"
         >
           <Plus className="w-4 h-4" />
-          Submit Startup
+          Add your startup
         </Link>
         )}
       </div>
@@ -88,9 +88,9 @@ export default async function StartupsPage() {
         <EmptyGuide
           icon={Rocket}
           title="You haven’t listed a startup yet"
-          action={<Link href="/founder/startups/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> List your startup</Link>}
+          action={<Link href="/founder/startups/new" className="btn-brand gap-2"><Plus className="w-4 h-4" aria-hidden /> Add your startup</Link>}
         >
-          List your startup so people can find it on Udyaibase. We review every submission and email you once it’s live. After that you can verify ownership, post jobs and share updates.
+          Add your startup so people can find it on Udyaibase. We review every submission and email you once it’s live. After that you can verify ownership, post jobs and share updates.
         </EmptyGuide>
       ) : (
         <ListingsList items={rows} type="startup" />

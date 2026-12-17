@@ -64,11 +64,11 @@ export default function ProfileDropdown({ user, onLogout }: ProfileDropdownProps
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-gray-200 dark:hover:ring-gray-700 transition-all"
+        className="relative w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden hover:ring-2 hover:ring-gray-200 dark:hover:ring-gray-700 transition-all"
         aria-label="Account menu"
       >
         {user.avatar ? (
-          <Image src={user.avatar} alt="" className="w-full h-full object-cover" width={32} height={32} sizes="32px" />
+          <Image src={user.avatar} referrerPolicy="no-referrer" alt="" className="w-full h-full object-cover" width={32} height={32} sizes="32px" />
         ) : (
           <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">{initials}</span>
         )}
@@ -114,6 +114,17 @@ export default function ProfileDropdown({ user, onLogout }: ProfileDropdownProps
             )}
           </div>
 
+          {/* For founders: only for people with no founder workspace yet. Once someone has one, "Founder Dashboard"
+              above is their way in (adding a startup or tool lives there), so these links are not shown. Hidden
+              inside the portals too. */}
+          {!user.founderId && !pathname?.startsWith('/founder') && !pathname?.startsWith('/organizer') && !pathname?.startsWith('/employer') && (
+            <div className="py-1 border-t border-gray-100 dark:border-gray-800">
+              <p className="px-4 pb-1 pt-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">For founders</p>
+              <DropdownItem href="/submit-startup" icon="rocket" onClick={() => setOpen(false)}>Add your startup</DropdownItem>
+              <DropdownItem href="/submit-tool" icon="plus" onClick={() => setOpen(false)}>Add your AI tool</DropdownItem>
+            </div>
+          )}
+
           <div className="py-1 border-t border-gray-100 dark:border-gray-800">
             <button
               onClick={() => { setOpen(false); handleLogout(); }}
@@ -144,6 +155,7 @@ function DropdownItem({ href, icon, onClick, children }: { href: string; icon: s
     calendar: <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>,
     rocket: <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.59 14.37a6 6 0 0 1-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 0 0 6.16-12.12A14.98 14.98 0 0 0 9.631 8.41m5.96 5.96a14.926 14.926 0 0 1-5.841 2.58m-.119-8.54a6 6 0 0 0-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 0 0-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 0 1-2.448-2.448 14.9 14.9 0 0 1 .06-.312m-2.24 2.39a4.493 4.493 0 0 0-1.757 4.306 4.493 4.493 0 0 0 4.306-1.758M16.5 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" /></svg>,
     layout: <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>,
+    plus: <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
     home: <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" /></svg>,
   };
 

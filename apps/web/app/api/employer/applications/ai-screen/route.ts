@@ -40,7 +40,11 @@ export async function POST(request: NextRequest) {
   const tally = { done: 0, cached: 0, failed: 0 };
   let stop: { code: string; message: string } | null = null;
   const queue = [...ids];
-  await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+  // When fewer reviews are left than candidates asked for, they run one at a time, so the allowance check before
+  // each one is exact. In parallel, several workers read "1 left" at the same moment and all ran.
+  const left = (await planStatus(session.id))?.ai.left ?? 0;
+  const workers = left >= ids.length ? CONCURRENCY : 1;
+  await Promise.all(Array.from({ length: workers }, async () => {
     while (queue.length && !stop) {
       const id = queue.shift()!;
       const r = await screenApplication(id, session.id, { force });

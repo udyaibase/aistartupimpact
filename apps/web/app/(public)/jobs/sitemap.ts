@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { sql } from '@/lib/db';
+import { SITEMAP_PART_SIZE } from '@/lib/seo/sitemap-parts';
 import { isBuildPhase } from '@/lib/build-fallback';
 
 export const revalidate = 3600;
@@ -21,8 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         FROM "JobBoardListing"
         WHERE status = 'OPEN' AND "moderationHold" = false AND "deletedAt" IS NULL
           AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
-        ORDER BY "publishedAt" DESC
-        LIMIT 1000
+        ORDER BY "publishedAt" DESC NULLS LAST, id
+        LIMIT ${SITEMAP_PART_SIZE}
       `,
       sql`
         SELECT e.slug, MAX(l."updatedAt") as "lastModified"
@@ -31,6 +32,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         WHERE e."isActive" = true AND l.status = 'OPEN' AND l."moderationHold" = false AND l."deletedAt" IS NULL
           AND (l."expiresAt" IS NULL OR l."expiresAt" > NOW())
         GROUP BY e.slug
+        ORDER BY MAX(l."updatedAt") DESC
+        LIMIT 4000
       `,
     ]);
 

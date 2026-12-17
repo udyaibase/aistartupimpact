@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDirectoryQuery, searchDirectory } from '@/lib/startups/directory';
+import { cached, searchKey } from '@/lib/cache';
+import { apiRateLimit, checkRateLimit, getClientIdentifier, rateLimitMessage, retryAfterHeaders } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  // Every different search runs the directory query and stores a cache entry: a loop of random words must not be free.
+  const { success, reset } = await checkRateLimit(apiRateLimit, `startups-search:${getClientIdentifier(req)}`);
+  if (!success) return NextResponse.json({ error: rateLimitMessage(reset) }, { status: 429, headers: retryAfterHeaders(reset) });
   const query = parseDirectoryQuery((key) => req.nextUrl.searchParams.get(key));
 
   try {
-    const { startups, total, counts, understood, funding, facets } = await searchDirectory(query);
+    // The same search by many people (a popular word, the first page of a filter) is worked out once a minute.
+    const { startups, total, counts, understood, funding, facets } = await cached(searchKey('startups:search', query), { ttl: 60, staleTtl: 120 }, () => searchDirectory(query));
     return NextResponse.json(
       {
         startups,

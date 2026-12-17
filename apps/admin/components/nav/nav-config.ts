@@ -2,9 +2,9 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Award, BarChart3, BellRing, BookOpen, Briefcase, Building, CalendarDays, ClipboardList, Contact, Cpu,
   CreditCard, FileCheck, Inbox, FileText, Flag, Gem, Globe, GraduationCap, Handshake, HeartPulse, Image, IndianRupee,
-  Landmark, Layers, LayoutTemplate, LifeBuoy, LineChart, Lock, Mail, Map, MapPin, Megaphone, MessageSquare,
+  Landmark, Layers, LayoutTemplate, LifeBuoy, Lightbulb, LineChart, Lock, Mail, Map, MapPin, Megaphone, MessageSquare,
   Newspaper, Package, UserCheck, PencilLine, Quote, Radio, Receipt, Rocket, Settings, Shield, ShieldAlert, ShieldCheck,
-  ScrollText, Sparkles, Star, Terminal, UserCog, Users, Wallet, Wrench,
+  ScrollText, Send, Sparkles, Star, Terminal, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
 import { SECTION_ROLES } from '@/lib/section-access';
 
@@ -74,6 +74,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: 'Founders', href: '/founders', icon: UserCog },
     { label: 'Website users', href: '/web-users', icon: Globe, words: 'web users readers insights' },
     { label: 'Support tickets', href: '/support', icon: LifeBuoy, words: 'help requests' },
+    { label: 'Leads', href: '/leads', icon: Send, words: 'partner partnership sponsor advertise story feature request contact form inbound' },
+    { label: 'Feedback', href: '/feedback', icon: Lightbulb, words: 'feature request idea suggestion portal founder hiring events rating improve' },
     { label: 'Admin users', href: '/users', icon: Shield, words: 'staff team roles' },
   ] },
   { id: 'insights', label: 'Insights', items: [

@@ -24,7 +24,15 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/funding/dataset', async (orig) => {
   const real = await orig<typeof import('@/lib/funding/dataset')>();
   const s = (id: string) => ({ id, name: id, slug: id, sector: 'Fintech', city: 'Pune', stage: 'SEED', foundedYear: null, websiteUrl: null, linkedinUrl: null, founders: [], employeeCount: null, profileUrl: '', listedTotalInr: 0, rounds: [] });
-  return { ...real, loadDataset: vi.fn(async () => Array.from({ length: 120 }, (_, i) => s(`s${i}`))) };
+  const all = () => Array.from({ length: 120 }, (_, i) => s(`s${i}`));
+  return {
+    ...real,
+    loadDataset: vi.fn(async () => all()),
+    // The count and the filter choices come from the database in the app; here they are worked out from the same
+    // 120 fake startups with the same rules the file uses, so the routes see what they would see for real.
+    summarizeSelection: vi.fn(async (f: any, n = 5) => { const r = real.selectStartups(all() as any, f, n || null); return { matched: r.matched, directoryTotal: 120, sample: n ? r.startups.map((x: any) => x.name) : [] }; }),
+    datasetFacets: vi.fn(async () => real.facets(all() as any)),
+  };
 });
 
 import { emailPass, purchaseToken } from '@/lib/funding/access';
