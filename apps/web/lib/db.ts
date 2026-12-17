@@ -844,11 +844,14 @@ export async function getToolCategoryTreeDirect() {
         WHERE level = 0 AND "isActive" = true
         ORDER BY "sortOrder" ASC
       `;
+      // Only subcategories that have a listed tool (counted live, not from the saved count, which can be stale).
       const subcategories = await sql`
-        SELECT id, name, slug, description, "parentId", "toolCount", "sortOrder"
-        FROM "ToolCategory"
-        WHERE level = 1 AND "isActive" = true
-        ORDER BY "sortOrder" ASC, name ASC
+        SELECT c.id, c.name, c.slug, c.description, c."parentId", c."toolCount", c."sortOrder"
+        FROM "ToolCategory" c
+        WHERE c.level = 1 AND c."isActive" = true AND EXISTS (
+          SELECT 1 FROM "AiTool" t WHERE t."categoryId" = c.id AND t."deletedAt" IS NULL AND t.status IN ('APPROVED', 'FEATURED')
+        )
+        ORDER BY c."sortOrder" ASC, c.name ASC
       `;
 
       const subsByParent = new Map<string, any[]>();

@@ -110,3 +110,58 @@ describe('home map city labels', () => {
   });
 });
 
+/** The card said "AI Assistants & Chat" and the tool's page said only "General AI Assistants": two names for one place. */
+describe('tool page and tool card name the same category', () => {
+  const page = src('app/(public)/tools/[slug]/page.tsx');
+  it('the page shows the main category, the same one the card shows', () => {
+    expect(page).toContain('{(mainCategory || tool.categoryName) && <span className={QUIET_BADGE}>{mainCategory || tool.categoryName}</span>}');
+    expect(src('components/ToolsListWithComparison.tsx')).toContain('{tool.parentCategory || tool.category}');
+  });
+  it('category links filter by main category and subcategory, never the subcategory alone', () => {
+    expect(page).toContain('`/tools/all?category=${tool.parentCategorySlug}&sub=${tool.categorySlug}`');
+    expect(page).not.toContain('<Link href={`/tools/all?category=${tool.categorySlug}`}');
+  });
+});
+
+
+describe('tool categories: a standard structure that grows', () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+  const page = read('app/(public)/tools/category/[slug]/page.tsx');
+
+  it('sends an old category link to the category that replaced it, permanently', () => {
+    expect(page).toContain('= ANY("previousSlugs")');
+    expect(page).toContain('permanentRedirect(`/tools/category/${movedTo}`)');
+  });
+
+  it('gives an empty category no page and an empty subcategory no tab', () => {
+    expect(page).toContain('if (!hasTools) notFound();');
+    expect(page).toContain('subcategories={shownSubcategories.map(');
+  });
+
+  it('refreshes a category page within half an hour, not a day', () => {
+    expect(page).toContain('export const revalidate = 1800;');
+  });
+
+  it('lists only categories that have a tool in the sitemap and in the filters', () => {
+    expect(read('app/(public)/tools/category/sitemap.ts')).toContain("t.status IN ('APPROVED', 'FEATURED') AND (tc.id = c.id OR tc.\"parentId\" = c.id)");
+    expect(read('lib/db.ts')).toContain('WHERE c.level = 1 AND c."isActive" = true AND EXISTS (');
+  });
+
+  it('never creates a category from a tool submission, and never files a tool under a random one', () => {
+    const actions = read('app/founder/tools/actions.ts');
+    expect(actions).not.toContain('INSERT INTO "ToolCategory"');
+    expect(actions).not.toContain('SELECT id FROM "ToolCategory" LIMIT 1');
+    expect(actions).toContain("error: 'Choose a category for your tool.'");
+  });
+
+  it('keeps the approved structure complete: every subcategory has a main category and a link of its own', () => {
+    const plan = JSON.parse(read('../../packages/database/tool-category-structure.json'));
+    const mains = new Set(plan.mains.map((m: any) => m.slug));
+    const links = [...plan.mains, ...plan.subs].map((c: any) => c.slug);
+    expect(plan.mains).toHaveLength(25);
+    expect(plan.subs).toHaveLength(341);
+    expect(new Set(links).size).toBe(links.length);
+    for (const s of plan.subs) expect(mains.has(s.main)).toBe(true);
+    for (const r of plan.retire) expect(links).toContain(r.to);
+  });
+});

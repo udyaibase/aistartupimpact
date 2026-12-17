@@ -16,11 +16,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
 
+    // Only categories that have a listed tool: an empty one has no page (see the category page).
     const categories = await sql`
-      SELECT slug, "createdAt"
-      FROM "ToolCategory"
-      WHERE "isActive" = true
-      ORDER BY level ASC, "sortOrder" ASC
+      SELECT c.slug, c."createdAt"
+      FROM "ToolCategory" c
+      WHERE c."isActive" = true AND EXISTS (
+        SELECT 1 FROM "AiTool" t JOIN "ToolCategory" tc ON tc.id = t."categoryId"
+        WHERE t."deletedAt" IS NULL AND t.status IN ('APPROVED', 'FEATURED') AND (tc.id = c.id OR tc."parentId" = c.id)
+      )
+      ORDER BY c.level ASC, c."sortOrder" ASC
     `;
 
     const categoryRoutes: MetadataRoute.Sitemap = (categories as any[]).map((cat) => ({

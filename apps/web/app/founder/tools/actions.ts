@@ -107,25 +107,15 @@ export async function submitToolAction(data: ToolSubmission) {
       };
     }
 
-    // Get category ID from submission or use first available
-    let categoryId = data.categoryId;
-    
-    if (!categoryId) {
-      const categories = await prisma.$queryRaw<any[]>`
-        SELECT id FROM "ToolCategory" LIMIT 1
-      `;
-      
-      if (categories.length === 0) {
-        // Create a default category if none exists
-        const newCategories = await prisma.$queryRaw<any[]>`
-          INSERT INTO "ToolCategory" (id, name, slug, description, "createdAt")
-          VALUES (gen_random_uuid(), 'General', 'general', 'General AI tools', NOW())
-          RETURNING id
-        `;
-        categoryId = newCategories[0].id;
-      } else {
-        categoryId = categories[0].id;
-      }
+    // The category has to be chosen, and it has to be one from the list. A tool sent without one used to be
+    // filed under whichever category the database returned first, which is how tools ended up in categories
+    // that had nothing to do with them. A submission never creates a category: that is an admin decision.
+    const categoryId = data.categoryId;
+    const chosen = categoryId
+      ? await prisma.$queryRaw<any[]>`SELECT id FROM "ToolCategory" WHERE id = ${categoryId} AND "isActive" = true LIMIT 1`
+      : [];
+    if (chosen.length === 0) {
+      return { success: false, error: 'Choose a category for your tool.' };
     }
 
     // Convert starting price to paise (cents)

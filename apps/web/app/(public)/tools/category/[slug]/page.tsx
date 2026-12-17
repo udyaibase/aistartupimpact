@@ -1,10 +1,11 @@
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import CategoryToolsView from '@/components/tools/CategoryToolsView';
 import { getDirectoryToolsDirect, getToolTagGroupsForFilterDirect, getToolTagMappingsDirect } from '@/lib/db';
 import { sql } from '@/lib/db';
 
-export const revalidate = 86400;
+// Half an hour: a category that changes (a tool moved, a category merged) should not show the old page for a day.
+export const revalidate = 1800;
 
 // Pages are built on first visit and then cached (no list at build time); refreshed when content changes.
 export async function generateStaticParams() {
@@ -38,7 +39,21 @@ export default async function CategoryPage(props: { params: Promise<{ slug: stri
     LIMIT 1
   `;
 
-  if (categories.length === 0) notFound();
+  if (categories.length === 0) {
+    // An old link: the category was merged into another one, or its link was corrected. Send the visitor (and
+    // search engines, with a permanent redirect) to the category that replaced it.
+    let movedTo: string | null = null;
+    try {
+      const rows = await sql`
+        SELECT slug FROM "ToolCategory" WHERE ${params.slug} = ANY("previousSlugs") AND "isActive" = true LIMIT 1
+      `;
+      movedTo = (rows[0] as any)?.slug ?? null;
+    } catch (e) {
+      console.error('category redirect lookup failed:', e);
+    }
+    if (movedTo && movedTo !== params.slug) permanentRedirect(`/tools/category/${movedTo}`);
+    notFound();
+  }
   const category = categories[0] as any;
 
   // Parent and subcategory pages both show the parent's tools; a subcategory page starts filtered to itself.
@@ -62,6 +77,13 @@ export default async function CategoryPage(props: { params: Promise<{ slug: stri
     getToolTagMappingsDirect(),
   ]);
 
+  // A category with no listed tool is hidden: the structure holds a place for every kind of tool, and a place
+  // shows only once a tool is filed there. So an empty category has no page, and an empty subcategory no tab.
+  const usedSubcategories = new Set((tools as any[]).map((t) => t.categorySlug));
+  const hasTools = isSubPage ? usedSubcategories.has(category.slug) : (tools as any[]).length > 0;
+  if (!hasTools) notFound();
+  const shownSubcategories = (subcategories as any[]).filter((c) => usedSubcategories.has(c.slug));
+
   // Only send this category's tag mappings to the browser.
   const toolTagMap: Record<string, string[]> = {};
   for (const t of tools as any[]) if (allTagMap[t.id]) toolTagMap[t.id] = allTagMap[t.id];
@@ -75,7 +97,7 @@ export default async function CategoryPage(props: { params: Promise<{ slug: stri
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 pb-24 sm:pb-10">
       <CategoryToolsView
         parent={{ name: parent.name, slug: parent.slug, description: parent.description }}
-        subcategories={(subcategories as any[]).map((c) => ({ name: c.name, slug: c.slug, description: c.description }))}
+        subcategories={shownSubcategories.map((c) => ({ name: c.name, slug: c.slug, description: c.description }))}
         initialSubcategory={isSubPage ? category.slug : null}
         tools={tools as any[]}
         tagGroups={categoryTagGroups}

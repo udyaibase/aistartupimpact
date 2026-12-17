@@ -315,6 +315,16 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
 
   // When the listing was last changed, for the header: shows it is kept up to date.
   const updatedOn = tool.updatedAt ? new Date(tool.updatedAt) : null;
+  // The tool's place in the directory. Cards show the main category, so this page shows it too, with the
+  // subcategory after it: before, the card said "AI Assistants & Chat" and this page said only "General AI
+  // Assistants", which read as two different categories. The list filters by main category (?category=) and
+  // subcategory (?sub=); the links used to put the subcategory in ?category=, which matched no tool at all.
+  const mainCategory: string | null = tool.parentCategoryName || null;
+  const mainCategoryHref = tool.parentCategorySlug ? `/tools/all?category=${tool.parentCategorySlug}` : null;
+  const categoryHref = tool.categorySlug
+    ? (tool.parentCategorySlug ? `/tools/all?category=${tool.parentCategorySlug}&sub=${tool.categorySlug}` : `/tools/all?category=${tool.categorySlug}`)
+    : null;
+
   const updatedLabel = updatedOn && !Number.isNaN(updatedOn.getTime())
     ? updatedOn.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
     : null;
@@ -405,7 +415,7 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
             </span>
           )}
           {(tool.upvoteCount || 0) >= 5 && <span className={QUIET_BADGE}><ThumbsUp className="w-3 h-3" aria-hidden /> {Number(tool.upvoteCount).toLocaleString('en-IN')} upvotes</span>}
-          {tool.categoryName && <span className={QUIET_BADGE}>{tool.categoryName}</span>}
+          {(mainCategory || tool.categoryName) && <span className={QUIET_BADGE}>{mainCategory || tool.categoryName}</span>}
           {(tool.headquartersCity || tool.headquartersCountry) && <span className={QUIET_BADGE}><MapPin className="w-3 h-3" aria-hidden /> Built in {formatPlace(tool.headquartersCity, tool.headquartersCountry)}</span>}
           {updatedLabel && <span className="inline-flex items-center gap-1 h-7 text-xs font-jakarta text-gray-500 dark:text-gray-400"><Clock className="w-3 h-3" aria-hidden /> Updated {updatedLabel}</span>}
         </div>
@@ -462,7 +472,14 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         <div className="card !rounded-md px-3.5 py-3">
           <dt className="text-[11px] text-gray-500 dark:text-gray-400">Category</dt>
           <dd className="mt-1 text-[13px] font-semibold text-gray-900 dark:text-white">
-            {tool.categoryName ? (tool.categorySlug ? <Link href={`/tools/all?category=${tool.categorySlug}`} className="hover:underline">{tool.categoryName}</Link> : tool.categoryName) : 'Not set'}
+            {tool.categoryName ? (
+              <>
+                {mainCategory && mainCategoryHref && (
+                  <><Link href={mainCategoryHref} className="hover:underline">{mainCategory}</Link><span aria-hidden className="mx-1 font-normal text-gray-400">›</span></>
+                )}
+                {categoryHref ? <Link href={categoryHref} className="hover:underline">{tool.categoryName}</Link> : tool.categoryName}
+              </>
+            ) : 'Not set'}
           </dd>
         </div>
         <div className="card !rounded-md px-3.5 py-3">
@@ -723,8 +740,8 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                   </li>
                 ))}
               </ul>
-              {tool.categorySlug && (
-                <Link href={`/tools/all?category=${tool.categorySlug}`} className="mt-2 inline-flex items-center gap-1 font-jakarta text-[13px] font-semibold text-gray-900 dark:text-white hover:underline">
+              {categoryHref && (
+                <Link href={categoryHref} className="mt-2 inline-flex items-center gap-1 font-jakarta text-[13px] font-semibold text-gray-900 dark:text-white hover:underline">
                   All {tool.categoryName} tools <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </Link>
               )}

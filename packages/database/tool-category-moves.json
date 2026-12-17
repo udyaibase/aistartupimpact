@@ -1,0 +1,817 @@
+{
+ "approved": "2026-12-17",
+ "note": "Category moves from the tool-by-tool check of the live directory. [Main > Subcategory] on both sides.",
+ "newCategories": [
+  {
+   "name": "AI Assistants & Chat",
+   "slug": "ai-assistants-chat",
+   "icon": "💬",
+   "description": "General AI assistants, apps that bring many models together, and assistants built into the browser",
+   "parent": null,
+   "first": true
+  },
+  {
+   "name": "General AI Assistants",
+   "slug": "general-ai-assistants",
+   "description": "All-purpose AI assistants for chat, writing, research and everyday questions",
+   "parent": "AI Assistants & Chat"
+  },
+  {
+   "name": "Multi-Model Chat Apps",
+   "slug": "multi-model-chat-apps",
+   "description": "One app or subscription for chatting with models from several makers",
+   "parent": "AI Assistants & Chat"
+  },
+  {
+   "name": "Browser Sidebars & AI Browsers",
+   "slug": "browser-sidebars-ai-browsers",
+   "description": "AI assistants that work in a browser sidebar, on any webpage or desktop app, and browsers with AI built in",
+   "parent": "AI Assistants & Chat"
+  },
+  {
+   "name": "Job Search & Auto-Apply",
+   "slug": "job-search-auto-apply",
+   "description": "Tools that find matching jobs and fill in or send applications for job seekers",
+   "parent": "HR & Recruiting"
+  }
+ ],
+ "moves": [
+  {
+   "slug": "flot-ai",
+   "name": "Flot AI",
+   "from": "Writing & Content > Grammar & Editing",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": false
+  },
+  {
+   "slug": "gene",
+   "name": "Gene",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "getbot",
+   "name": "GetBot",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "helper",
+   "name": "Helper",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "inpage-ai",
+   "name": "InPage AI",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "maxai-me",
+   "name": "MaxAI",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "opera",
+   "name": "Opera",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "sider",
+   "name": "Sider",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "sigma-browser",
+   "name": "Sigma Browser",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "voila",
+   "name": "Voila",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Browser Sidebars & AI Browsers",
+   "sure": true
+  },
+  {
+   "slug": "aicogni",
+   "name": "AiCogni",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "chatgpt",
+   "name": "ChatGPT",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": true
+  },
+  {
+   "slug": "claude",
+   "name": "Claude",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": true
+  },
+  {
+   "slug": "deepseek",
+   "name": "DeepSeek",
+   "from": "Code & Development > AI Models & APIs",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "giti-ai",
+   "name": "Giti AI",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "gptonline",
+   "name": "GPTOnline",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "grok-imagine",
+   "name": "Grok",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": true
+  },
+  {
+   "slug": "littlebird",
+   "name": "Littlebird",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "luzia",
+   "name": "Luzia",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": true
+  },
+  {
+   "slug": "nofiltergpt",
+   "name": "NoFilterGPT",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "ogtai",
+   "name": "OgtAI",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": false
+  },
+  {
+   "slug": "qwen-ai",
+   "name": "Qwen AI",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > General AI Assistants",
+   "sure": true
+  },
+  {
+   "slug": "ai-magicx",
+   "name": "AI Magicx",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "niomake",
+   "name": "AskAI.free",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "cabina-ai",
+   "name": "Cabina AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "chat100-ai",
+   "name": "Chat100.ai",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "chatplayground-ai",
+   "name": "ChatPlayground AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "chatronix",
+   "name": "Chatronix",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "dappergpt",
+   "name": "DapperGPT",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "forefront-ai",
+   "name": "Forefront Chat",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "fusion-ai",
+   "name": "Fusion AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": false
+  },
+  {
+   "slug": "globalgpt",
+   "name": "GlobalGPT",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "klyra-ai",
+   "name": "Klyra AI",
+   "from": "Productivity & Workspace > Automation & Workflows",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": false
+  },
+  {
+   "slug": "lorka-ai",
+   "name": "Lorka AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "magai",
+   "name": "Magai",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "mammouth-ai",
+   "name": "Mammouth AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "merlio",
+   "name": "Merlio",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "nele-ai",
+   "name": "nele.ai",
+   "from": "AI Agents & Infrastructure > LLM Orchestration & RAG",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": false
+  },
+  {
+   "slug": "ninjachat-ai",
+   "name": "Ninjachat AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "nova-ai",
+   "name": "Nova AI",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "overchat-ai",
+   "name": "Overchat AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "polygen-studio",
+   "name": "Polygen Studio",
+   "from": "Productivity & Workspace > Task & Project Management",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "sparkian",
+   "name": "Sparkian",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "sunset-ia",
+   "name": "Sunset.ia",
+   "from": "Lifestyle & Personal > Personal AI Assistants",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "typingmind",
+   "name": "TypingMind",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "writing-io",
+   "name": "Writing.io",
+   "from": "Productivity & Workspace > Personal Productivity",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "writingmate",
+   "name": "Writingmate",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "yeschat-ai",
+   "name": "YesChat AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "AI Assistants & Chat > Multi-Model Chat Apps",
+   "sure": true
+  },
+  {
+   "slug": "bito",
+   "name": "Bito",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "Code & Development > Code Review & Debugging",
+   "sure": true
+  },
+  {
+   "slug": "deepnote",
+   "name": "Deepnote",
+   "from": "Data & Analytics > Business Intelligence & Dashboards",
+   "to": "Code & Development > Data Science & ML Tools",
+   "sure": false
+  },
+  {
+   "slug": "ai2sql",
+   "name": "AI2SQL",
+   "from": "Data & Analytics > Data Extraction & Scraping",
+   "to": "Code & Development > Database & Backend Tools",
+   "sure": true
+  },
+  {
+   "slug": "dosu",
+   "name": "Dosu",
+   "from": "Code & Development > DevOps & Infrastructure",
+   "to": "Code & Development > Documentation Generation",
+   "sure": true
+  },
+  {
+   "slug": "designmd",
+   "name": "DesignMD",
+   "from": "Code & Development > Data Science & ML Tools",
+   "to": "Code & Development > Frontend & Component Builders",
+   "sure": false
+  },
+  {
+   "slug": "retainr-io",
+   "name": "Retainr",
+   "from": "Productivity & Workspace > Team Collaboration",
+   "to": "Communication & Collaboration > Customer & Client Communication",
+   "sure": false
+  },
+  {
+   "slug": "opendialog",
+   "name": "OpenDialog",
+   "from": "AI Agents & Infrastructure > Autonomous AI Agents",
+   "to": "Customer Experience > AI Chatbots",
+   "sure": false
+  },
+  {
+   "slug": "bolna",
+   "name": "Bolna",
+   "from": "AI Agents & Infrastructure > Autonomous AI Agents",
+   "to": "Customer Experience > Virtual Assistants",
+   "sure": false
+  },
+  {
+   "slug": "glasser",
+   "name": "Glasser",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "Data & Analytics > Data Extraction & Scraping",
+   "sure": false
+  },
+  {
+   "slug": "mercor",
+   "name": "Mercor",
+   "from": "AI Agents & Infrastructure > Fine-Tuning & Training",
+   "to": "Data & Analytics > Data Labeling & Annotation",
+   "sure": false
+  },
+  {
+   "slug": "zcoded-by-acutus-ai",
+   "name": "Acutus AI",
+   "from": "Education & Research > Research & Paper Analysis",
+   "to": "Data & Analytics > Market Research & Analysis",
+   "sure": true
+  },
+  {
+   "slug": "stagehq-ai",
+   "name": "StageHQ AI",
+   "from": "Lifestyle & Personal > Real Estate",
+   "to": "Design & Creative > Architecture & Interior Design",
+   "sure": false
+  },
+  {
+   "slug": "crayon-data",
+   "name": "Crayon Data",
+   "from": "AI Agents & Infrastructure > Autonomous AI Agents",
+   "to": "E-Commerce > Personalization & Recommendations",
+   "sure": true
+  },
+  {
+   "slug": "ifoto",
+   "name": "iFoto",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "kive",
+   "name": "Kive",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "pebblely",
+   "name": "Pebblely",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "pixmaker-ai",
+   "name": "PixMaker AI",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "rewarxstudio",
+   "name": "RewarxStudio",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "rushroto-studio",
+   "name": "RushRoto Studio",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "sellerpic",
+   "name": "SellerPic",
+   "from": "E-Commerce > Product Descriptions & Listings",
+   "to": "E-Commerce > Product Photography & Visuals",
+   "sure": true
+  },
+  {
+   "slug": "kaktus-ai",
+   "name": "Kaktus AI",
+   "from": "HR & Recruiting > Employee Onboarding",
+   "to": "HR & Recruiting > Employee Engagement",
+   "sure": true
+  },
+  {
+   "slug": "heymilo-ai",
+   "name": "HeyMilo AI",
+   "from": "AI Agents & Infrastructure > Autonomous AI Agents",
+   "to": "HR & Recruiting > Interview & Assessment Tools",
+   "sure": true
+  },
+  {
+   "slug": "aiapply",
+   "name": "AIApply",
+   "from": "HR & Recruiting > Job Description & Posting",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": true
+  },
+  {
+   "slug": "careerfornia",
+   "name": "Careerfornia",
+   "from": "HR & Recruiting > Job Description & Posting",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": false
+  },
+  {
+   "slug": "instantapply",
+   "name": "InstantApply",
+   "from": "HR & Recruiting > Resume Screening & Parsing",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": true
+  },
+  {
+   "slug": "jobcopilot",
+   "name": "JobCopilot",
+   "from": "HR & Recruiting > Talent Sourcing",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": false
+  },
+  {
+   "slug": "jobhire-ai",
+   "name": "JobHire.AI",
+   "from": "HR & Recruiting > Talent Sourcing",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": false
+  },
+  {
+   "slug": "jobwizard",
+   "name": "JobWizard",
+   "from": "HR & Recruiting > Resume Screening & Parsing",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": true
+  },
+  {
+   "slug": "lifeshack",
+   "name": "LifeShack",
+   "from": "HR & Recruiting > Job Description & Posting",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": false
+  },
+  {
+   "slug": "sonara",
+   "name": "Sonara",
+   "from": "HR & Recruiting > Talent Sourcing",
+   "to": "HR & Recruiting > Job Search & Auto-Apply",
+   "sure": false
+  },
+  {
+   "slug": "avua",
+   "name": "avua",
+   "from": "HR & Recruiting > Interview & Assessment Tools",
+   "to": "HR & Recruiting > Talent Sourcing",
+   "sure": false
+  },
+  {
+   "slug": "unlearn-ai",
+   "name": "Unlearn.AI",
+   "from": "Healthcare & Medical > Clinical Decision Support",
+   "to": "Healthcare & Medical > Drug Discovery & Biotech",
+   "sure": false
+  },
+  {
+   "slug": "magnific-ai",
+   "name": "Magnific AI",
+   "from": "Design & Creative > Graphic Design",
+   "to": "Image Generation & Editing > AI Image Generation",
+   "sure": false
+  },
+  {
+   "slug": "ai-lawyer",
+   "name": "AI Lawyer",
+   "from": "Legal & Compliance > Legal Practice Management",
+   "to": "Legal & Compliance > Legal Research",
+   "sure": false
+  },
+  {
+   "slug": "glambase",
+   "name": "Glambase",
+   "from": "Image Generation & Editing > Photo & Avatar Creation",
+   "to": "Lifestyle & Personal > AI Roleplay & Companions",
+   "sure": false
+  },
+  {
+   "slug": "messengerx-io",
+   "name": "MessengerX.io",
+   "from": "Lifestyle & Personal > Entertainment & Fun",
+   "to": "Lifestyle & Personal > AI Roleplay & Companions",
+   "sure": true
+  },
+  {
+   "slug": "brandjet",
+   "name": "BrandJet AI",
+   "from": "Sales & CRM > Sales Outreach & Sequencing",
+   "to": "Marketing & Advertising > Brand Strategy & Positioning",
+   "sure": false
+  },
+  {
+   "slug": "volamail",
+   "name": "Volamail",
+   "from": "Code & Development > API Development & Management",
+   "to": "Marketing & Advertising > Email Marketing",
+   "sure": false
+  },
+  {
+   "slug": "keywordsearch",
+   "name": "KeywordSearch",
+   "from": "Marketing & Advertising > SEO Tools",
+   "to": "Marketing & Advertising > SEM & Paid Search",
+   "sure": false
+  },
+  {
+   "slug": "Frase",
+   "name": "Frase",
+   "from": "Marketing & Advertising > Social Media Management",
+   "to": "Marketing & Advertising > SEO Tools",
+   "sure": true
+  },
+  {
+   "slug": "Hootsuite",
+   "name": "Hootsuite",
+   "from": "Marketing & Advertising > Social Media Content Creation",
+   "to": "Marketing & Advertising > Social Media Management",
+   "sure": true
+  },
+  {
+   "slug": "mumble-note",
+   "name": "Mumble Note",
+   "from": "Productivity & Workspace > Meeting Notes & Summaries",
+   "to": "Productivity & Workspace > Note-Taking & Second Brain",
+   "sure": false
+  },
+  {
+   "slug": "rewind-ai",
+   "name": "Rewind.AI",
+   "from": "AI Agents & Infrastructure > Model Comparison & Routing",
+   "to": "Productivity & Workspace > Note-Taking & Second Brain",
+   "sure": true
+  },
+  {
+   "slug": "saima",
+   "name": "Saima",
+   "from": "Video > Video Personalization",
+   "to": "Productivity & Workspace > Personal Productivity",
+   "sure": false
+  },
+  {
+   "slug": "ultra-attention",
+   "name": "Ultra-Attention",
+   "from": "Writing & Content > Resume & Cover Letter",
+   "to": "Productivity & Workspace > Personal Productivity",
+   "sure": true
+  },
+  {
+   "slug": "workflow",
+   "name": "Workflow",
+   "from": "Design & Creative > Graphic Design",
+   "to": "Productivity & Workspace > Team Collaboration",
+   "sure": false
+  },
+  {
+   "slug": "one-ai",
+   "name": "One AI",
+   "from": "Marketing & Advertising > Social Media Management",
+   "to": "Sales & CRM > Conversational Sales",
+   "sure": true
+  },
+  {
+   "slug": "zoominfo",
+   "name": "ZoomInfo",
+   "from": "Sales & CRM > CRM & Pipeline Management",
+   "to": "Sales & CRM > Sales Intelligence & Enrichment",
+   "sure": true
+  },
+  {
+   "slug": "rephrase-ai",
+   "name": "Rephrase.ai",
+   "from": "Writing & Content > Paraphrasing & Rewriting",
+   "to": "Video > AI Talking Avatars & Presenters",
+   "sure": true
+  },
+  {
+   "slug": "video-magic",
+   "name": "Video Magic",
+   "from": "Video > Video Translation & Dubbing",
+   "to": "Video > AI Video Generation",
+   "sure": true
+  },
+  {
+   "slug": "videoideas-ai",
+   "name": "VideoIdeas.ai",
+   "from": "Writing & Content > Script & Screenplay Writing",
+   "to": "Video > AI Video Generation",
+   "sure": false
+  },
+  {
+   "slug": "lumana",
+   "name": "Lumana",
+   "from": "Security & IT > Cybersecurity & Threat Detection",
+   "to": "Video > Video Analytics",
+   "sure": false
+  },
+  {
+   "slug": "moksa-ai",
+   "name": "MokSa.AI",
+   "from": "Security & IT > Cybersecurity & Threat Detection",
+   "to": "Video > Video Analytics",
+   "sure": false
+  },
+  {
+   "slug": "muse-ai",
+   "name": "Muse.ai",
+   "from": "AI Agents & Infrastructure > Autonomous AI Agents",
+   "to": "Video > Video Analytics",
+   "sure": false
+  },
+  {
+   "slug": "clarifierai",
+   "name": "ClarifierAI",
+   "from": "Writing & Content > Paraphrasing & Rewriting",
+   "to": "Writing & Content > AI Keyboards & Message Replies",
+   "sure": true
+  },
+  {
+   "slug": "paragraphai",
+   "name": "ParagraphAI",
+   "from": "Writing & Content > Grammar & Editing",
+   "to": "Writing & Content > AI Keyboards & Message Replies",
+   "sure": false
+  },
+  {
+   "slug": "bypassgpt",
+   "name": "BypassGPT",
+   "from": "Writing & Content > Content Strategy & Planning",
+   "to": "Writing & Content > AI Text Humanizers",
+   "sure": true
+  },
+  {
+   "slug": "textero-ai",
+   "name": "Textero",
+   "from": "Education & Research > Study & Homework Help",
+   "to": "Writing & Content > Academic & Research Writing",
+   "sure": true
+  },
+  {
+   "slug": "marketmuse",
+   "name": "MarketMuse",
+   "from": "Writing & Content > Blog & Article Writing",
+   "to": "Writing & Content > Content Strategy & Planning",
+   "sure": true
+  },
+  {
+   "slug": "scribowriter",
+   "name": "ScriboWriter",
+   "from": "Writing & Content > Email Writing",
+   "to": "Writing & Content > Copywriting",
+   "sure": false
+  },
+  {
+   "slug": "bookscribi",
+   "name": "BookScribi",
+   "from": "Writing & Content > Creative & Story Writing",
+   "to": "Writing & Content > Ghostwriting & Book Writing",
+   "sure": false
+  },
+  {
+   "slug": "sumsitup",
+   "name": "SumsItUp",
+   "from": "Writing & Content > Copywriting",
+   "to": "Writing & Content > Summarization",
+   "sure": true
+  },
+  {
+   "slug": "narratize",
+   "name": "Narratize",
+   "from": "E-Commerce > Marketplace & Multi-Channel",
+   "to": "Writing & Content > Technical Writing",
+   "sure": true
+  }
+ ]
+}
