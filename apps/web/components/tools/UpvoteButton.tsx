@@ -11,11 +11,13 @@ interface UpvoteButtonProps {
   initialCount?: number;
   /** 'stack' is the launch-board button: an arrow over the count, which is always shown. */
   size?: 'sm' | 'md' | 'stack';
+  /** The small icon button also shows the count beside the icon, once there are enough upvotes to mean something. */
+  showCount?: boolean;
 }
 
 const THRESHOLD = 5; // Don't show count below this
 
-export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }: UpvoteButtonProps) {
+export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm', showCount = false }: UpvoteButtonProps) {
   const { user } = useUser();
   const [upvoted, setUpvoted] = useState(false);
   const [count, setCount] = useState(initialCount);
@@ -155,11 +157,12 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm' }
         <button
           onClick={handleUpvote}
           disabled={loading}
-          aria-label="Upvote"
+          aria-label={showCount && count >= THRESHOLD ? `${upvoted ? 'Remove your upvote' : 'Upvote'} (${count} so far)` : 'Upvote'}
           aria-pressed={upvoted}
-          className={`btn-icon ${upvoted ? 'btn-icon-active' : ''}`}
+          className={`btn-icon ${showCount && count >= THRESHOLD ? '!w-auto gap-1 px-2' : ''} ${upvoted ? 'btn-icon-active' : ''}`}
         >
           <ThumbsUp className={`w-4 h-4 ${upvoted ? 'fill-current' : ''}`} />
+          {showCount && count >= THRESHOLD && <span className="text-xs font-semibold tabular-nums font-jakarta">{count}</span>}
         </button>
         {note}
         <div className={`absolute top-full left-1/2 -translate-x-1/2 mt-2 hidden ${notice ? '' : 'group-hover/upvote:flex'} flex-col items-center z-dropdown`}>

@@ -85,8 +85,9 @@ export default async function HomePage() {
       )}
 
       <Events events={data.events} />
-      <Tools tools={data.tools} categories={data.toolCategories} total={stats.tools} />
+      {/* New launches come before the popular list: fresh tools get seen first. */}
       <Launches launches={data.launches} />
+      <Tools tools={data.tools} categories={data.toolCategories} total={stats.tools} />
       <StartupsFunding data={data} />
       <Stories stories={data.stories} />
 
@@ -96,7 +97,7 @@ export default async function HomePage() {
             Tools for founders
           </h2>
           <p className="mt-2 font-jakarta text-[13px] leading-snug text-gray-600 dark:text-gray-400 sm:mt-3 sm:text-base sm:leading-relaxed">
-            Start with the free founder portal. Add hiring and events when you need them.
+            Start free. Add hiring and events later.
           </p>
         </div>
         <FounderSuite live={suiteLive} />

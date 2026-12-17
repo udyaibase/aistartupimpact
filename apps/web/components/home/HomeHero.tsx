@@ -1,12 +1,17 @@
 'use client';
 
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 // Pages are loaded ahead only when someone points at, touches or tabs to a link, not for every link on screen:
 // on a phone that was dozens of background downloads on each page view.
 import Link from '@/components/IntentLink';
 import { inrLabel } from '@/lib/funding/format';
 import type { HomeCity } from '@/lib/home';
 import HomeSearch from '@/components/home/HomeSearch';
+import dynamic from 'next/dynamic';
+import { Maximize2 } from 'lucide-react';
+
+// The big map and its sheet are fetched only when a visitor opens them: the home page does not carry them.
+const HomeMapSheet = dynamic(() => import('@/components/home/HomeMapSheet'), { ssr: false });
 
 type Layer = 'jobs' | 'startups' | 'funding';
 
@@ -24,6 +29,8 @@ function nearbyLine(names: string[]): string {
   return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }
 
+/** The word after a count: "1 startup", not "1 startups". */
+const unitOf = (layer: Layer, n: number) => (n === 1 ? LAYERS[layer].unit.replace('startups', 'startup').replace('jobs', 'job') : LAYERS[layer].unit);
 const valueOf = (c: HomeCity, layer: Layer) => (layer === 'jobs' ? c.jobs : layer === 'startups' ? c.startups : c.fundingPaise);
 const show = (layer: Layer, v: number) => (layer === 'funding' ? inrLabel(v) ?? '₹0' : v.toLocaleString('en-IN'));
 
@@ -61,6 +68,16 @@ function RotatingLine() {
   );
 }
 
+/** On the server there is nothing to measure, and React warns about a layout effect there. */
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/** Where a city's label sits around its dot. */
+function labelStyle(side: 'left' | 'right' | 'top', gap: number, dx: number): React.CSSProperties {
+  if (side === 'left') return { right: `calc(50% + ${gap}px)` };
+  if (side === 'right') return { left: `calc(50% + ${gap}px)` };
+  return { left: '50%', bottom: `calc(50% + ${gap}px)`, transform: `translateX(calc(-50% + ${dx}px))` };
+}
+
 export default function HomeHero({ cities }: { cities: HomeCity[] }) {
   const id = useId();
   const layers = LAYER_ORDER.filter((l) => cities.some((c) => valueOf(c, l) > 0));
@@ -76,6 +93,44 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
   const labelLeft = (c: HomeCity) => c.x > 60 || ranked.some((o) => o !== c && o.x > c.x && o.x - c.x < 16 && Math.abs(o.y - c.y) < 5);
   const city = cities.find((c) => c.name === cityName) ?? ranked[0] ?? cities[0];
   const others = layers.filter((l) => l !== layer);
+
+  // Where each label really fits. The rule above only knows the map; it cannot know how wide a name is or how narrow
+  // the screen is. On phones a western city next to another one (Mumbai beside Pune) got its label on the left, where
+  // it ran off the card and was cut away. So after drawing, each label is measured against the card: it keeps its
+  // preferred side if it fits there, takes the other side if not, and sits above its dot (nudged inside) as a last resort.
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [placed, setPlaced] = useState<Record<string, { side: 'left' | 'right' | 'top'; dx: number }>>({});
+  const labelKey = `${layer}|${cityName}|${ranked.map((c) => `${c.name}:${valueOf(c, layer)}`).join(',')}`;
+  useIsoLayoutEffect(() => {
+    const map = mapRef.current;
+    const card = map?.parentElement;
+    if (!map || !card) return;
+    const measure = () => {
+      const box = card.getBoundingClientRect();
+      const lo = Math.max(box.left, 0) + 4;
+      const hi = Math.min(box.right, document.documentElement.clientWidth) - 4;
+      const next: typeof placed = {};
+      map.querySelectorAll<HTMLElement>('[data-city-label]').forEach((el) => {
+        const dot = el.parentElement!.getBoundingClientRect();
+        const cx = dot.left + dot.width / 2;
+        const w = el.offsetWidth;
+        const gap = Number(el.dataset.gap) || 12;
+        const fitsLeft = cx - gap - w >= lo;
+        const fitsRight = cx + gap + w <= hi;
+        const prefer = el.dataset.prefer === 'left' ? 'left' : 'right';
+        const side = (prefer === 'left' ? fitsLeft : fitsRight) ? prefer : (prefer === 'left' ? fitsRight : fitsLeft) ? (prefer === 'left' ? 'right' : 'left') : 'top';
+        // Above the dot the label is centred on it; dx slides it back inside when the dot is near an edge.
+        const dx = side === 'top' ? Math.round(Math.max(lo - (cx - w / 2), 0) + Math.min(hi - (cx + w / 2), 0)) : 0;
+        if (side !== prefer || dx !== 0) next[el.dataset.cityLabel!] = { side, dx };
+      });
+      setPlaced((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, [labelKey]);
   // Opens the full India AI map on the same city and layer.
   const exploreHref = !city ? '/india-ai#map' : `/india-ai?city=${encodeURIComponent(city.name)}&layer=${layer}#map`;
 
@@ -94,7 +149,7 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
             <RotatingLine />
           </h1>
           <p className="mx-auto mt-3 max-w-[46ch] font-jakarta text-sm leading-normal text-gray-600 dark:text-gray-300 sm:mt-4 sm:text-lg sm:leading-relaxed">
-            One free place for Indian AI jobs, startups, tools, events and funding rounds.
+            Jobs, startups, tools, events and funding. All free.
           </p>
 
           <HomeSearch onScope={(next) => { if ((next === 'jobs' || next === 'startups') && layers.includes(next)) setLayer(next); }} />
@@ -127,7 +182,9 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
               )}
             </div>
 
-            <div className="relative mx-auto mt-2 aspect-[563/630] w-full max-w-[300px] sm:max-w-[375px] lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-w-[480px]">
+            {/* A tap on the map itself (not on a city, which still picks that city) opens the big map. */}
+            <div ref={mapRef} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) setMapOpen(true); }}
+              className="relative mx-auto mt-2 cursor-zoom-in aspect-[563/630] w-full max-w-[300px] sm:max-w-[375px] lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:max-w-[480px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/home/india-dots.svg?v=2" alt="" width={563} height={630} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full dark:opacity-30" />
               {ranked.map((c) => {
@@ -139,14 +196,15 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
                 const selected = c.name === city.name;
                 return (
                   <button key={c.name} type="button" onClick={() => setCityName(c.name)} aria-pressed={selected}
-                    aria-label={`${c.name}: ${show(layer, valueOf(c, layer))} ${LAYERS[layer].unit}`}
+                    aria-label={`${c.name}: ${show(layer, valueOf(c, layer))} ${unitOf(layer, valueOf(c, layer))}`}
                     style={{ left: `${c.x}%`, top: `${c.y}%` }}
                     className={`group absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus:outline-none ${selected ? 'z-10' : ''}`}>
                     <span style={ring} className={`home-bubble absolute rounded-full ${selected ? 'home-bubble-on' : ''} group-focus-visible:ring-2 group-focus-visible:ring-gray-900 dark:group-focus-visible:ring-white`} />
                     {selected && <span aria-hidden style={ring} className="home-bubble-pulse absolute rounded-full" />}
                     <span className={`absolute rounded-full ring-2 ring-white transition-all duration-300 motion-reduce:transition-none dark:ring-gray-900 ${selected ? 'h-3 w-3 bg-brand' : 'h-2 w-2 bg-brand group-hover:h-2.5 group-hover:w-2.5'}`} />
                     {(selected || labelled.has(c.name)) && (
-                      <span style={labelLeft(c) ? { right: `calc(50% + ${Math.min(size / 2, 16) + 4}px)` } : { left: `calc(50% + ${Math.min(size / 2, 16) + 4}px)` }}
+                      <span data-city-label={c.name} data-prefer={labelLeft(c) ? 'left' : 'right'} data-gap={Math.min(size / 2, 16) + 4}
+                        style={labelStyle(placed[c.name]?.side ?? (labelLeft(c) ? 'left' : 'right'), Math.min(size / 2, 16) + 4, placed[c.name]?.dx ?? 0)}
                         className={`pointer-events-none absolute inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 font-jakarta text-[11px] font-semibold leading-4 ${
                           selected ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-white'}`}>
                         {c.name}{layer !== 'funding' && <span className={selected ? 'text-white/70 dark:text-gray-500' : 'text-brand'}>{show(layer, value)}</span>}
@@ -155,7 +213,11 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
                   </button>
                 );
               })}
-              <p className="absolute bottom-0 left-0 font-jakarta text-xs text-gray-500 dark:text-gray-400">Bubble size = {LAYERS[layer].legend}</p>
+              <p className="absolute bottom-0 left-0 font-jakarta text-xs text-gray-500 dark:text-gray-400">Bigger bubble, more {LAYERS[layer].legend}</p>
+              <button type="button" onClick={() => setMapOpen(true)} aria-haspopup="dialog"
+                className="absolute bottom-0 right-0 z-20 inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 font-jakarta text-xs font-semibold text-gray-700 transition-colors hover:border-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                <Maximize2 aria-hidden className="h-3.5 w-3.5" /> Expand<span className="sr-only"> the map</span>
+              </button>
             </div>
 
             {ranked.length > 1 && (
@@ -167,7 +229,7 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
                         c.name === city.name ? 'bg-gray-50 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'}`}>
                       <span className="w-4 text-xs text-gray-400">{i + 1}</span>
                       <span className="flex-1 font-semibold text-gray-900 dark:text-white">{c.name}</span>
-                      <span className="text-gray-600 dark:text-gray-300">{show(layer, valueOf(c, layer))} <span className="text-xs text-gray-400">{LAYERS[layer].unit.split(',')[0]}</span></span>
+                      <span className="text-gray-600 dark:text-gray-300">{show(layer, valueOf(c, layer))} <span className="text-xs text-gray-400">{unitOf(layer, valueOf(c, layer)).split(',')[0]}</span></span>
                     </button>
                   </li>
                 ))}
@@ -181,7 +243,7 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
                 </h3>
                 <p className="mt-1 font-sora text-2xl font-bold leading-none tracking-tight text-gray-900 dark:text-white">{show(layer, valueOf(city, layer))}</p>
                 <p className="mt-1 font-jakarta text-xs text-gray-500 dark:text-gray-400">
-                  {LAYERS[layer].unit}{ranked.some((c) => c.name === city.name) ? ` · #${ranked.findIndex((c) => c.name === city.name) + 1}` : ''}
+                  {unitOf(layer, valueOf(city, layer))}{ranked.some((c) => c.name === city.name) ? ` · #${ranked.findIndex((c) => c.name === city.name) + 1}` : ''}
                 </p>
                 {city.includes && city.includes.length > 0 && (
                   <p className="mt-1 font-jakarta text-xs text-gray-500 dark:text-gray-400" title={city.includes.join(', ')}>Includes {nearbyLine(city.includes)}</p>
@@ -190,7 +252,7 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
               {others.map((l) => (
                 <div key={l}>
                   <p className="font-sora text-base font-semibold text-gray-900 dark:text-white">{show(l, valueOf(city, l))}</p>
-                  <p className="font-jakarta text-xs text-gray-500 dark:text-gray-400">{LAYERS[l].unit}</p>
+                  <p className="font-jakarta text-xs text-gray-500 dark:text-gray-400">{unitOf(l, valueOf(city, l))}</p>
                 </div>
               ))}
               <Link href={exploreHref} className="inline-flex h-11 items-center justify-center rounded-md bg-gray-900 px-3.5 max-sm:w-full font-jakarta text-[13px] font-semibold text-white transition-colors hover:bg-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200">
@@ -200,6 +262,7 @@ export default function HomeHero({ cities }: { cities: HomeCity[] }) {
           </div>
         )}
       </div>
+      {mapOpen && <HomeMapSheet city={city?.name ?? null} layer={layer} onClose={() => setMapOpen(false)} />}
     </section>
   );
 }

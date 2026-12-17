@@ -9,7 +9,26 @@ import type { Activity, MapData } from '@/components/india-ai/map-model';
 import { roundLabel } from '@/lib/funding/format';
 import { moneyLabel } from '@/lib/funding/insights';
 
-export const MAP_DATA_KEY = 'india-ai:map:v2';
+export const MAP_DATA_KEY = 'india-ai:map:v3';
+
+/**
+ * An event's venue and address, cut down to the one city word the map counts it under. This data goes to the
+ * browser, and an event's address is private until someone registers, so the address itself must not be in it.
+ * The word kept is the same one the map would have matched, so every city's event count stays what it was.
+ */
+export function eventCityWords(places: string[], cities: { cityName: string; aliases?: string[] | null }[]): string[] {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const words = cities.map((c) => [c.cityName, ...(c.aliases ?? [])].map((n) => n.trim().toLowerCase()).filter((n) => n.length > 2));
+  const out: string[] = [];
+  for (const place of places) {
+    const text = place.toLowerCase();
+    for (const list of words) {
+      const hit = list.find((n) => new RegExp(`\\b${esc(n)}\\b`).test(text));
+      if (hit) { out.push(hit); break; }
+    }
+  }
+  return out;
+}
 
 /**
  * Optional layers (jobs, events, the live ticker) fall back to empty when their query fails, so a problem in one
@@ -119,7 +138,7 @@ async function loadMapData(): Promise<MapData> {
       cities: cities as MapData['cities'],
       startups: startups as MapData['startups'],
       jobsByCity: jobsByCity as MapData['jobsByCity'],
-      eventPlaces: (eventRows as { place: string | null }[]).map((r) => r.place || '').filter(Boolean),
+      eventPlaces: eventCityWords((eventRows as { place: string | null }[]).map((r) => r.place || '').filter(Boolean), cities as MapData['cities']),
       activity,
       rounds: india
         .filter((r) => r.city)

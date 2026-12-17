@@ -20,7 +20,7 @@ const PANELS: Record<Tab, Panel> = {
   profile: {
     eyebrow: 'Free',
     title: 'Run your startup from one portal.',
-    lede: 'Your startup page, AI tool, posts and team in one free account.',
+    lede: 'Page, tool, posts and team. One free account.',
     points: [
       { icon: <BadgeCheck />, title: 'A verified startup page', text: 'Claim it and verify by work email or domain.' },
       { icon: <Wrench />, title: 'List your AI tool and post updates', text: 'Share milestones and stories on your page.' },

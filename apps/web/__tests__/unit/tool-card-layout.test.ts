@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+const src = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8');
+const list = src('components/ToolsListWithComparison.tsx');
+const grid = list.slice(list.indexOf("{viewMode === 'grid' && ("), list.indexOf('LIST VIEW'));
+
+/** The tool card on the "all tools" page, as approved on 17 December 2026. */
+describe('tool card layout', () => {
+  it('the save icon sits in the top right corner, not in the footer', () => {
+    const corner = grid.indexOf('absolute right-2.5 top-2.5');
+    const save = grid.indexOf('<BookmarkButton type="tool"');
+    const footer = grid.indexOf('Footer: rating on the left');
+    expect(corner).toBeGreaterThan(-1);
+    expect(save).toBeGreaterThan(corner);
+    expect(save).toBeLessThan(footer);
+    expect(grid.match(/<BookmarkButton /g)?.length).toBe(1);
+    // Room is kept beside the name so the icon never covers it.
+    expect(grid).toContain('flex items-start gap-3 pr-9');
+  });
+
+  it('the price is the first chip in the tag row, not in the header', () => {
+    const tags = grid.indexOf('min-h-[22px]');
+    const price = grid.indexOf('<PriceChip pricing={tool.pricing} />');
+    expect(price).toBeGreaterThan(tags);
+    expect(grid.match(/<PriceChip /g)?.length).toBe(1);
+  });
+
+  it('the footer has the rating, then upvote with its count, then compare', () => {
+    const footer = grid.slice(grid.indexOf('Footer: rating on the left'));
+    expect(footer).toContain('<UpvoteButton toolSlug={tool.slug} size="sm" initialCount={tool.upvoteCount ?? 0} showCount />');
+    expect(footer.indexOf('<UpvoteButton')).toBeLessThan(footer.indexOf('Compare</>'));
+  });
+
+  it('the upvote count is shown only once there are enough upvotes to mean something', () => {
+    const b = src('components/tools/UpvoteButton.tsx');
+    expect(b).toContain('{showCount && count >= THRESHOLD && <span');
+  });
+
+  it('free, freemium and open source read green; other prices stay grey', () => {
+    const c = src('components/tools/ToolMiniCard.tsx');
+    expect(c).toContain("const free = kind === 'FREE' || kind === 'OPEN_SOURCE' || kind === 'FREEMIUM';");
+  });
+});
+
+/** Scrolling showed the list in a band above the stuck search bar, around the floating site header. */
+describe('sticky search bar backdrop', () => {
+  it.each([
+    'components/ToolsListWithComparison.tsx',
+    'components/StartupSearch.tsx',
+    'components/shared/StickySearchBar.tsx',
+  ])('%s: once stuck, the backdrop reaches up behind the site header', (file) => {
+    const c = src(file);
+    expect(c).toContain('top: bar.stuck ? -bar.headerOffset : 0');
+    expect(c).toContain('absolute bottom-0 -left-[100vw] -right-[100vw] -z-10');
+    expect(c).not.toContain('absolute inset-y-0 -left-[100vw]');
+  });
+});
+
+/** Event cards, as approved on 17 December 2026: the ticket layout for every event. */
+describe('event card layouts', () => {
+  const c = src('components/events/EventListClient.tsx');
+  it('every event gets the ticket layout; only a featured one carries the Featured chip', () => {
+    expect(c).not.toContain('if (event.featured) {');
+    expect(c).toContain('border-dashed');
+    expect(c).toContain('{event.featured && <span');
+  });
+  it('the save icon is in the top right corner ', () => {
+    expect(c).toContain('sm:right-2.5 sm:top-2.5');
+    expect(c.match(/<BookmarkButton /g)?.length).toBe(1);
+  });
+  it('an event with no picture shows its date in that space', () => {
+    expect(c).toContain('const hasCover = !!event.coverImageUrl && !broken;');
+  });
+  it('the place is said once, and an outside event claims no price', () => {
+    expect(c).not.toContain("'In Person' : event.format === 'VIRTUAL' ? 'Virtual'");
+    expect(c).toContain('price: isExternal ? null : eventPriceLabel([event.minPricePaise, event.maxPricePaise])');
+  });
+});
+
+/** Home page, 17 December 2026. */
+describe('home page lists', () => {
+  it('latest jobs take one job from each company before anyone gets a second place', () => {
+    const h = src('lib/home.ts');
+    expect(h).toContain('PARTITION BY jl."employerId"');
+    expect(h).toContain('ORDER BY q."companyTurn" ASC');
+  });
+  it('new tool launches come before the popular tools', () => {
+    const p = src('app/(public)/page.tsx');
+    expect(p.indexOf('<Launches ')).toBeGreaterThan(-1);
+    expect(p.indexOf('<Launches ')).toBeLessThan(p.indexOf('<Tools '));
+  });
+  it('the popular tools card keeps its column inside the phone screen', () => {
+    expect(src('components/home/HomeSections.tsx')).toContain('grid grid-cols-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[276px_minmax(0,1fr)]');
+  });
+});
+
+/** On phones a western city's label ran off the left of the map card and was cut away. */
+describe('home map city labels', () => {
+  const h = src('components/home/HomeHero.tsx');
+  it('each label is measured against the card and moved to a side where it fits', () => {
+    expect(h).toContain("map.querySelectorAll<HTMLElement>('[data-city-label]')");
+    expect(h).toContain('const fitsLeft = cx - gap - w >= lo;');
+    expect(h).toContain('const fitsRight = cx + gap + w <= hi;');
+  });
+  it('it is measured again when the layer, the chosen city or the card width changes', () => {
+    expect(h).toContain('}, [labelKey]);');
+    expect(h).toContain('ro.observe(card);');
+  });
+});
+

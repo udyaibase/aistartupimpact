@@ -38,7 +38,7 @@ export default function StartupFilterSidebar({
     <aside
       aria-label="Filter startups"
       style={{ top, maxHeight: `calc(100vh - ${top + 16}px)` }}
-      className="sticky self-start overflow-y-auto overscroll-contain rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 pt-4 pb-2 scrollbar-thin"
+      className="sticky self-start overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 pt-4 pb-2 scrollbar-thin"
     >
       <div className="flex items-center justify-between pb-3">
         <h2 className="font-sora text-sm font-bold text-navy dark:text-white">Filters</h2>

@@ -756,10 +756,12 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
         className={`sticky z-40 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 sm:pt-0 sm:pb-2 mb-0 sm:mb-2 flex flex-col gap-2 sm:block will-change-transform motion-reduce:!transition-none ${folded ? 'pointer-events-none' : ''}`}
       >
       {/* Full-bleed backdrop: runs edge to edge of the window while the controls stay aligned with the content */}
+      {/* Once the bar is stuck, the backdrop also reaches up behind the site header. The header is a floating pill
+          with see-through space around it, so without this the cards showed in a band above the search bar. */}
       <div
         aria-hidden
-        style={{ clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
-        className={`absolute inset-y-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
+        style={{ top: bar.stuck ? -bar.headerOffset : 0, clipPath: `inset(0 0 ${folded ? fold!.clip : 0}px 0)`, transition: `clip-path ${FOLD}` }}
+        className={`absolute bottom-0 -left-[100vw] -right-[100vw] -z-10 bg-page dark:bg-page-dark sm:bg-page/95 sm:dark:bg-page-dark/95 sm:backdrop-blur-md transition-shadow duration-300 ${
           bar.stuck ? 'shadow-[0_8px_16px_-12px_rgba(0,0,0,0.25)] border-b border-gray-200/70 dark:border-gray-800' : ''
         }`}
       />
@@ -1119,7 +1121,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
           onPointerEnter={ensureFull}
           onFocusCapture={ensureFull}
           style={{ top: bar.headerOffset + barHeight + 12, maxHeight: `calc(100vh - ${bar.headerOffset + barHeight + 28}px)` }}
-          className="hidden lg:block sticky overflow-y-auto overscroll-contain rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
+          className="hidden lg:block sticky overflow-y-auto overflow-x-hidden overscroll-contain rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
         >
           <div className="flex items-center justify-between">
             <h2 className="font-sora font-bold text-sm text-navy dark:text-white">Filters</h2>
@@ -1129,7 +1131,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
           </div>
 
           {!scopeCategory && (
-            <fieldset className="mt-4">
+            <fieldset className="min-w-0 mt-4">
               <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 font-jakarta">Category</legend>
               {[{ slug: 'all', name: 'All categories', count: partial && facets ? facets.total : picks.length }, ...parentCategories].map((cat, idx) => {
                 const on = selectedCategory === cat.slug;
@@ -1171,7 +1173,7 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
             </fieldset>
           )}
 
-          <fieldset className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-4">
+          <fieldset className="min-w-0 mt-4 border-t border-gray-100 dark:border-gray-800 pt-4">
             <legend className="float-left mb-1.5 w-full text-xs font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 font-jakarta">Pricing</legend>
             {['all', ...pricingModels].map((pricing) => {
               const on = selectedPricing === pricing;
@@ -1261,10 +1263,15 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
 
                 className={`group block rounded-lg transition-all h-full active:scale-[0.98] ${isSelected ? 'ring-2 ring-brand ring-offset-2 dark:ring-offset-gray-950' : ''}`}
               >
-                <div className="p-4 flex flex-col gap-3 h-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg transition-colors group-hover:border-gray-300 dark:group-hover:border-gray-600">
+                <div className="relative p-4 flex flex-col gap-3 h-full bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg transition-colors group-hover:border-gray-300 dark:group-hover:border-gray-600">
 
-                  {/* Logo, name and category, with the price on the right */}
-                  <div className="flex items-start gap-3">
+                  {/* Save sits in the top right corner, where people look for it. Plain until saved, then tinted. */}
+                  <div className="absolute right-2.5 top-2.5 z-[1] [&_.btn-icon]:h-8 [&_.btn-icon]:w-8 [&_.btn-icon]:rounded-md [&_.btn-icon:not(.btn-icon-active)]:border-transparent [&_.btn-icon:not(.btn-icon-active)]:bg-transparent">
+                    <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="icon" size="md" />
+                  </div>
+
+                  {/* Logo, name and category. Room is kept on the right for the save icon. */}
+                  <div className="flex items-start gap-3 pr-9">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 dark:border-gray-700/50 bg-white dark:bg-gray-800">
                       {tool.logoUrl ? (
                         <Image src={tool.logoUrl} alt="" className="h-full w-full object-cover" width={40} height={40} unoptimized />
@@ -1280,7 +1287,6 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
                         {tool.parentCategory || tool.category}
                       </p>
                     </div>
-                    <PriceChip pricing={tool.pricing} />
                   </div>
 
                   {/* Tagline */}
@@ -1288,9 +1294,10 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
                     {tool.tagline}
                   </p>
 
-                  {/* Up to two tags and the free trial, all in one quiet style. The row keeps its height when empty,
+                  {/* The price first, then up to two tags and the free trial. The row keeps its height when empty,
                       so the footers of cards in one grid row line up. */}
                   <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
+                  <PriceChip pricing={tool.pricing} />
                   {(toolTagNames.length > 0 || (tool.freeTrialDays && tool.freeTrialDays > 0)) && (
                     <>
                       {tool.freeTrialDays && tool.freeTrialDays > 0 && (
@@ -1305,15 +1312,14 @@ export default function ToolsListWithComparison({ picks: firstPicks, tagGroups: 
                   )}
                   </div>
 
-                  {/* Footer: rating on the left; save, upvote and compare on the right, all the same height */}
+                  {/* Footer: rating on the left; upvote and compare on the right, the same height */}
                   <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-gray-800">
                     <div className="flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 text-yellow-500 fill-yellow-500" aria-hidden />
                       <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{Number(tool.rating) > 0 ? Number(tool.rating).toFixed(1) : 'New'}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 [&_.btn-icon]:h-8 [&_.btn-icon]:w-8 [&_.btn-icon]:rounded-md">
-                      <BookmarkButton type="tool" itemId={tool.slug} itemName={tool.name} variant="icon" size="md" />
-                      <UpvoteButton toolSlug={tool.slug} size="sm" />
+                    <div className="flex items-center gap-1.5 [&_.btn-icon]:h-8 [&_.btn-icon]:min-w-8 [&_.btn-icon]:rounded-md">
+                      <UpvoteButton toolSlug={tool.slug} size="sm" initialCount={tool.upvoteCount ?? 0} showCount />
                       <button
                         type="button"
                         onClick={(e) => toggleTool(tool, e)}

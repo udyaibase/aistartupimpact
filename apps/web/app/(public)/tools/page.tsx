@@ -80,10 +80,10 @@ const CATEGORY_ICONS: Record<string, any> = {
 
 /** What a maker gets from listing a tool here. Each point is something the site does today. */
 const SUBMIT_POINTS = [
-  'A page for your tool with pricing, features, screenshots and user reviews',
+  'Your own tool page with pricing and reviews',
   'A spot on the launch board, ranked by real upvotes',
-  'Found by category, price and plain-language search, not just by name',
-  'See views, website clicks, saves and upvotes in your founder dashboard',
+  'Found by category, price and search',
+  'See views, clicks and upvotes',
 ];
 
 /** Categories that get a full card near the top of the page. */
@@ -328,7 +328,7 @@ export default async function ToolsPage() {
             <span className="block text-brand">Not just the most popular one.</span>
           </h1>
           <p className="mx-auto mt-3 sm:mt-5 max-w-xl text-sm sm:text-lg leading-relaxed text-gray-600 dark:text-gray-400 font-jakarta">
-            Search by the job you need done. Compare price, features and ratings side by side.
+            Search by what you need. Compare price, features and ratings.
           </p>
         </div>
 
@@ -578,7 +578,7 @@ export default async function ToolsPage() {
       <section aria-labelledby="tools-all" className="mt-10 sm:mt-12 flex flex-col items-start justify-between gap-4 rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
           <h2 id="tools-all" className={SECTION_TITLE}>Looking for something specific?</h2>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 font-jakarta">Filter every tool by category, price and features, and compare up to three side by side.</p>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 font-jakarta">Filter by category, price and features. Compare up to three.</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Link href="/tools/all" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-brand px-5 text-sm font-semibold text-white font-jakarta transition-opacity hover:opacity-90">
@@ -610,12 +610,12 @@ export default async function ToolsPage() {
           <div className="lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-12">
             {/* Phones: one short line instead of the four points */}
             <p className="text-sm leading-relaxed text-white/70 font-jakarta sm:hidden">
-              Free to list. Get a tool page, a spot on the launch board and your own stats. Reviewed in 2 to 3 business days.
+              Free tool page, launch board spot and stats. Reviewed in 2 to 3 business days.
             </p>
             <div className="hidden sm:block">
               <p className="font-sora text-lg font-bold">List it free</p>
               <p className="mt-1 text-sm text-white/70 font-jakarta">
-                Add your tool in a few minutes. Our team reviews every submission within 2 to 3 business days.
+                Add your tool in a few minutes. Reviewed in 2 to 3 business days.
               </p>
             </div>
             <FounderActionButton

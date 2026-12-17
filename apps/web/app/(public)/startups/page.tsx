@@ -41,10 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** What a founder gets by listing a startup. Every line is something the site does today. */
 const SUBMIT_POINTS = [
-  'A profile page with your founders, funding rounds, team size and what you build',
-  'Found by sector, stage, city and plain-language search, not just by name',
-  'Verify ownership for the Verified badge, then post jobs on AI Jobs',
-  'See profile views and website clicks in your founder dashboard',
+  'A profile page for your startup',
+  'Found by sector, stage, city and search',
+  'Get the Verified badge and post jobs',
+  'See views and website clicks',
 ];
 
 // One size scale for the page: page title 44, section titles 22, card titles 18, item titles 15, small text 13.
@@ -407,7 +407,7 @@ export default async function StartupsHubPage() {
             <div>
               <h2 id="startups-sectors" className={SECTION_TITLE}>Browse by sector</h2>
               <p className="mt-1 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">
-                {hub.sectorCount} {hub.sectorCount === 1 ? 'sector' : 'sectors'}, ranked by how many startups we list
+                {hub.sectorCount} {hub.sectorCount === 1 ? 'sector' : 'sectors'}, biggest first
               </p>
             </div>
             <Link href="/startups/all" className={SEE_ALL}>All startups <ArrowRight className="h-4 w-4" aria-hidden /></Link>
@@ -473,7 +473,7 @@ export default async function StartupsHubPage() {
                   {openRoles} open {openRoles === 1 ? 'role' : 'roles'}
                 </span>
               </h2>
-              <p className="mt-1 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">AI startups with open roles on AI Jobs right now</p>
+              <p className="mt-1 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">Startups hiring now</p>
             </div>
             <Link href="/jobs" className={SEE_ALL}>All jobs <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
@@ -597,7 +597,7 @@ export default async function StartupsHubPage() {
       <section aria-labelledby="startups-all" className="mt-10 sm:mt-12 flex flex-col items-start justify-between gap-4 rounded-[18px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
           <h2 id="startups-all" className={CARD_TITLE}>Looking for something specific?</h2>
-          <p className="mt-1 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">Search every startup in plain words and filter by sector, stage, city, team size and funding.</p>
+          <p className="mt-1 text-[13px] sm:text-sm text-gray-500 dark:text-gray-400 font-jakarta">Search in plain words. Filter by sector, stage and city.</p>
         </div>
         <Link href="/startups/all" className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-brand px-5 text-sm font-bold text-white font-jakarta transition-opacity hover:opacity-90">
           Browse all {total} startups <ArrowRight className="h-4 w-4" aria-hidden />
@@ -623,12 +623,12 @@ export default async function StartupsHubPage() {
           </div>
           <div className="lg:col-span-5 lg:border-l lg:border-white/10 lg:pl-12">
             <p className="text-sm leading-relaxed text-white/70 font-jakarta sm:hidden">
-              Free to list. Get a profile page, the Verified badge, job posts and your own stats. Reviewed in 2 to 3 business days.
+              Free profile page, Verified badge and job posts. Reviewed in 2 to 3 business days.
             </p>
             <div className="hidden sm:block">
               <p className="font-sora text-lg font-extrabold">List it free</p>
               <p className="mt-1 text-sm text-white/70 font-jakarta">
-                Add your startup in five short steps. Our team reviews new startups, usually within 2 to 3 business days.
+                Add your startup in five short steps. Reviewed in 2 to 3 business days.
               </p>
             </div>
             <FounderActionButton

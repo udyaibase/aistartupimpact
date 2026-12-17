@@ -12,11 +12,11 @@ export type SearchScope = 'all' | 'jobs' | 'startups' | 'tools' | 'events';
 type Group = Exclude<SearchScope, 'all'>;
 
 const SCOPES: { id: SearchScope; name: string; placeholder: string }[] = [
-  { id: 'all', name: 'All', placeholder: 'What are you looking for?' },
-  { id: 'jobs', name: 'Jobs', placeholder: 'Job title, skill or company' },
-  { id: 'startups', name: 'Startups', placeholder: 'Startup name' },
-  { id: 'tools', name: 'Tools', placeholder: 'Tool name or task' },
-  { id: 'events', name: 'Events', placeholder: 'Event name' },
+  { id: 'all', name: 'All', placeholder: 'Ask in your own words' },
+  { id: 'jobs', name: 'Jobs', placeholder: 'ML engineer jobs in Pune' },
+  { id: 'startups', name: 'Startups', placeholder: 'Funded fintech startups in Bengaluru' },
+  { id: 'tools', name: 'Tools', placeholder: 'Free tool to write blog posts' },
+  { id: 'events', name: 'Events', placeholder: 'Hackathons in Hyderabad' },
 ];
 
 const GROUPS: { id: Group; name: string; icon: ReactNode }[] = [
@@ -33,7 +33,19 @@ function resultsHref(scope: SearchScope, q: string) {
   if (scope === 'jobs') return `/jobs?q=${text}`;
   if (scope === 'startups') return `/startups/all?q=${text}`;
   if (scope === 'events') return `/events?q=${text}`;
-  return scope === 'tools' ? `/search?q=${text}&type=tools` : `/search?q=${text}`;
+  // The AI tools list reads a sentence the same way the quick results do; the general search page matches names only.
+  return scope === 'tools' ? `/tools/all?q=${text}` : `/search?q=${text}`;
+}
+
+/**
+ * With "All" chosen, a typed sentence goes to the list its quick results came from (the one with the most matches),
+ * because that list understands the sentence. A name, or a sentence with no matches yet, goes to the general search.
+ */
+function bestScope(scope: SearchScope, q: string, hits: QuickResults | null): SearchScope {
+  if (scope !== 'all' || !hits || q.trim().split(/\s+/).length < 2) return scope;
+  const order: Group[] = ['tools', 'startups', 'jobs', 'events'];
+  const best = order.reduce((a, b) => (hits[b].length > hits[a].length ? b : a));
+  return hits[best].length > 0 ? best : scope;
 }
 
 /**
@@ -96,7 +108,7 @@ export default function HomeSearch({ onScope }: { onScope?: (scope: SearchScope)
       .map((g) => ({ ...g, items: (hits?.[g.id] ?? []).map((hit) => ({ hit, index: n++ })) }))
       .filter((g) => g.items.length > 0);
   }, [hits, scope]);
-  const allHref = resultsHref(scope, text);
+  const allHref = resultsHref(bestScope(scope, text, hits), text);
   // Every row the arrow keys can land on, in the order shown: the matches, then "see all results".
   // Nothing by that name yet: offer to add it. Shown once the answer is in, never while results are still loading.
   const adds = useMemo(() => {
@@ -161,7 +173,7 @@ export default function HomeSearch({ onScope }: { onScope?: (scope: SearchScope)
             <Search aria-hidden className="h-5 w-5 shrink-0 text-gray-400" />
             <label htmlFor={`${id}-q`} className="sr-only">Search Udyaibase</label>
             <input ref={inputRef} id={`${id}-q`} name="q" type="text" inputMode="search" enterKeyHint="search" value={q} placeholder={placeholder}
-              autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={60}
+              autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120}
               role="combobox" aria-expanded={showPanel} aria-controls={`${id}-list`} aria-autocomplete="list"
               aria-activedescendant={showPanel && active >= 0 ? `${id}-o-${active}` : undefined}
               onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(-1); }}
@@ -196,6 +208,15 @@ export default function HomeSearch({ onScope }: { onScope?: (scope: SearchScope)
           className="home-fade absolute inset-x-0 top-full z-30 mt-2 max-h-[min(60vh,22rem)] overflow-y-auto overscroll-contain rounded-2xl sm:max-h-[60vh] border border-gray-200 bg-white p-2 text-left shadow-xl shadow-gray-900/5 dark:border-gray-700 dark:bg-gray-900">
           {showPanel && (
             <>
+              {/* What a typed sentence was read as, so the visitor sees why these results came up. */}
+              {!loading && groups.length > 0 && (hits?.understood?.length ?? 0) > 0 && (
+                <p className="flex flex-wrap items-center gap-1.5 px-2.5 pb-1 pt-2 font-jakarta text-xs text-gray-500 dark:text-gray-400">
+                  <span>Understood as</span>
+                  {hits!.understood!.map((label) => (
+                    <span key={label} className="rounded-md bg-gray-100 px-2 py-0.5 font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300">{label}</span>
+                  ))}
+                </p>
+              )}
               {groups.map((g) => (
                 <div key={g.id} role="group" aria-label={g.name}>
                   <p aria-hidden className="px-2.5 pb-1 pt-2 font-jakarta text-[11px] font-semibold uppercase tracking-wider text-gray-400">{g.name}</p>

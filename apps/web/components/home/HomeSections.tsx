@@ -55,10 +55,10 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-function CenterHead({ eyebrow, title, sub, id }: { eyebrow: string; title: string; sub?: string; id: string }) {
+function CenterHead({ eyebrow, title, sub, id }: { eyebrow?: string; title: string; sub?: string; id: string }) {
   return (
     <div className="mx-auto mb-5 max-w-3xl text-center sm:mb-8">
-      <p className="mb-1.5 font-jakarta text-xs font-semibold text-brand sm:mb-2.5 sm:text-[13px]">{eyebrow}</p>
+      {eyebrow && <p className="mb-1.5 font-jakarta text-xs font-semibold text-brand sm:mb-2.5 sm:text-[13px]">{eyebrow}</p>}
       <h2 id={id} className="font-sora text-[22px] font-bold leading-tight tracking-tight text-gray-900 dark:text-white sm:text-[40px]">{title}</h2>
       {sub && <p className={`mt-2 font-jakarta text-[13px] leading-snug sm:mt-3 sm:text-base sm:leading-relaxed ${MUTED}`}>{sub}</p>}
     </div>
@@ -103,14 +103,14 @@ export function StatBand({ stats }: { stats: HomeData['stats'] }) {
 /* ── One ecosystem ─────────────────────────────────────────────────────────── */
 
 const PEOPLE = [
-  { icon: <GraduationCap />, title: 'Students and freshers', text: 'Internships, first jobs and AI events near you' },
-  { icon: <Briefcase />, title: 'Job seekers', text: 'Apply to AI jobs and track every application' },
-  { icon: <Zap />, title: 'AI enthusiasts', text: 'Explore AI tools, startups, funding and events' },
+  { icon: <GraduationCap />, title: 'Students and freshers', text: 'Internships and first jobs' },
+  { icon: <Briefcase />, title: 'Job seekers', text: 'Apply and track in one place' },
+  { icon: <Zap />, title: 'AI enthusiasts', text: 'Explore tools and startups' },
 ];
 const COMPANIES = [
-  { icon: <Rocket />, title: 'AI startups', text: 'Verified profile, funding updates and your story' },
-  { icon: <Users />, title: 'Employers', text: 'Post jobs and hire faster with AI screening' },
-  { icon: <Mic />, title: 'Event hosts and tool makers', text: 'Sell tickets, check in guests, launch AI tools' },
+  { icon: <Rocket />, title: 'AI startups', text: 'A verified page for your startup' },
+  { icon: <Users />, title: 'Employers', text: 'Post jobs, hire faster' },
+  { icon: <Mic />, title: 'Event hosts and tool makers', text: 'Sell tickets, launch tools' },
 ];
 const MODULES = [
   { name: 'Jobs', href: '/jobs', pos: 'left-1/2 top-[12.5%]' },
@@ -119,7 +119,7 @@ const MODULES = [
   { name: 'Events', href: '/events', pos: 'left-[28%] top-[80.3%]' },
   { name: 'AI Tools', href: '/tools', pos: 'left-[14.3%] top-[38.4%]' },
 ];
-function Side({ title, nodes, gets }: { title: string; nodes: typeof PEOPLE; gets: string }) {
+function Side({ title, nodes }: { title: string; nodes: typeof PEOPLE }) {
   return (
     <div className="relative z-10 flex flex-col gap-2.5">
       <h3 className="mb-1 font-jakarta text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{title}</h3>
@@ -129,7 +129,6 @@ function Side({ title, nodes, gets }: { title: string; nodes: typeof PEOPLE; get
           <span><b className="block font-jakarta text-sm font-semibold text-gray-900 dark:text-white">{n.title}</b><span className={`font-jakarta text-xs sm:text-[13px] ${MUTED}`}>{n.text}</span></span>
         </div>
       ))}
-      <p className="mt-1 font-jakarta text-[13px] font-semibold text-brand">{gets}</p>
     </div>
   );
 }
@@ -140,14 +139,14 @@ export function Ecosystem({ stats }: { stats: HomeData['stats'] }) {
   return (
     <section aria-labelledby="home-eco" className={`${SECTION} home-eco cv-auto`}>
       <CenterHead id="home-eco" eyebrow="How it connects" title="One ecosystem. Everyone gains."
-        sub="People find jobs, tools, events and stories. Companies find talent, customers and an audience." />
+        sub="People find work. Companies find talent." />
 
       <div className="relative grid items-center gap-6 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/40 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:p-10">
         <span aria-hidden className="home-flow absolute left-[12%] right-[12%] top-1/2 h-0.5 max-lg:hidden" />
         {/* Dots travelling from each side into the hub: people and companies meeting in the middle. */}
         <span aria-hidden className="home-pkt home-pkt-l max-lg:hidden" /><span aria-hidden className="home-pkt home-pkt-l home-pkt-2 max-lg:hidden" />
         <span aria-hidden className="home-pkt home-pkt-r max-lg:hidden" /><span aria-hidden className="home-pkt home-pkt-r home-pkt-2 max-lg:hidden" />
-        <Side title="For individuals" nodes={PEOPLE} gets="Jobs, tools, events, funding, stories" />
+        <Side title="For individuals" nodes={PEOPLE} />
         <div className="relative z-10 mx-auto aspect-square w-full max-w-[300px] sm:max-w-[380px]">
           <svg aria-hidden viewBox="0 0 400 400" className="absolute inset-0 h-full w-full">
             <circle className="home-orbit stroke-brand/40" cx="200" cy="200" r="150" fill="none" strokeWidth="1.5" strokeDasharray="4 8" />
@@ -177,7 +176,7 @@ export function Ecosystem({ stats }: { stats: HomeData['stats'] }) {
             ))}
           </nav>
         </div>
-        <Side title="For businesses" nodes={COMPANIES} gets="Talent, visibility, customers" />
+        <Side title="For businesses" nodes={COMPANIES} />
       </div>
     </section>
   );
@@ -229,7 +228,7 @@ export function Jobs({ jobs, total }: { jobs: HomeJob[]; total: number }) {
   const more = total > jobs.length;
   return (
     <section aria-labelledby="home-jobs" className={`${SECTION} cv-auto`}>
-      <CenterHead id="home-jobs" eyebrow="Hiring now" title="Latest AI startup jobs" sub="Roles at companies building AI in India. Apply in minutes, no account needed." />
+      <CenterHead id="home-jobs" eyebrow="Hiring now" title="Latest AI startup jobs" sub="Apply in minutes. No account needed." />
       {/* The jobs and the email sign-up live in one board, so the section reads as a single piece. */}
       <div className={`${CARD} overflow-hidden`}>
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -445,8 +444,10 @@ export function Tools({ tools, categories, total }: { tools: HomeTool[]; categor
   return (
     <section aria-labelledby="home-tools" className={`${SECTION} cv-auto`}>
       <CenterHead id="home-tools" eyebrow="Rated by users" title="Popular AI tools" sub="Pick a task, find the tool. Ratings come from the people who use them." />
-      {/* Categories and tools share one card: categories down the left on desktop, across the top on phones. */}
-      <div className={`${CARD} grid overflow-hidden lg:grid-cols-[276px_minmax(0,1fr)]`}>
+      {/* Categories and tools share one card: categories down the left on desktop, across the top on phones.
+          The single column is minmax(0,1fr): a plain grid column grew to fit the swipe row, so on phones every tool
+          card came out 858px wide. */}
+      <div className={`${CARD} grid grid-cols-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[276px_minmax(0,1fr)]`}>
         <nav aria-label="Tool categories" className="flex flex-col border-b border-gray-200 bg-gray-50/70 dark:border-gray-800 dark:bg-gray-950/40 lg:border-b-0 lg:border-r">
           <p className={`px-4 pt-4 font-jakarta text-[11px] font-semibold uppercase tracking-[0.14em] max-lg:hidden ${MUTED}`}>Browse by task</p>
           <ul className="flex gap-1.5 overflow-x-auto p-2 scrollbar-hide lg:flex-col lg:gap-0.5 lg:overflow-visible lg:p-3 lg:pt-2">
@@ -613,7 +614,7 @@ export function Stories({ stories }: { stories: HomeData['stories'] }) {
   const shown = stories.slice(0, 6);
   return (
     <section aria-labelledby="home-stories" className={`${SECTION} cv-auto`}>
-      <CenterHead id="home-stories" eyebrow="From the founders" title="Founder stories" sub="How Indian AI companies are built." />
+      <CenterHead id="home-stories" title="Founder stories" sub="How Indian AI companies are built." />
       {/* One card holds up to six stories as compact cells split by thin lines: three across on wide screens, two on
           laptops and tablets, one under another on phones (the first four there). Each cell is a small picture beside the text. */}
       <div className={`${CARD} overflow-hidden`}>
