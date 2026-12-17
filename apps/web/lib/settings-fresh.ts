@@ -22,7 +22,12 @@ function client(): Redis | null {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
-  redis = new Redis({ url, token });
+  // cache: 'default' is required. Upstash sends every call as fetch(cache: 'no-store') unless told otherwise, and
+  // this mark is read while pages are being built: a no-store fetch inside a cached page makes Next.js throw
+  // "Page changed from static to dynamic at runtime", and the visitor gets "This page couldn't load". That is what
+  // happened on the first visit to job and company pages (17 December 2026). The calls are POSTs, which Next never
+  // stores, so the mark still comes fresh from Redis. Same rule as lib/cache.ts.
+  redis = new Redis({ url, token, cache: 'default' });
   return redis;
 }
 function soon<T>(work: Promise<T>): Promise<T> {

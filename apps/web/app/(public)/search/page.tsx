@@ -17,7 +17,8 @@ import {
   Filter,
   Star,
   DollarSign,
-  Calendar
+  Calendar,
+  Briefcase
 } from 'lucide-react';
 import { ToolCTAButton } from '@/components/tools/ToolCTAButton';
 
@@ -26,6 +27,8 @@ const tabs = [
   { label: 'Articles', value: 'articles', icon: Newspaper },
   { label: 'Tools', value: 'tools', icon: Zap },
   { label: 'Startups', value: 'startups', icon: Building2 },
+  { label: 'Jobs', value: 'jobs', icon: Briefcase },
+  { label: 'Events', value: 'events', icon: Calendar },
 ];
 
 const typeIcons: Record<string, typeof Newspaper> = { 
@@ -34,11 +37,13 @@ const typeIcons: Record<string, typeof Newspaper> = {
   story: BookOpen,
   tool: Zap, 
   startup: Building2,
+  job: Briefcase,
+  event: Calendar,
 };
 
 interface SearchResult {
   id: string;
-  type: 'article' | 'news' | 'story' | 'tool' | 'startup';
+  type: 'article' | 'news' | 'story' | 'tool' | 'startup' | 'job' | 'event';
   title: string;
   slug: string;
   excerpt?: string;
@@ -341,6 +346,10 @@ export default function SearchPage() {
               ? `/news/${result.slug}`
               : isTool
               ? `/tools/${result.slug}`
+              : result.type === 'job'
+              ? `/jobs/${result.slug}`
+              : result.type === 'event'
+              ? `/events/${result.slug}`
               : `/startups/${result.slug}`;
 
             return (

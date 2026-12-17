@@ -14,7 +14,7 @@ const LEGACY_LEVEL: Record<string, string> = { '2': 'entry', '5': 'mid', '10': '
 export const MAX_JOBS_PER_PAGE = 100;
 
 const OPEN = sql`jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
-  AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true`;
+  AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true AND jl."isGeneral" = false`;
 
 /** `%` and `_` typed by a visitor are plain characters, not wildcards. */
 const likeSafe = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);

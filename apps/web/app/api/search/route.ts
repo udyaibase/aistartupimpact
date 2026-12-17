@@ -139,17 +139,60 @@ export async function GET(request: NextRequest) {
       searchPromises.push(Promise.resolve([]));
     }
 
-    const [articles, tools, startups] = await Promise.all(searchPromises);
+    // Jobs and events. The search box on the home page suggests these too, and "See all results" lands here: without
+    // them, a word that matched three jobs there showed "No results found" on this page.
+    const contains = `%${searchTerm.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const starts = contains.slice(1);
+    if (!type || type === 'all' || type === 'jobs') {
+      searchPromises.push(
+        sql`
+          SELECT jl.id, jl.title, jl.slug, e."logoUrl",
+                 concat_ws(' · ', e."companyName", NULLIF(jl.city, '')) AS excerpt,
+                 jl."publishedAt",
+                 (CASE WHEN jl.title ILIKE ${starts} THEN 0.6 ELSE 0.4 END)::float AS rank,
+                 'job' AS result_type
+          FROM "JobBoardListing" jl JOIN "JobBoardEmployer" e ON e.id = jl."employerId"
+          WHERE jl.status = 'OPEN' AND jl."moderationHold" = false AND jl."deletedAt" IS NULL
+            AND (jl."expiresAt" IS NULL OR jl."expiresAt" > NOW()) AND jl."showOnJobsPage" = true AND jl."isGeneral" = false
+            AND (jl.title ILIKE ${contains} OR jl."employerId" IN (SELECT c.id FROM "JobBoardEmployer" c WHERE c."companyName" ILIKE ${contains}))
+          ORDER BY rank DESC, jl."publishedAt" DESC NULLS LAST
+          LIMIT ${type === 'jobs' ? limit : 10}
+          OFFSET ${type === 'jobs' ? offset : 0}
+        `.catch(() => [])
+      );
+    } else {
+      searchPromises.push(Promise.resolve([]));
+    }
+    if (!type || type === 'all' || type === 'events') {
+      searchPromises.push(
+        sql`
+          SELECT ev.id, ev.title, ev.slug, ev."coverImageUrl" AS "coverImage",
+                 to_char(ev."startAt" AT TIME ZONE 'Asia/Kolkata', 'DD Mon YYYY') AS excerpt,
+                 (CASE WHEN ev.title ILIKE ${starts} THEN 0.6 ELSE 0.4 END)::float AS rank,
+                 'event' AS result_type
+          FROM "Event" ev
+          WHERE ev.status = 'PUBLISHED' AND ev."deletedAt" IS NULL AND ev."endAt" > NOW() AND ev.visibility = 'PUBLIC'
+            AND ev.title ILIKE ${contains}
+          ORDER BY rank DESC, ev."startAt" ASC
+          LIMIT ${type === 'events' ? limit : 10}
+          OFFSET ${type === 'events' ? offset : 0}
+        `.catch(() => [])
+      );
+    } else {
+      searchPromises.push(Promise.resolve([]));
+    }
+
+    const [articles, tools, startups, jobs, events] = await Promise.all(searchPromises);
 
     // Combine and sort results by relevance rank
     let results: any[] = [];
     
     if (type && type !== 'all') {
       // Single type search - return as is
-      results = type === 'articles' ? articles : type === 'tools' ? tools : startups;
+      results = type === 'articles' ? articles : type === 'tools' ? tools : type === 'jobs' ? jobs : type === 'events' ? events : startups;
     } else {
       // Combined search - merge and sort by rank
-      results = [...articles, ...tools, ...startups]
+      results = [...articles, ...tools, ...startups, ...jobs, ...events]
         .sort((a, b) => parseFloat(b.rank) - parseFloat(a.rank))
         .slice(0, limit);
     }
