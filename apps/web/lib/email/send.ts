@@ -77,7 +77,9 @@ export function emailLogText(html: string): string {
 function skipTestEmail(opts: { to: string; subject: string; html: string; type?: string }): SendResult {
   if (process.env.NODE_ENV !== 'production') {
     const text = emailLogText(opts.html);
-    console.info(`[email:test-inbox] to=${logSafe(opts.to)} type=${logSafe(opts.type || 'unknown')}\n  subject: ${logSafe(opts.subject)}\n  ${logSafe(text.slice(0, 600))}`);
+    // Each value is put on one line here, at the call, so a crafted address or subject cannot start a fake log line.
+    const line = (v: unknown) => String(v ?? '').replace(/[\n\r]/g, ' ').slice(0, 600);
+    console.info('[email:test-inbox] to=%s type=%s\n  subject: %s\n  %s', line(opts.to), line(opts.type || 'unknown'), line(opts.subject), line(text));
   }
   logEmail({ type: opts.type || 'unknown', to: opts.to, subject: opts.subject, status: 'skipped_test_address' });
   return { success: true };

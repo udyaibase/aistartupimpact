@@ -114,13 +114,21 @@ export const supportMessageSchema = z.object({
 
 // Strip HTML tags from plain text inputs to prevent XSS
 export function sanitizeText(input: string): string {
-  let result = input;
-  let prev: string;
-  do {
-    prev = result;
-    result = result.replace(/<[^>]*>/g, '');
-  } while (result !== prev);
-  return result.trim();
+  // One pass, by hand: everything from a "<" to the next ">" is dropped. (The pattern that did this, /<[^>]*>/,
+  // could be made to run slowly by a long run of "<".) A "<" with no ">" after it is kept as text. What is left can
+  // hold no "<" that is followed by a ">", so a second pass would find nothing.
+  const text = String(input ?? '');
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('<', i);
+    if (open === -1) { out += text.slice(i); break; }
+    const close = text.indexOf('>', open + 1);
+    if (close === -1) { out += text.slice(i); break; }
+    out += text.slice(i, open);
+    i = close + 1;
+  }
+  return out.trim();
 }
 
 // Helper function to validate and sanitize input

@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       }
       // The order was created on our server at this exact total; anything else is not ours to activate.
       if (Number(entity.amount) !== payment.totalPaise || String(entity.currency ?? 'INR') !== payment.currency) {
-        console.error(`[razorpay-advertise] Amount mismatch on order ${orderId}: paid ${entity.amount} ${entity.currency}, expected ${payment.totalPaise} ${payment.currency}. Not activated; needs review.`);
+        console.error('[razorpay-advertise] Amount mismatch on order %s: paid %s %s, expected %s %s. Not activated; needs review.', String(orderId).replace(/[\n\r]/g, ''), String(entity.amount).replace(/[\n\r]/g, ''), String(entity.currency).replace(/[\n\r]/g, ''), payment.totalPaise, payment.currency);
         return NextResponse.json({ status: 'amount_mismatch' }, { status: 200 });
       }
 

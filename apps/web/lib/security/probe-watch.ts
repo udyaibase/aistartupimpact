@@ -14,6 +14,9 @@ const CATCHER_HOSTS = [
   'burpcollaborator.net', 'canarytokens.com', 'dnslog.cn', 'ceye.io', 'ngrok.io', 'ngrok-free.app', 'ngrok.app',
   'hookbin.com', 'mockbin.org', 'postb.in', 'ssrf.cx', 'bxss.me', 'xss.ht', 'xss.report',
 ];
+/** Every character that means something in a pattern is escaped, the backslash included. Built once. */
+const escapeForPattern = (v: string) => v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+const CATCHER_PATTERNS = CATCHER_HOSTS.map((h) => new RegExp(`(?:^|[^a-z0-9-])(?:[a-z0-9-]+\\.)*${escapeForPattern(h)}(?:[^a-z0-9.-]|$)`));
 
 const SIGNS: Array<[string, RegExp]> = [
   ['script code', /<\s*script\b|<\s*svg\b[^>]*\bon\w+\s*=|<\s*img\b[^>]*\bon\w+\s*=|<\s*iframe\b|\bon(?:error|load|click|mouseover|focus)\s*=|javascript\s*:|document\.(?:cookie|domain)|\balert\s*\(/i],
@@ -32,7 +35,7 @@ export function probeSigns(...texts: Array<string | null | undefined>): string[]
     if (!text) continue;
     for (const [label, re] of SIGNS) if (re.test(text)) found.add(label);
     const lower = text.toLowerCase();
-    if (CATCHER_HOSTS.some((h) => new RegExp(`(?:^|[^a-z0-9-])(?:[a-z0-9-]+\\.)*${h.replace(/\./g, '\\.')}(?:[^a-z0-9.-]|$)`).test(lower))) found.add('a request-catcher address');
+    if (CATCHER_PATTERNS.some((re) => re.test(lower))) found.add('a request-catcher address');
   }
   return [...found];
 }
@@ -61,7 +64,7 @@ export function watchForProbe(opts: { who: string; where: string; texts: Array<s
       'Nothing was let through because of this. If it is not a mistake, suspend the account in admin (Founders or Web users) and block its email domain in Settings, Security.',
     ],
   ).then(() => undefined).catch((e) => console.error('[probe-watch] alert failed:', e instanceof Error ? e.message : e));
-  console.warn(`[probe-watch] who=${who} where=${clip(opts.where, 80)} signs=${signs.join('|')}`);
+  console.warn('[probe-watch] who=%s where=%s signs=%s', who.replace(/[\n\r]/g, ''), clip(opts.where, 80).replace(/[\n\r]/g, ''), signs.join('|'));
   try { after(send); } catch { void send(); }
   return signs;
 }

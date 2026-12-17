@@ -15,7 +15,7 @@ import { check, sleep } from 'k6';
 const BASE = (__ENV.BASE_URL || '').replace(/\/$/, '');
 const PEAK = Number(__ENV.PEAK || 300);
 if (!BASE) throw new Error('Set BASE_URL to your staging site, e.g. -e BASE_URL=https://staging.example.com');
-if (/^https?:\/\/(www\.)?udyaibase\.com/i.test(BASE) && __ENV.ALLOW_PRODUCTION !== 'yes') throw new Error('This looks like production. Use a staging copy.');
+if (/^https?:\/\/(www\.)?udyaibase\.com(?:[:/?#]|$)/i.test(BASE) && __ENV.ALLOW_PRODUCTION !== 'yes') throw new Error('This looks like production. Use a staging copy.');
 
 export const options = {
   scenarios: {

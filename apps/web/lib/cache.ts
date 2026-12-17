@@ -154,7 +154,7 @@ function refreshInBackground<T>(client: Redis, key: string, fullKey: string, loc
       await client.del(lockKey).catch(() => {});
     }
   };
-  const run = () => rebuild().catch((err) => console.error(`[cache] background rebuild failed ${key}:`, (err as Error)?.message));
+  const run = () => rebuild().catch((err) => console.error('[cache] background rebuild failed %s: %s', String(key).replace(/[\n\r]/g, ''), String((err as Error)?.message ?? '').replace(/[\n\r]/g, '')));
   try {
     after(run);
   } catch {

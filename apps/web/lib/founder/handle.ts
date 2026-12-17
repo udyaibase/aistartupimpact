@@ -13,14 +13,19 @@ export const RESERVED_HANDLES = new Set([
 
 /** "Asha Rao!" -> "asha-rao". Lower case, letters and digits, single hyphens, no hyphen at either end. */
 export function toHandle(input: string): string {
-  return String(input ?? '')
+  // Hyphens are trimmed by hand: the patterns that did it (/^-+|-+$/) could be made to run slowly by a long run of them.
+  const trim = (s: string) => {
+    let a = 0, b = s.length;
+    while (a < b && s[a] === '-') a++;
+    while (b > a && s[b - 1] === '-') b--;
+    return s.slice(a, b);
+  };
+  const cleaned = String(input ?? '').slice(0, 500)
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, HANDLE_MAX)
-    .replace(/-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-');
+  return trim(trim(cleaned).slice(0, HANDLE_MAX));
 }
 
 /** Why a handle can't be used, in words for the founder, or null when it's fine. Says nothing about whether it's taken. */

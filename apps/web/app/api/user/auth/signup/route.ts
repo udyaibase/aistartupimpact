@@ -5,6 +5,7 @@ import { logWebUserActivity } from '@/lib/user-activity';
 import { NextRequest, NextResponse } from 'next/server';
 import { passwordProblem } from "@/lib/password-rules";
 import { consumeVerifiedOtp } from '@/lib/otp';
+import { looksLikeEmail } from '@/lib/support/inbound';
 import { OTP_PROOF_COOKIE, otpProofValid } from '@/lib/otp-proof';
 import { sql } from '@/lib/db';
 import bcrypt from 'bcryptjs';
@@ -58,8 +59,8 @@ export async function POST(request: NextRequest) {
     const { email, password, name } = validation.data;
 
     // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    // Checked without a regular expression: the old pattern could be made to run slowly by a crafted address.
+    if (!looksLikeEmail(email)) {
       return NextResponse.json(
         { error: 'Invalid email format' },
         { status: 400 }

@@ -323,11 +323,6 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     // Another person may have used this browser: their unfinished form must never open in this account.
     try { localStorage.removeItem(OLD_SHARED_DRAFT_KEY); } catch { /* storage is off */ }
     if (!isNew || created || !draftKey) { setDraftLoaded(true); return; }
-    // Team size is kept for this tab only (see below), so a refresh doesn't lose it.
-    try {
-      const size = sessionStorage.getItem(`${draftKey}:team-size`);
-      if (size && /^[0-9]{1,7}$/.test(size)) setFormData((prev) => ({ ...prev, employeeCount: size }));
-    } catch { /* storage is off */ }
     const draft = localStorage.getItem(draftKey);
     if (draft) {
       try {
@@ -353,12 +348,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   useEffect(() => {
     if (!isNew || !draftLoaded || phase !== 'form' || !draftKey) return;
     // Browser storage is readable by anyone using this computer, so the draft holds public company details only:
-    // never people's details or team size. Team size goes to the tab's own storage instead, which the browser
-    // forgets when the tab is closed: enough to survive a refresh, and nothing is left behind afterwards.
-    try {
-      if (formData.employeeCount) sessionStorage.setItem(`${draftKey}:team-size`, String(formData.employeeCount));
-      else sessionStorage.removeItem(`${draftKey}:team-size`);
-    } catch { /* storage is off */ }
+    // never people's details or team size. Team size is kept in memory alone and is typed again after a refresh.
     const { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType } = formData;
     const companyDetails = { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType };
     localStorage.setItem(draftKey, JSON.stringify({ formData: companyDetails, faqs, fundingRounds, socialLinks, step }));
@@ -544,7 +534,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
         scrollTop();
         return;
       }
-      if (draftKey) { localStorage.removeItem(draftKey); try { sessionStorage.removeItem(`${draftKey}:team-size`); } catch { /* storage is off */ } }
+      if (draftKey) localStorage.removeItem(draftKey);
       const info: CreatedStartup = {
         startupId: res.startupId, slug: res.slug, name: res.name, websiteUrl: withHttps(formData.websiteUrl),
         verified: res.verified, workEmailHint: res.workEmailHint,

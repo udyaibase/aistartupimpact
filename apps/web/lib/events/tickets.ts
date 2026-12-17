@@ -247,7 +247,7 @@ export async function recoverSupersededTicketOrder(orderId: string, paymentId: s
     await refundPayment(paymentId, order.amount, { registrationId, reason: 'superseded_order' }, { reverseTransfers: true });
     refunded = true;
   } catch (err) {
-    console.error('[ticket] superseded-order refund failed', orderId, err instanceof Error ? err.message : err);
+    console.error('[ticket] superseded-order refund failed %s %s', String(orderId).replace(/[\n\r]/g, ''), String(err instanceof Error ? err.message : err).replace(/[\n\r]/g, ''));
   }
   await opsAlert(
     refunded ? 'ticket-duplicate-refunded' : 'ticket-orphan-payment',

@@ -248,15 +248,13 @@ describe('phone-width polish on the founder setup screens', () => {
     expect(src('components/shared/FoundersDetailsManager.tsx')).toContain('grid grid-cols-1 sm:grid-cols-2 gap-3');
   });
 
-  it('team size survives a refresh in the tab only, never in the lasting draft', () => {
+  it('team size is never written to browser storage (17 December 2026: it lived in the tab\'s storage before)', () => {
     const form = src('components/founder/StartupForm.tsx');
-    expect(form).toContain('sessionStorage.setItem(`${draftKey}:team-size`, String(formData.employeeCount));');
-    expect(form).toContain('sessionStorage.getItem(`${draftKey}:team-size`)');
-    // The lasting draft still leaves it out.
+    expect(form).not.toContain('sessionStorage');
+    expect(form).not.toContain('team-size');
+    // The lasting draft leaves it out too.
     const saved = form.slice(form.indexOf('const companyDetails = {'), form.indexOf('localStorage.setItem(draftKey,'));
     expect(saved).not.toContain('employeeCount');
-    // And it is cleared once the startup is submitted.
-    expect(form).toContain('sessionStorage.removeItem(`${draftKey}:team-size`); } catch');
   });
 });
 

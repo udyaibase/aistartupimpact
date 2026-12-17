@@ -24,9 +24,28 @@ const MAX_PER_WINDOW = 3;
  * and "I <3 this" stay as typed. Everything is shown as plain text and escaped in emails anyway; this is a second guard.
  */
 function stripTags(input: string): string {
+  // By hand, in one pass per round, with no pattern that a long run of "<" could slow down.
+  const isTagStart = (c: string | undefined) => !!c && (c === '/' || c === '!' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'));
   let out = input;
-  let prev: string;
-  do { prev = out; out = out.replace(/<\/?[a-zA-Z!][^>]*>/g, ''); } while (out !== prev);
+  for (let round = 0; round < 5; round++) {
+    let next = '';
+    let i = 0;
+    let changed = false;
+    while (i < out.length) {
+      const open = out.indexOf('<', i);
+      if (open === -1) { next += out.slice(i); break; }
+      // Not the start of a tag ("< 100", "<3"): keep the character and move on.
+      if (!isTagStart(out[open + 1])) { next += out.slice(i, open + 1); i = open + 1; continue; }
+      const close = out.indexOf('>', open + 1);
+      // No ">" anywhere after this: nothing further can be a tag, so the rest is kept as it is.
+      if (close === -1) { next += out.slice(i); break; }
+      next += out.slice(i, open);
+      i = close + 1;
+      changed = true;
+    }
+    out = next;
+    if (!changed) break;
+  }
   return out.trim();
 }
 

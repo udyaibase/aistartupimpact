@@ -12,7 +12,7 @@ import { razorpayKeys } from './razorpay';
  */
 export function recordRazorpayFee(paymentId: string | null | undefined): void {
   if (!paymentId || !paymentId.startsWith('pay_')) return;
-  const run = () => saveFee(paymentId).catch((e) => console.error('[razorpay-fee]', paymentId, e instanceof Error ? e.message : e));
+  const run = () => saveFee(paymentId).catch((e) => console.error('[razorpay-fee] %s %s', String(paymentId).replace(/[\n\r]/g, ''), String(e instanceof Error ? e.message : e).replace(/[\n\r]/g, '')));
   try {
     after(run);
   } catch {
