@@ -13,11 +13,13 @@ interface UpvoteButtonProps {
   size?: 'sm' | 'md' | 'stack';
   /** The small icon button also shows the count beside the icon, once there are enough upvotes to mean something. */
   showCount?: boolean;
+  /** The medium button fills the width it is given (the tool page's side card). */
+  fill?: boolean;
 }
 
 const THRESHOLD = 5; // Don't show count below this
 
-export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm', showCount = false }: UpvoteButtonProps) {
+export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm', showCount = false, fill = false }: UpvoteButtonProps) {
   const { user } = useUser();
   const [upvoted, setUpvoted] = useState(false);
   const [count, setCount] = useState(initialCount);
@@ -130,18 +132,18 @@ export default function UpvoteButton({ toolSlug, initialCount = 0, size = 'sm', 
   if (!isSm) {
     return (
       <>
-        <span className="relative inline-flex">
+        <span className={`relative ${fill ? 'flex w-full' : 'inline-flex'}`}>
         <button
           onClick={handleUpvote}
           disabled={loading}
           aria-pressed={upvoted}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ${
+          className={`inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold font-jakarta text-sm transition-colors duration-200 ${fill ? 'w-full px-3' : 'px-4'} ${
             upvoted
               ? 'bg-brand/10 border border-brand/30 text-brand hover:bg-brand/20'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
           } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <ThumbsUp className={`w-4 h-4 ${upvoted ? 'fill-current' : ''}`} />
+          <ThumbsUp className={`w-4 h-4 shrink-0 ${upvoted ? 'fill-current' : ''}`} />
           <span>{upvoted ? 'Upvoted' : 'Upvote'}{count >= THRESHOLD ? ` (${count})` : ''}</span>
         </button>
         {note}

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, Plus, Search, RefreshCw, Trash2, Edit3, X, Save,
-  ChevronDown, ChevronRight, Loader2, Eye, EyeOff, FolderTree,
+  ChevronDown, ChevronRight, Loader2, Eye, EyeOff, FolderTree, Merge, Split, ArrowUpCircle,
 } from 'lucide-react';
 import {
   getCategoryTreeAction,
@@ -16,6 +16,10 @@ import {
   deleteParentCategoryAction,
   deleteSubcategoryAction,
   refreshCategoryCountsAction,
+  getCategoryToolsAction,
+  mergeSubcategoryAction,
+  splitSubcategoryAction,
+  promoteSubcategoryAction,
 } from './actions';
 import { ConfirmModal } from '@/components/ConfirmModal';
 
@@ -59,6 +63,46 @@ export default function CategoriesManagementPage() {
   const [addSubmitting, setAddSubmitting] = useState(false);
 
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; level: 'parent' | 'sub' } | null>(null);
+
+  // Growing the structure: merge two subcategories, split one, or promote one to a main category.
+  const [grow, setGrow] = useState<{ kind: 'merge' | 'split' | 'promote'; sub: Subcategory } | null>(null);
+  const [growBusy, setGrowBusy] = useState(false);
+  const [mergeInto, setMergeInto] = useState('');
+  const [growName, setGrowName] = useState('');
+  const [splitTools, setSplitTools] = useState<{ id: string; name: string; tagline: string | null }[] | null>(null);
+  const [splitPicked, setSplitPicked] = useState<Set<string>>(new Set());
+
+  const openGrow = async (kind: 'merge' | 'split' | 'promote', sub: Subcategory) => {
+    setGrow({ kind, sub });
+    setMergeInto('');
+    setGrowName(kind === 'promote' ? `General ${sub.name}` : '');
+    setSplitPicked(new Set());
+    setSplitTools(null);
+    if (kind === 'split') {
+      const res = await getCategoryToolsAction(sub.id);
+      if (res.success) setSplitTools(res.tools);
+      else { notify(res.error || 'Could not load the tools', 'error'); setGrow(null); }
+    }
+  };
+
+  const runGrow = async () => {
+    if (!grow) return;
+    setGrowBusy(true);
+    const res: { success: boolean; error?: string; moved?: number } =
+      grow.kind === 'merge' ? await mergeSubcategoryAction(grow.sub.id, mergeInto)
+      : grow.kind === 'split' ? await splitSubcategoryAction(grow.sub.id, { name: growName, toolIds: [...splitPicked] })
+      : await promoteSubcategoryAction(grow.sub.id, { firstSubName: growName });
+    setGrowBusy(false);
+    if (!res.success) { notify(res.error || 'That did not work', 'error'); return; }
+    notify(
+      grow.kind === 'merge' ? `Merged. ${res.moved ?? 0} tools moved; the old link now redirects.`
+      : grow.kind === 'split' ? `New subcategory made. ${res.moved ?? 0} tools moved into it.`
+      : `"${grow.sub.name}" is now a main category.`,
+      'success',
+    );
+    setGrow(null);
+    await loadData();
+  };
 
   // Inline edit
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -382,6 +426,15 @@ export default function CategoriesManagementPage() {
                             >
                               {sub.isActive ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                             </button>
+                            <button onClick={() => openGrow('merge', sub)} className="p-0.5 text-gray-400 hover:text-brand" title="Merge into another subcategory">
+                              <Merge className="w-3 h-3" />
+                            </button>
+                            <button onClick={() => openGrow('split', sub)} className="p-0.5 text-gray-400 hover:text-brand" title="Split: move some tools into a new subcategory">
+                              <Split className="w-3 h-3" />
+                            </button>
+                            <button onClick={() => openGrow('promote', sub)} className="p-0.5 text-gray-400 hover:text-brand" title="Promote to a main category">
+                              <ArrowUpCircle className="w-3 h-3" />
+                            </button>
                             <button
                               onClick={() => setConfirmDelete({ id: sub.id, level: 'sub' })}
                               className="p-0.5 text-gray-400 hover:text-red-500"
@@ -525,6 +578,88 @@ export default function CategoriesManagementPage() {
                   {addSubmitting ? 'Adding...' : 'Add Subcategory'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Merge / Split / Promote */}
+      {grow && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl w-full max-w-md shadow-2xl border border-gray-200 dark:border-gray-800 p-6 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-sora font-bold text-lg text-navy dark:text-white">
+                {grow.kind === 'merge' ? 'Merge subcategory' : grow.kind === 'split' ? 'Split subcategory' : 'Promote to main category'}
+              </h3>
+              <button onClick={() => setGrow(null)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg" aria-label="Close">
+                <X className="w-4 h-4 text-gray-400" />
+              </button>
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-300 font-jakarta mb-4">
+              {grow.kind === 'merge' && <>All tools in <strong>{grow.sub.name}</strong> ({grow.sub.toolCount}) move to the subcategory you choose. <strong>{grow.sub.name}</strong> is switched off and its link redirects. Nothing is deleted.</>}
+              {grow.kind === 'split' && <>Make a new subcategory next to <strong>{grow.sub.name}</strong> and move the tools you tick into it. <strong>{grow.sub.name}</strong> keeps its link and the other tools.</>}
+              {grow.kind === 'promote' && <><strong>{grow.sub.name}</strong> becomes a main category and keeps its link. Its tools stay together in one subcategory under it, which you name here and can split later.</>}
+            </p>
+
+            {grow.kind === 'merge' && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 font-jakarta mb-1.5">Merge into</label>
+                <select value={mergeInto} onChange={(e) => setMergeInto(e.target.value)} className="input-field text-sm">
+                  <option value="">Select a subcategory</option>
+                  {categories.filter((c) => c.isActive).map((c) => (
+                    <optgroup key={c.id} label={c.name}>
+                      {c.subcategories.filter((s) => s.isActive && s.id !== grow.sub.id).map((s) => (
+                        <option key={s.id} value={s.id}>{s.name} ({s.toolCount})</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {grow.kind !== 'merge' && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 font-jakarta mb-1.5">
+                  {grow.kind === 'split' ? 'Name of the new subcategory' : 'Name of the subcategory that keeps the tools'}
+                </label>
+                <input type="text" value={growName} onChange={(e) => setGrowName(e.target.value)} maxLength={80}
+                  placeholder={grow.kind === 'split' ? 'e.g. Image-to-Video' : ''} className="input-field text-sm" />
+              </div>
+            )}
+
+            {grow.kind === 'split' && (
+              <div className="mt-4 min-h-0 flex flex-col">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 font-jakarta">Tools to move ({splitPicked.size} chosen)</span>
+                </div>
+                <div className="overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-800 max-h-64">
+                  {splitTools === null && <div className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading tools</div>}
+                  {splitTools?.length === 0 && <div className="p-4 text-sm text-gray-400">This subcategory has no tools to move.</div>}
+                  {splitTools?.map((t) => (
+                    <label key={t.id} className="flex items-start gap-2.5 px-3 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
+                      <input type="checkbox" className="mt-1" checked={splitPicked.has(t.id)}
+                        onChange={() => setSplitPicked((prev) => { const next = new Set(prev); if (next.has(t.id)) next.delete(t.id); else next.add(t.id); return next; })} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-navy dark:text-white">{t.name}</span>
+                        {t.tagline && <span className="block text-xs text-gray-500 truncate">{t.tagline}</span>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-5">
+              <button onClick={() => setGrow(null)} className="flex-1 px-4 py-2.5 text-sm font-medium border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300">
+                Cancel
+              </button>
+              <button
+                onClick={runGrow}
+                disabled={growBusy || (grow.kind === 'merge' ? !mergeInto : !growName.trim() || (grow.kind === 'split' && splitPicked.size === 0))}
+                className="flex-1 px-4 py-2.5 text-sm font-bold bg-brand hover:bg-brand/90 text-white rounded-xl disabled:opacity-50 transition-colors"
+              >
+                {growBusy ? 'Working...' : grow.kind === 'merge' ? 'Merge' : grow.kind === 'split' ? `Move ${splitPicked.size} tools` : 'Promote'}
+              </button>
             </div>
           </div>
         </div>

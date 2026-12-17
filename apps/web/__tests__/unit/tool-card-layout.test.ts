@@ -165,3 +165,23 @@ describe('tool categories: a standard structure that grows', () => {
     for (const r of plan.retire) expect(links).toContain(r.to);
   });
 });
+
+describe('tool page: follow and upvote fill their row', () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+  const page = read('app/(public)/tools/[slug]/page.tsx');
+
+  it('shows them as two equal halves in the side card', () => {
+    expect(page).toContain('<div className="mt-2 grid grid-cols-2 gap-2">');
+    expect(page).toContain('<FollowButton kind="tool" slug={tool.slug} name={tool.name} fill />');
+  });
+
+  it('on phones gives the main button the full width and keeps follow, upvote and the menu on one row', () => {
+    expect(page).toContain('className="h-10 w-full justify-center text-sm"');
+    expect(page).toContain('grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]');
+  });
+
+  it('gives both buttons the same height, and a width that fills when asked', () => {
+    expect(read('components/tools/UpvoteButton.tsx')).toContain("inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg");
+    expect(read('components/startups/FollowButton.tsx')).toContain("fill ? 'w-full rounded-lg px-3'");
+  });
+});

@@ -3,6 +3,7 @@
 #   ./scripts/tool-categories.sh            -> READ ONLY: shows what "move" would do
 #   ./scripts/tool-categories.sh move       -> creates the new categories and moves the tools (asks you to type MOVE)
 #   ./scripts/tool-categories.sh undo       -> moves every tool back (asks you to type UNDO)
+# Add "second" to use the second list (tool-category-moves-2.json): tools for the new subcategories.
 # Add "dev" as the last word to use the dev database from apps/web/.env.local instead of production.
 # The connection string lives only inside this script's process: never written to a file, never printed.
 set -euo pipefail
@@ -15,7 +16,9 @@ for arg in "$@"; do
   case "$arg" in
     dev) TARGET="dev" ;;
     preview|move|undo) MODE="$arg" ;;
-    *) echo "Unknown word: $arg. Use: move, undo, dev."; exit 1 ;;
+    # The second list: tools that belong in the subcategories added with the standard structure.
+    second) export PLAN_FILE="$ROOT/packages/database/tool-category-moves-2.json" ;;
+    *) echo "Unknown word: $arg. Use: move, undo, second, dev."; exit 1 ;;
   esac
 done
 

@@ -420,31 +420,40 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
           {updatedLabel && <span className="inline-flex items-center gap-1 h-7 text-xs font-jakarta text-gray-500 dark:text-gray-400"><Clock className="w-3 h-3" aria-hidden /> Updated {updatedLabel}</span>}
         </div>
         {/* Phones and tablets: the actions sit here. On a computer they are in the card on the right. */}
-        <div id="tool-actions" className="flex flex-wrap items-center gap-2 sm:gap-3 mt-4 lg:hidden">
-          <ToolCTAButton
-            toolId={tool.id}
-            toolName={tool.name}
-            source="TOOL_DETAIL"
-            variant="primary"
-            className="text-sm !px-4 h-10 sm:h-auto whitespace-nowrap"
-          >
-            Visit site
-          </ToolCTAButton>
-          {tool.pricingUrl && (
-            <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline whitespace-nowrap text-sm !px-3 sm:!px-4 !py-0 sm:!py-2.5 h-10 sm:h-auto !min-h-0 sm:!min-h-[44px] !rounded-lg">
-              Pricing <ExternalLink className="w-3.5 h-3.5 ml-1" aria-hidden />
-            </a>
-          )}
-          {/* Follow replaces Save: following keeps the tool in their list and, with emails on, in their weekly email */}
-          <FollowButton kind="tool" slug={tool.slug} name={tool.name} />
-          <span className="sm:hidden">
-            <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="sm" />
-          </span>
-          <span className="hidden sm:inline-flex">
+        <div id="tool-actions" className="mt-4 lg:hidden">
+          {/* Phones: the main button takes the full width; follow and upvote share the next row as two equal
+              halves, with the three dots at the end. Nothing wraps onto a line of its own. */}
+          <div className="space-y-2 sm:hidden">
+            <ToolCTAButton toolId={tool.id} toolName={tool.name} source="TOOL_DETAIL" variant="primary" className="h-10 w-full justify-center text-sm">
+              Visit site
+            </ToolCTAButton>
+            {tool.pricingUrl && (
+              <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 font-jakarta text-sm font-semibold text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800">
+                Pricing <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            )}
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+              <FollowButton kind="tool" slug={tool.slug} name={tool.name} fill />
+              <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" fill />
+              <StartupMenu kind="tool" url={`https://udyaibase.com/tools/${tool.slug}`} name={tool.name} tagline={tool.tagline} startupId={tool.id} slug={tool.slug} />
+            </div>
+          </div>
+          {/* Tablets: one row */}
+          <div className="hidden flex-wrap items-center gap-3 sm:flex">
+            <ToolCTAButton toolId={tool.id} toolName={tool.name} source="TOOL_DETAIL" variant="primary" className="h-10 text-sm !px-4 whitespace-nowrap">
+              Visit site
+            </ToolCTAButton>
+            {tool.pricingUrl && (
+              <a href={tool.pricingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline h-10 !min-h-0 whitespace-nowrap text-sm !px-4 !py-0 !rounded-lg">
+                Pricing <ExternalLink className="w-3.5 h-3.5 ml-1" aria-hidden />
+              </a>
+            )}
+            {/* Follow replaces Save: following keeps the tool in their list and, with emails on, in their weekly email */}
+            <FollowButton kind="tool" slug={tool.slug} name={tool.name} />
             <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" />
-          </span>
-          {/* Share and report live in the three dots, the same as on a startup's page */}
-          <StartupMenu kind="tool" url={`https://udyaibase.com/tools/${tool.slug}`} name={tool.name} tagline={tool.tagline} startupId={tool.id} slug={tool.slug} />
+            {/* Share and report live in the three dots, the same as on a startup's page */}
+            <StartupMenu kind="tool" url={`https://udyaibase.com/tools/${tool.slug}`} name={tool.name} tagline={tool.tagline} startupId={tool.id} slug={tool.slug} />
+          </div>
         </div>
         {/* Phones and tablets: the tool's picture sits here (on a computer it is in the card on the right) */}
         <ScreenshotGallery screenshots={tool.screenshotUrls || []} toolName={tool.name} className="mt-4 lg:hidden" />
@@ -702,9 +711,10 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
                 See pricing <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <FollowButton kind="tool" slug={tool.slug} name={tool.name} />
-              <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" />
+            {/* Two equal halves that fill the card, the same height and corners as the buttons above them */}
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <FollowButton kind="tool" slug={tool.slug} name={tool.name} fill />
+              <UpvoteButton toolSlug={tool.slug} initialCount={tool.upvoteCount || 0} size="md" fill />
             </div>
             <p className="mt-3 border-t border-gray-100 dark:border-gray-800 pt-3 font-jakarta text-xs text-gray-600 dark:text-gray-400">
               {reviewCount > 0
