@@ -12,7 +12,7 @@
 // A category keeps its link. Before "apply" writes anything it saves the present state to a file outside the
 // repository; "undo" reads that file. Run it through scripts/tool-structure.sh.
 import { PrismaClient } from '@prisma/client';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -44,8 +44,9 @@ try {
   }
 
   if (mode === 'undo') {
-    if (!existsSync(UNDO_FILE)) { console.error(`STOP: no saved state found at ${UNDO_FILE}. Nothing changed.`); process.exit(1); }
-    const saved = JSON.parse(readFileSync(UNDO_FILE, 'utf8'));
+    let saved;
+    try { saved = JSON.parse(readFileSync(UNDO_FILE, 'utf8')); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; console.error(`STOP: no saved state found at ${UNDO_FILE}. Nothing changed.`); process.exit(1); }
     const was = new Map(saved.categories.map((c) => [c.id, c]));
     let tools = 0, cats = 0, removed = 0, kept = 0, interests = 0;
     await prisma.$transaction(async (tx) => {
@@ -177,8 +178,10 @@ try {
   }
   mkdirSync(OUT, { recursive: true });
   // An earlier saved state is never overwritten: it is kept under a dated name, so the first "before" is not lost.
-  if (existsSync(UNDO_FILE)) renameSync(UNDO_FILE, UNDO_FILE.replace(/\.json$/, `-${JSON.parse(readFileSync(UNDO_FILE, 'utf8')).savedAt.replace(/[:.]/g, '-')}.json`));
-  writeFileSync(UNDO_FILE, JSON.stringify(undo));
+  // (Renamed without looking first: a missing file is simply nothing to keep.)
+  try { renameSync(UNDO_FILE, UNDO_FILE.replace(/\.json$/, `-before-${undo.savedAt.replace(/[:.]/g, '-')}.json`)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  // 'wx': fails rather than overwrite, should a file appear in between.
+  writeFileSync(UNDO_FILE, JSON.stringify(undo), { flag: 'wx' });
 
   await prisma.$transaction(async (tx) => {
     for (const m of mains) {

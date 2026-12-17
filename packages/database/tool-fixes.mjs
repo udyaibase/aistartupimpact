@@ -112,7 +112,9 @@ if (process.argv[1]?.endsWith('tool-fixes.mjs')) {
     let done = 0, skipped = 0;
     try {
       if (mode === 'undo') {
-        const records = existsSync(UNDO) ? readFileSync(UNDO, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+        let undoText = '';
+        try { undoText = readFileSync(UNDO, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        const records = undoText.split('\n').filter(Boolean).map((l) => JSON.parse(l));
         // Newest first, and only where the value is still the one this script set: a later edit by hand is respected.
         for (const r of records.reverse()) {
           const col = COLUMN[r.field];

@@ -43,7 +43,7 @@ const ABOUT_AI = /\b(ai|a\.i\.|artificial intelligence|machine learning|llms?|gp
 
 /** Pulls the signals out of one home page. Pure: no network, so it can be tested. */
 export function readPage(html, pageUrl) {
-  const noCode = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi, ' ');
+  const noCode = html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>|<noscript\b[\s\S]*?<\/noscript\b[^>]*>|<!--[\s\S]*?--!?>/gi, ' ');
   const text = noCode.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
   const has = {};
   const anchors = [...html.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi)].map((m) => `${m[1]} ${m[2].replace(/<[^>]+>/g, ' ')}`);

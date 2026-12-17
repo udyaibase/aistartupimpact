@@ -14,6 +14,8 @@
 import { PrismaClient } from '@prisma/client';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 
+// Sites where a tool is one page of a much larger site: a missing page there says nothing about the site.
+const BIG_SITES = ['vimeo.com', 'youtube.com', 'google.com', 'microsoft.com', 'adobe.com'];
 const DIR = process.env.SITES_DIR || `${process.env.HOME}/udyaibase-tool-sites`;
 // The same steps also remove listings that are not AI tools at all (KIND=not-tools): another list, another note.
 const KIND = process.env.KIND === 'not-tools' ? 'not-tools' : 'dead';
@@ -61,7 +63,7 @@ function makeList() {
     if (!a || !b || !DEAD[a.verdict] || !DEAD[b.verdict]) continue;
     // A page that is gone on a deeper address ("site.com/campaigns/") may only be a wrong link on a live site.
     let deep = false;
-    try { deep = new URL(/^https?:/i.test(t.websiteUrl) ? t.websiteUrl : `https://${t.websiteUrl}`).pathname.replace(/\/+$/, '').split('/').filter(Boolean).length > 1 || /vimeo\.com|youtube\.com|google\.com|microsoft\.com|adobe\.com/.test(t.websiteUrl); } catch { /* not a web address */ }
+    try { const host = new URL(/^https?:/i.test(t.websiteUrl) ? t.websiteUrl : `https://${t.websiteUrl}`).hostname.toLowerCase(); deep = new URL(/^https?:/i.test(t.websiteUrl) ? t.websiteUrl : `https://${t.websiteUrl}`).pathname.replace(/\/+$/, '').split('/').filter(Boolean).length > 1 || BIG_SITES.some((h) => host === h || host.endsWith(`.${h}`)); } catch { /* not a web address */ }
     if (b.verdict === 'NOT_FOUND' && deep) { held.push(`${t.name} (${t.websiteUrl}): page gone, but the site itself may be fine. Fix the link instead.`); continue; }
     if (t.owned || t.tier !== 'FREE') { held.push(`${t.name}: ${t.owned ? 'a founder owns it' : `paid tier ${t.tier}`}. Decide this one by hand.`); continue; }
     lines.push(`${t.slug} | ${t.name} | ${t.websiteUrl} | ${DEAD[b.verdict]} | ${v.length}`);

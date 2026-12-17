@@ -77,7 +77,7 @@ export function cleanUrl(raw) {
 }
 
 const titleOf = (html) => (html.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i)?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 160);
-const textOf = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
+const textOf = (html) => html.replace(/<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
 
 /** The verdict for one visit. Pure: everything it needs is passed in, so it can be tested without the network. */
 export function judge({ asked, finalUrl, status, headers = {}, body = '', error = '' }) {
