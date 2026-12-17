@@ -358,8 +358,9 @@ export default async function ToolDetailPage(props: { params: Promise<{ slug: st
         {/* Main Content */}
         <div className="flex-1 space-y-4 sm:space-y-6 min-w-0">
 
-      {/* Identity card: logo, name, tagline and a line of facts */}
-      <div className="card p-5 sm:p-6">
+      {/* Identity card: logo, name, tagline and a line of facts. A little taller than the cards below it, so the
+          tool's name has room to breathe. */}
+      <div className="card px-5 py-6 sm:px-6 sm:py-8">
         <div className="min-w-0">
         <div className="flex flex-row items-center gap-3 sm:gap-6">
           <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-lg bg-white dark:bg-gray-800 shrink-0 overflow-hidden shadow-md ring-2 ring-white dark:ring-gray-700 border border-gray-100 dark:border-gray-700/50">

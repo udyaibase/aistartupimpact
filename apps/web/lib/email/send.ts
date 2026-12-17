@@ -78,8 +78,13 @@ function skipTestEmail(opts: { to: string; subject: string; html: string; type?:
   if (process.env.NODE_ENV !== 'production') {
     const text = emailLogText(opts.html);
     // Each value is put on one line here, at the call, so a crafted address or subject cannot start a fake log line.
-    const line = (v: unknown) => String(v ?? '').replace(/[\n\r]/g, ' ').slice(0, 600);
-    console.info('[email:test-inbox] to=%s type=%s\n  subject: %s\n  %s', line(opts.to), line(opts.type || 'unknown'), line(opts.subject), line(text));
+    console.info(
+      '[email:test-inbox] to=%s type=%s\n  subject: %s\n  %s',
+      String(opts.to).replace(/[\n\r]/g, ''),
+      String(opts.type || 'unknown').replace(/[\n\r]/g, ''),
+      String(opts.subject).replace(/[\n\r]/g, ''),
+      text.slice(0, 600).replace(/[\n\r]/g, ''),
+    );
   }
   logEmail({ type: opts.type || 'unknown', to: opts.to, subject: opts.subject, status: 'skipped_test_address' });
   return { success: true };

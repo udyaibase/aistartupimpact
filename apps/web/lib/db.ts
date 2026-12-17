@@ -659,10 +659,13 @@ export async function getAiToolBySlugDirect(slug: string) {
             `
           : Promise.resolve([]),
         sql`
+          -- A review belongs to a website account (WebUser). This used to join the staff table ("User"), which never
+          -- matched, so every real review was dropped and the page said "No reviews yet" while the tool's card showed
+          -- its rating. A LEFT JOIN: a review stays even if its writer's account is gone (shown as Anonymous).
           SELECT r.id, r.rating, r.title, r.body, r."publishedAt"::text AS "publishedAt", r."helpfulCount",
-                 u.name AS "authorName", u.role AS "authorRole"
+                 u.name AS "authorName", NULL::text AS "authorRole"
           FROM "ToolReview" r
-          JOIN "User" u ON u.id = r."userId"
+          LEFT JOIN "WebUser" u ON u.id = r."userId"
           WHERE r."toolId" = ${tool.id} AND r.status = 'APPROVED'
           ORDER BY r."helpfulCount" DESC, r."publishedAt" DESC
         `,

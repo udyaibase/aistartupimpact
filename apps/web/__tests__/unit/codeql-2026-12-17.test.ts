@@ -61,7 +61,9 @@ describe('escaping and logs', () => {
       expect(src(f), f).toContain(one);
     }
     expect(src('apps/web/lib/cache.ts')).toContain("console.error('[cache] background rebuild failed %s: %s',");
-    expect(src('apps/web/lib/email/send.ts')).toContain("console.info('[email:test-inbox] to=%s type=%s\\n  subject: %s\\n  %s',");
+    const send = src('apps/web/lib/email/send.ts');
+    expect(send).toContain("'[email:test-inbox] to=%s type=%s\\n  subject: %s\\n  %s',");
+    expect(send).toContain("String(opts.subject)" + one);
   });
 
   it('the load test refuses production by the whole host name', () => {
