@@ -21,7 +21,8 @@ export async function getStartupsAction() {
         "foundedYear", "headquartersCity", stage, status, "totalFundingInr", "employeeCount",
         "isFeatured", "featuredUntil", "impactScore", "isApproved", "approvedAt",
         "isVerified", "claimStatus", "contentReviewed",
-        "ownerId", category, "businessType", founders, "foundersData", "socialLinks", "createdAt", "updatedAt"
+        "ownerId", category, "businessType", founders, "foundersData", "socialLinks", "aiRole",
+        (SELECT x.slug FROM "StartupSector" x WHERE x.id = "Startup"."sectorId" AND x.level = 1) AS "subSector", "createdAt", "updatedAt"
       FROM "Startup"
       WHERE "deletedAt" IS NULL
       ORDER BY "isApproved" ASC, "isVerified" DESC, "isFeatured" DESC, "createdAt" DESC

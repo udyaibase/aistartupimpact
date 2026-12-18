@@ -122,6 +122,8 @@ export const startupSubmissionSchema = z.object({
   headquartersCity: optionalText('City', 200),
   aiUseCase: optionalText('How your product uses AI', 600),
   category: optionalText('Category', 200),
+  subSector: optionalText('Sub-sector', 120),
+  aiRole: optionalText('AI role', 60),
   businessType: optionalText('Business type', 200),
   totalFundingInr: amount('Total funding').optional().nullable(),
   founders: shortList('founders', 50, 200),

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { changedListingFields, decideListingEdit, sameListingValue, websiteDomain, type ListingFields, type ListingType } from '@udyaibase/utils';
 import { Prisma, prisma } from './index';
+import { fileStartup } from './startup-sector';
 
 /**
  * Field-level review of listing edits, shared by the founder portal and the admin app:
@@ -25,16 +26,19 @@ export async function readListingFields(type: ListingType, id: string, db: Tx | 
       select: {
         name: true, tagline: true, description: true, websiteUrl: true, linkedinUrl: true, twitterUrl: true, foundedYear: true,
         headquartersCity: true, stage: true, employeeCount: true, founders: true, logoUrl: true, totalFundingInr: true,
-        category: true, businessType: true, status: true, socialLinks: true, foundersData: true,
+        category: true, businessType: true, status: true, socialLinks: true, foundersData: true, aiRole: true,
+        Sector: { select: { slug: true, level: true } },
       },
     });
     if (!s) return null;
+    const { Sector, ...fields } = s;
     const [faqs, rounds] = await Promise.all([
       db.$queryRaw<{ question: string; answer: string }[]>`SELECT question, answer FROM "StartupFAQ" WHERE "startupId" = ${id} ORDER BY "order" ASC`,
       db.$queryRaw<Record<string, unknown>[]>`SELECT "roundType", "amountUsd", "amountInr", "announcedAt"::text AS "announcedAt", "leadInvestors", "allInvestors" FROM "FundingRound" WHERE "startupId" = ${id} ORDER BY "announcedAt" DESC`,
     ]);
     return {
-      ...s,
+      ...fields,
+      subSector: Sector?.level === 1 ? Sector.slug : null,
       totalFundingInr: num(s.totalFundingInr),
       faqs: faqs.map((f, i) => ({ question: f.question, answer: f.answer, order: i })),
       fundingRounds: rounds.map(normalizeRound),
@@ -120,6 +124,9 @@ async function applyStartupFields(tx: Tx, id: string, f: ListingFields) {
     data.cityId = match[0]?.id ?? null;
   }
   await tx.startup.update({ where: { id }, data, select: { id: true } });
+  if (has(f, 'category') || has(f, 'subSector') || has(f, 'aiRole')) {
+    await fileStartup(tx, id, { subSector: has(f, 'subSector') ? (f.subSector as string | null) : undefined, aiRole: has(f, 'aiRole') ? (f.aiRole as string | null) : undefined });
+  }
 
   if (has(f, 'faqs')) {
     await tx.$executeRaw`DELETE FROM "StartupFAQ" WHERE "startupId" = ${id}`;

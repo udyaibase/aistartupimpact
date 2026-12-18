@@ -90,10 +90,11 @@ describe('the filter sidebar on the full startup list', () => {
   const sidebar = src('components/startups/StartupFilterSidebar.tsx');
 
   it('counts each filter with the other filters applied but not its own', () => {
-    expect(dir).toContain('baseWhere({ ...f, [key]: undefined }, null)');
+    // Counting the sectors also ignores the chosen sub-sector, which belongs to one sector only.
+    expect(dir).toContain("baseWhere({ ...f, [key]: undefined, ...(key === 'category' && { sub: undefined }) }, null)");
     // With a text search the matching startups are found once, and all eight counts read from that list.
     expect(dir).toContain('WITH matched AS MATERIALIZED (SELECT s.* FROM "Startup" s WHERE s."deletedAt" IS NULL AND s."isApproved" = true AND ${text.where})');
-    for (const key of ['category', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status']) {
+    for (const key of ['category', 'sub', 'role', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status']) {
       expect(dir).toContain(`without('${key}')`);
     }
   });

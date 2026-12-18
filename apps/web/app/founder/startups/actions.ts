@@ -30,6 +30,8 @@ import { contactEmailConfirmed, isPlausibleEmail, normalizeEmail } from '@/lib/s
 import { emailMatchesDomain } from '@/lib/jobs/trust';
 import { markStartupVerified } from '@/lib/startups/ownership';
 import { gateProofFor } from '@/lib/founder/access-gate';
+import { fileStartup, listSectors } from '@udyaibase/database/startup-sector';
+import type { SectorOption } from '@udyaibase/utils/startup-sectors';
 
 interface StartupSubmission {
   /** Private contact email (admin and platform emails only) and the proof the founder confirmed it. */
@@ -50,6 +52,9 @@ interface StartupSubmission {
   founders: string[];
   logoUrl?: string;
   category?: string;
+  /** Sub-sector link (slug) and AI role slug: see packages/database/startup-sector.ts. */
+  subSector?: string | null;
+  aiRole?: string | null;
   businessType?: string;
   status?: string;
   totalFundingInr?: number;
@@ -286,6 +291,7 @@ export async function submitStartupAction(data: StartupSubmission, timing?: { se
       if (id) {
         await tx.$executeRaw`UPDATE "Startup" SET "contactEmail" = ${contactEmail}, "contactEmailVerifiedAt" = NOW() WHERE id = ${id}`;
         await tx.$executeRaw`UPDATE "Startup" SET "aiUseCase" = ${String(data.aiUseCase).trim()}, "reviewStatus" = 'IN_REVIEW', "submittedForReviewAt" = NOW() WHERE id = ${id}`;
+        await fileStartup(tx, id, { subSector: data.subSector, aiRole: data.aiRole });
       }
       return { kind: 'created', id: id ?? null } as const;
     }, { maxWait: 10_000, timeout: 20_000 });
@@ -454,6 +460,8 @@ export async function updateStartupAction(id: string, data: StartupSubmission) {
       logoUrl: data.logoUrl ?? null,
       totalFundingInr: data.totalFundingInr ?? 0,
       category: data.category ?? null,
+      subSector: data.subSector ?? undefined,
+      aiRole: data.aiRole ?? undefined,
       businessType: data.businessType ?? null,
       status: data.status || 'ACTIVE',
       socialLinks: data.socialLinks ?? [],
@@ -517,6 +525,16 @@ export async function getStartupCategoriesAction() {
     return rows.map((r: any) => r.name);
   } catch (error) {
     console.error('getStartupCategoriesAction error:', error);
+    return [];
+  }
+}
+
+/** Sectors with their sub-sectors, for the second dropdown of the form. Empty when it cannot be read. */
+export async function getStartupSectorsAction(): Promise<SectorOption[]> {
+  try {
+    return await listSectors();
+  } catch (error) {
+    console.error('getStartupSectorsAction error:', error);
     return [];
   }
 }

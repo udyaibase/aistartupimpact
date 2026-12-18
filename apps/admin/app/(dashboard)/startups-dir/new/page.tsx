@@ -11,6 +11,7 @@ import FundingRoundsManager, { FundingRound, convertToSaveFormat } from '@/compo
 import FoundersDetailsManager, { FounderDetail } from '@/components/shared/FoundersDetailsManager';
 import SocialLinksManager, { SocialLink } from '@/components/shared/SocialLinksManager';
 import CityCombobox from '@/components/shared/CityCombobox';
+import SectorFields from '@/components/shared/SectorFields';
 import { getCanonicalCategoriesAction, getCanonicalTypesAction } from '../manage/actions';
 
 const stages = ['BOOTSTRAPPED', 'IDEA', 'PRE_SEED', 'SEED', 'PRE_SERIES_A', 'SERIES_A', 'PRE_SERIES_B', 'SERIES_B', 'PRE_SERIES_C', 'SERIES_C', 'PRE_SERIES_D', 'SERIES_D', 'SERIES_E', 'SERIES_F', 'SERIES_G', 'SERIES_I', 'SERIES_J', 'GROWTH', 'PUBLIC'];
@@ -75,6 +76,8 @@ export default function NewStartupPage() {
     employeeCount: null as number | null,
     isFeatured: false,
     category: '',
+    subSector: '',
+    aiRole: '',
     businessType: '',
   });
 
@@ -130,7 +133,7 @@ export default function NewStartupPage() {
     if (!formData.description) missingFields.push('Description');
     if (!formData.websiteUrl) missingFields.push('Website URL');
     if (!formData.logoUrl) missingFields.push('Logo');
-    if (!formData.category) missingFields.push('Category');
+    if (!formData.category) missingFields.push('Sector');
     if (!formData.businessType) missingFields.push('Business Type');
     if (!formData.foundedYear) missingFields.push('Founded Year');
     if (!formData.employeeCount) missingFields.push('Employee Count');
@@ -275,23 +278,7 @@ export default function NewStartupPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1.5 block font-jakarta">
-                Category *
-              </label>
-              <select
-                name="category"
-                value={formData.category}
-                onChange={handleChange}
-                required
-                className="input-field text-sm"
-              >
-                <option value="">Select category</option>
-                {startupCategories.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
+            <SectorFields categories={startupCategories} value={formData} onChange={(v) => setFormData(prev => ({ ...prev, ...v } as typeof prev))} required />
 
             <div>
               <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1.5 block font-jakarta">

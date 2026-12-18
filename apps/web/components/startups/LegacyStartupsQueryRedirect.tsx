@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-const FILTER_KEYS = ['q', 'stage', 'category', 'businessType', 'status', 'city', 'country', 'employeeRange', 'funding', 'sort'];
+const FILTER_KEYS = ['q', 'stage', 'category', 'sub', 'role', 'businessType', 'status', 'city', 'country', 'employeeRange', 'funding', 'sort'];
 
 /**
  * The list of startups used to live on /startups, with its filters in the address (/startups?city=Pune). It is now at

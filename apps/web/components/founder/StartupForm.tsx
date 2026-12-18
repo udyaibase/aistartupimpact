@@ -9,7 +9,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Upload, X, Loader2, ArrowLeft, ArrowRight, Check, BadgeCheck, ShieldCheck, Clock, Pencil, Megaphone, Flag, PenLine } from 'lucide-react';
 import { emailVerificationDomain } from '@/lib/startups/listing-domain';
-import { submitStartupAction, updateStartupAction, getStartupCategoriesAction, getStartupTypesAction, checkStartupDomainAction, lookUpStartupNameAction, type DomainCheck } from '@/app/founder/startups/actions';
+import { submitStartupAction, updateStartupAction, getStartupCategoriesAction, getStartupSectorsAction, getStartupTypesAction, checkStartupDomainAction, lookUpStartupNameAction, type DomainCheck } from '@/app/founder/startups/actions';
 import { canLookUpName, type NameMatch } from '@/lib/startups/name-lookup';
 import { FormProblemList, SectionLinks, useFormProblems } from '@/components/ui/FormProblems';
 import { STARTUP_DESCRIPTION_MAX, STARTUP_TAGLINE_MAX } from '@/lib/founder/listing-validation';
@@ -21,6 +21,7 @@ import FoundersDetailsManager, { FounderDetail } from '@/components/shared/Found
 import SocialLinksManager, { SocialLink } from '@/components/shared/SocialLinksManager';
 import CityCombobox from '@/components/shared/CityCombobox';
 import { STARTUP_CATEGORIES } from '@/lib/categories';
+import { AI_ROLES, aiRoleName, type SectorOption } from '@udyaibase/utils/startup-sectors';
 
 interface Startup {
   id: string;
@@ -163,6 +164,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   const [saved, setSaved] = useState<{ published: string[]; pending: string[] } | null>(null);
   const [logoPreview, setLogoPreview] = useState(startup.logoUrl || '');
   const [startupCategories, setStartupCategories] = useState<string[]>([]);
+  const [sectors, setSectors] = useState<SectorOption[]>([]);
   const [businessTypesOptions, setBusinessTypesOptions] = useState<string[]>([]);
 
   // The lists are managed by admins. If one comes back empty (not set up yet, or a database hiccup), fall back to the
@@ -171,7 +173,9 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     Promise.all([
       getStartupCategoriesAction().catch(() => []),
       getStartupTypesAction().catch(() => []),
-    ]).then(([cats, types]) => {
+      getStartupSectorsAction().catch(() => []),
+    ]).then(([cats, types, secs]) => {
+      setSectors(secs);
       setStartupCategories((cats as string[]).length ? (cats as string[]) : STARTUP_CATEGORIES.map((c) => c.value));
       setBusinessTypesOptions((types as string[]).length ? (types as string[]) : DEFAULT_BUSINESS_MODELS);
     });
@@ -231,6 +235,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     employeeCount: startup.employeeCount?.toString() || '',
     logoUrl: startup.logoUrl || '',
     category: startup.category || '',
+    subSector: startup.subSector || '',
+    aiRole: startup.aiRole || '',
     businessType: startup.businessType || '',
     totalFundingInr: startup.totalFundingInr ? (Number(startup.totalFundingInr) / 100).toString() : '',
     fundingCurrency: 'INR',
@@ -349,8 +355,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     if (!isNew || !draftLoaded || phase !== 'form' || !draftKey) return;
     // Browser storage is readable by anyone using this computer, so the draft holds public company details only:
     // never people's details or team size. Team size is kept in memory alone and is typed again after a refresh.
-    const { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType } = formData;
-    const companyDetails = { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, businessType };
+    const { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, subSector, aiRole, businessType } = formData;
+    const companyDetails = { name, tagline, description, aiUseCase, websiteUrl, linkedinUrl, twitterUrl, foundedYear, headquartersCity, stage, status, logoUrl, category, subSector, aiRole, businessType };
     localStorage.setItem(draftKey, JSON.stringify({ formData: companyDetails, faqs, fundingRounds, socialLinks, step }));
   }, [isNew, formData, faqs, fundingRounds, socialLinks, draftLoaded, step, phase, draftKey]);
 
@@ -368,6 +374,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     setFormData(prev => ({
       ...prev,
       [name]: value,
+      // A sub-sector belongs to one sector: choosing another sector starts the second choice again.
+      ...(name === 'category' && value !== prev.category && { subSector: '' }),
     }));
   };
 
@@ -440,6 +448,9 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       founders: foundersArray,
       logoUrl: formData.logoUrl || undefined,
       category: formData.category || undefined,
+      // An empty string clears it (the sector changed); nothing is sent when the list could not be read.
+      subSector: sectors.length ? formData.subSector : formData.subSector || undefined,
+      aiRole: formData.aiRole || undefined,
       businessType: formData.businessType || undefined,
       // Total comes from the funding rounds (same as admin). With no rounds, keep whatever total is already on file.
       totalFundingInr: fundingRounds.length > 0
@@ -462,6 +473,8 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
   const siteDomain = emailVerificationDomain(withHttps(formData.websiteUrl));
   const autoVerify = isNew && !!siteDomain && (siteDomain === provenDomain || (contactConfirmed && contactEmail.trim().toLowerCase().endsWith(`@${siteDomain}`)));
 
+  const subSectors = sectors.find((s) => s.name === formData.category)?.subs ?? [];
+
   /** Everything that still blocks a step, in the order the founder sees the fields. */
   const problemsFor = (n: number, domain: DomainState = domainState): string[] => {
     const found: string[] = [];
@@ -476,7 +489,9 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       if (aiProblem) found.push(aiProblem);
     }
     if (n === 2) {
-      if (!formData.category) found.push('Choose a category.');
+      if (!formData.category) found.push('Choose a sector.');
+      if (subSectors.length && !formData.subSector) found.push('Choose a sub-sector.');
+      if (!formData.aiRole) found.push('Choose what you build.');
       if (!formData.businessType) found.push('Choose a business model.');
       if (!formData.stage) found.push('Choose a funding stage.');
       const y = Number(formData.foundedYear);
@@ -813,7 +828,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
       {/* Category/Sector */}
       <div>
         <label htmlFor="category" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Category / Sector <span className="text-red-500">*</span>
+          Sector <span className="text-red-500">*</span>
         </label>
         <select
           id="category"
@@ -823,7 +838,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           required
           className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300"
         >
-          <option value="">Select a category</option>
+          <option value="">Select a sector</option>
           {withCurrent(startupCategories, formData.category).map(category => (
             <option key={category} value={category}>
               {category}
@@ -831,7 +846,33 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
           ))}
         </select>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Your main sector.
+          The market you mainly sell to.
+        </p>
+      </div>
+      {subSectors.length > 0 && (
+        <div>
+          <label htmlFor="subSector" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Sub-sector {isNew && <span className="text-red-500">*</span>}
+          </label>
+          <select id="subSector" name="subSector" value={formData.subSector} onChange={handleChange} required={isNew}
+            className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300">
+            <option value="">Select a sub-sector</option>
+            {subSectors.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+          </select>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Pick the closest one.</p>
+        </div>
+      )}
+      <div>
+        <label htmlFor="aiRole" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          What do you build? {isNew && <span className="text-red-500">*</span>}
+        </label>
+        <select id="aiRole" name="aiRole" value={formData.aiRole} onChange={handleChange} required={isNew}
+          className="w-full min-h-[44px] px-3.5 py-2 border border-gray-300 dark:border-gray-700 rounded-[10px] bg-white dark:bg-gray-950 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/15 dark:focus:ring-white/20 focus:border-gray-900 dark:focus:border-gray-300">
+          <option value="">Select one</option>
+          {AI_ROLES.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}
+        </select>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          {AI_ROLES.find((r) => r.slug === formData.aiRole)?.about ?? 'People can filter the list by this.'}
         </p>
       </div>
     </>
@@ -1206,7 +1247,7 @@ export default function StartupForm({ startup: existing, existingFaqs = [], exis
     { step: 1, label: 'Website', value: formData.websiteUrl },
     { step: 1, label: 'Tagline', value: formData.tagline },
     { step: 1, label: 'Description', value: <span className="line-clamp-3 whitespace-pre-line">{formData.description}</span> },
-    { step: 2, label: 'Category', value: [formData.category, formData.businessType].filter(Boolean).join(' · ') },
+    { step: 2, label: 'Sector', value: [[formData.category, subSectors.find((s) => s.slug === formData.subSector)?.name].filter(Boolean).join(' › '), aiRoleName(formData.aiRole), formData.businessType].filter(Boolean).join(' · ') },
     { step: 1, label: 'Logo', value: formData.logoUrl ? 'Added' : <span className="font-semibold text-red-700 dark:text-red-400">Not added</span> },
     { step: 2, label: 'Stage', value: `${formData.stage ? stageLabel(formData.stage) : '—'} · ${STATUS_LABELS[formData.status] ?? formData.status} · founded ${formData.foundedYear || '—'}` },
     { step: 2, label: 'Team size', value: formData.employeeCount },

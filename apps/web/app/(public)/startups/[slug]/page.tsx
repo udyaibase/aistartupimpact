@@ -15,6 +15,7 @@ import { appendUtmParams } from '@/lib/utm';
 // import EmbedBadge from '@/components/EmbedBadge'; // Temporarily hidden - can be shown in future
 import ClaimStartupCard from '@/components/ClaimStartupCard';
 import { detectCategory } from '@/lib/categories';
+import { aiRoleName } from '@udyaibase/utils/startup-sectors';
 import WriteStartupReviewClient from '@/components/WriteStartupReviewClient';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import FoundersSection from '@/components/FoundersSection';
@@ -71,7 +72,9 @@ const getStartup = cache(async (slug: string) => {
                "logoUrl", "websiteUrl", "linkedinUrl", "twitterUrl", "socialLinks", stage, status,
                "headquartersCity", "foundedYear", "employeeCount",
                "isFeatured", "impactScore", founders, "foundersData",
-               "isVerified", "verifiedAt", "claimedBy", category, "businessType",
+               "isVerified", "verifiedAt", "claimedBy", category, "businessType", "aiRole", "sectorId",
+               (SELECT name FROM "StartupSector" x WHERE x.id = "sectorId" AND x.level = 1) AS "subSector",
+               (SELECT slug FROM "StartupSector" x WHERE x.id = "sectorId" AND x.level = 1) AS "subSectorSlug",
                to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "createdAt",
                to_char("updatedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "updatedAt"
         FROM "Startup"
@@ -147,6 +150,12 @@ const getStartup = cache(async (slug: string) => {
       `,
       // Single UNION ALL query for similar startups instead of 4 sequential queries
       sql`
+        (SELECT name, slug, tagline, "logoUrl", stage, "headquartersCity", category, "businessType", 0 AS priority
+         FROM "Startup"
+         WHERE "deletedAt" IS NULL AND "isApproved" = true AND slug != ${slug}
+           AND "sectorId" = ${s.subSector ? s.sectorId : null} -- the same sub-sector: the closest match there is
+         ORDER BY "impactScore" DESC NULLS LAST LIMIT 4)
+        UNION ALL
         (SELECT name, slug, tagline, "logoUrl", stage, "headquartersCity", category, "businessType", 1 AS priority
          FROM "Startup"
          WHERE "deletedAt" IS NULL AND "isApproved" = true AND slug != ${slug}
@@ -215,7 +224,7 @@ const getStartup = cache(async (slug: string) => {
     const seenSlugs = new Set<string>();
     const similar: any[] = [];
     const priorityReasons: Record<number, string> = {
-      1: category, 2: category,
+      0: s.subSector || category, 1: category, 2: category,
       3: city ? `In ${city}` : '', 4: '',
     };
     for (const r of (similarCandidates as any[])) {
@@ -573,9 +582,24 @@ export default async function StartupDetailPage(props: { params: Promise<{ slug:
           {/* Left Side: Tags */}
           <div className="flex flex-wrap items-center gap-2 md:col-start-1 md:row-start-1">
             {industryTag && (
-              <span className="flex items-center gap-1 text-[11px] font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-2 py-0.5 rounded-full">
-                <Tag className="w-3 h-3" />{industryTag}
+              <span className="flex flex-wrap items-center gap-1 text-[11px] font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-2 py-0.5 rounded-full">
+                <Tag className="w-3 h-3" aria-hidden />
+                {startup.category
+                  ? <Link href={`/startups/all?category=${encodeURIComponent(startup.category)}`} className="hover:underline">{industryTag}</Link>
+                  : industryTag}
+                {startup.subSector && (
+                  <>
+                    <span aria-hidden>›</span>
+                    <Link href={`/startups/all?category=${encodeURIComponent(startup.category)}&sub=${startup.subSectorSlug}`} className="hover:underline">{startup.subSector}</Link>
+                  </>
+                )}
               </span>
+            )}
+            {/* What it builds, in plain grey: the sector keeps the only colour among the category tags. */}
+            {aiRoleName(startup.aiRole) && (
+              <Link href={`/startups/all?role=${startup.aiRole}`} className="text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full hover:underline">
+                {aiRoleName(startup.aiRole)}
+              </Link>
             )}
             {startup.businessType && (
               <span className="flex items-center gap-1 text-[11px] font-semibold bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 px-2 py-0.5 rounded-full">

@@ -14,6 +14,7 @@ vi.mock('@udyaibase/database', () => ({
   readListingFields: vi.fn(),
   saveListingEdit: vi.fn(),
 }));
+vi.mock('@udyaibase/database/startup-sector', () => ({ fileStartup: vi.fn(async () => {}), listSectors: vi.fn(async () => []) }));
 vi.mock('@/lib/founder-auth', () => ({ requireFounderAuth: async () => ({ userId: 'f1', name: 'Priya' }) }));
 vi.mock('@/lib/founder/limits', () => ({ founderAtStartupLimit: async () => false, STARTUP_LIMIT_MESSAGE: 'limit' }));
 vi.mock('@/lib/founder-email', () => ({ sendAdminReviewAlert: vi.fn(), sendSubmissionReceivedEmail: vi.fn(async () => {}) }));

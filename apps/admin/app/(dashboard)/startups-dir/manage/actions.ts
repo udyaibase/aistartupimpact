@@ -6,6 +6,8 @@ import { requireActionAuth } from '@/lib/api-auth';
 import { refreshPublic } from '@/lib/refresh-public';
 import { publicError } from '@/lib/public-error';
 import { logAuditEvent } from '@/lib/audit-log';
+import { slugOf } from '@/lib/tool-category-growth';
+import { listSectors } from '@udyaibase/database/startup-sector';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -54,6 +56,8 @@ export async function addBusinessCategoryAction(name: string) {
       INSERT INTO "StartupBusinessCategory" (id, name, "sortOrder", "isActive", "createdAt")
       VALUES (gen_random_uuid(), ${name.trim()}, ${(maxOrder[0] as any).next}, true, NOW())
     `;
+    // The same name in the sector table, so startups can be filed under it. Skipped when its link is taken.
+    await sql`INSERT INTO "StartupSector" (name, slug, level, "sortOrder") VALUES (${name.trim()}, ${slugOf(name)}, 0, ${Number((maxOrder[0] as any).next)}) ON CONFLICT (slug) DO NOTHING`;
 
     revalidatePath('/startups-dir/manage');
     await logAuditEvent({ action: 'CREATE', resourceType: 'STARTUP', resourceName: 'addBusinessCategoryAction' });
@@ -74,6 +78,9 @@ export async function updateBusinessCategoryAction(oldName: string, newName: str
     await sql`
       UPDATE "StartupBusinessCategory" SET name = ${newName.trim()} WHERE name = ${oldName}
     `;
+
+    // The sector keeps its link and takes the new name: "category" and the sector must never disagree.
+    await sql`UPDATE "StartupSector" SET name = ${newName.trim()} WHERE level = 0 AND name = ${oldName}`;
 
     // Also update all startups using this category
     await sql`
@@ -102,6 +109,8 @@ export async function deleteBusinessCategoryAction(name: string) {
     }
 
     await sql`DELETE FROM "StartupBusinessCategory" WHERE name = ${name}`;
+    // Its sector is switched off, not deleted: hidden startups may still point at it or at its sub-sectors.
+    await sql`UPDATE "StartupSector" SET "isActive" = false WHERE level = 0 AND name = ${name}`;
 
     revalidatePath('/startups-dir/manage');
     await logAuditEvent({ action: 'DELETE', resourceType: 'STARTUP', resourceName: 'deleteBusinessCategoryAction' });
@@ -117,6 +126,7 @@ export async function toggleBusinessCategoryAction(name: string, isActive: boole
   if (error) return { success: false, error };
   try {
     await sql`UPDATE "StartupBusinessCategory" SET "isActive" = ${isActive} WHERE name = ${name}`;
+    await sql`UPDATE "StartupSector" SET "isActive" = ${isActive} WHERE level = 0 AND name = ${name}`;
     revalidatePath('/startups-dir/manage');
     await logAuditEvent({ action: 'UPDATE', resourceType: 'STARTUP', resourceName: 'toggleBusinessCategoryAction' });
     await refreshPublic(['startups', 'funding', 'india-ai', 'home']); return { success: true };
@@ -246,6 +256,18 @@ export async function getCanonicalCategoriesAction() {
     return rows;
   } catch (error) {
     console.error('getCanonicalCategoriesAction error:', error);
+    return [];
+  }
+}
+
+/** Sectors with their sub-sectors, for the startup forms. */
+export async function getSectorTreeAction() {
+  const { error } = await requireActionAuth();
+  if (error) return { success: false, error };
+  try {
+    return await listSectors();
+  } catch (error) {
+    console.error('getSectorTreeAction error:', error);
     return [];
   }
 }

@@ -39,8 +39,8 @@ export interface Topic {
 export const TOPICS: Topic[] = [
   // AI and technology
   { id: 'genai', label: 'Generative AI and LLMs', group: 'AI and technology', startup: ['ai infrastructure', 'enterprise software'], tools: ['Writing', 'Video', 'Voice', 'Design'], jobs: ['LLM_ENGINEER', 'PROMPT_ENGINEER', 'NLP_ENGINEER', 'AI_ENGINEER'], news: ['genai', 'generative', 'llm', 'gpt', 'gemini', 'claude', 'language model', 'chatbot'] },
-  { id: 'agents', label: 'AI agents and automation', group: 'AI and technology', startup: ['enterprise software', 'saas'], tools: ['Productivity', 'Customer Support'], jobs: ['AI_ENGINEER', 'LLM_ENGINEER', 'AI_SOLUTIONS_ARCHITECT'], news: ['agent', 'agentic', 'automation', 'copilot', 'workflow'] },
-  { id: 'devtools', label: 'Developer tools', group: 'AI and technology', startup: ['developer tools', 'devops'], tools: ['Coding'], jobs: ['SOFTWARE_ENGINEER', 'BACKEND_ENGINEER', 'FULL_STACK_ENGINEER', 'DEVOPS_ENGINEER'], news: ['developer', 'coding', 'code', 'open source', 'github'] },
+  { id: 'agents', label: 'AI agents and automation', group: 'AI and technology', startup: ['enterprise software', 'saas', 'customer support'], tools: ['Productivity', 'Customer Support'], jobs: ['AI_ENGINEER', 'LLM_ENGINEER', 'AI_SOLUTIONS_ARCHITECT'], news: ['agent', 'agentic', 'automation', 'copilot', 'workflow'] },
+  { id: 'devtools', label: 'Developer tools', group: 'AI and technology', startup: ['developer tools', 'devops', 'developer & data'], tools: ['Coding'], jobs: ['SOFTWARE_ENGINEER', 'BACKEND_ENGINEER', 'FULL_STACK_ENGINEER', 'DEVOPS_ENGINEER'], news: ['developer', 'coding', 'code', 'open source', 'github'] },
   { id: 'infra', label: 'AI infrastructure and compute', group: 'AI and technology', startup: ['ai infrastructure', 'mlops', 'telecom'], tools: ['Coding', 'Data'], jobs: ['AI_INFRASTRUCTURE', 'ML_ENGINEER', 'DEVOPS_ENGINEER'], news: ['gpu', 'compute', 'data centre', 'data center', 'semiconductor', 'chip', 'cloud', 'mlops'] },
   { id: 'data', label: 'Data and analytics', group: 'AI and technology', startup: ['data', 'analytics'], tools: ['Data'], jobs: ['DATA_SCIENTIST', 'DATA_ENGINEER', 'DATA_ANALYST', 'BUSINESS_ANALYST'], news: ['data', 'analytics', 'dashboard'] },
   { id: 'vision', label: 'Computer vision', group: 'AI and technology', startup: ['deeptech', 'robotics', 'manufacturing'], tools: ['Design', 'Video'], jobs: ['COMPUTER_VISION', 'ML_ENGINEER'], news: ['computer vision', 'image', 'camera', 'drone', 'satellite imagery'] },
@@ -51,7 +51,7 @@ export const TOPICS: Topic[] = [
   { id: 'voice', label: 'Voice and Indian languages', group: 'AI and technology', startup: ['consumer apps', 'media'], tools: ['Voice', 'Writing'], jobs: ['NLP_ENGINEER'], news: ['voice', 'speech', 'indic', 'indian language', 'bhashini', 'translation', 'multilingual'] },
 
   // Industries
-  { id: 'fintech', label: 'FinTech', group: 'Industries', startup: ['fintech', 'finance'], tools: ['Data'], jobs: ['FINANCE'], news: ['fintech', 'payment', 'upi', 'bank', 'lending', 'credit'] },
+  { id: 'fintech', label: 'FinTech', group: 'Industries', startup: ['fintech', 'finance', 'financial services'], tools: ['Data'], jobs: ['FINANCE'], news: ['fintech', 'payment', 'upi', 'bank', 'lending', 'credit'] },
   { id: 'insurtech', label: 'InsurTech', group: 'Industries', startup: ['insurtech', 'insurance'], tools: [], jobs: [], news: ['insurance', 'insurtech'] },
   { id: 'health', label: 'HealthTech', group: 'Industries', startup: ['health', 'medtech', 'biotech'], tools: [], jobs: [], news: ['health', 'medical', 'hospital', 'diagnos', 'patient'] },
   { id: 'pharma', label: 'Pharma and life sciences', group: 'Industries', startup: ['pharma', 'life sciences', 'biotech'], tools: [], jobs: [], news: ['pharma', 'drug', 'biotech', 'genom'] },

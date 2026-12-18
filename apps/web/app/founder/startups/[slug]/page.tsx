@@ -36,7 +36,8 @@ export default async function EditStartupPage(props: PageProps) {
         stage, "totalFundingInr", "foundedYear",
         "linkedinUrl", "twitterUrl", "claimStatus", "isApproved", "isVerified",
         "reviewStatus", "reviewNote", "aiUseCase", "autoApproveAt", "autoApproveHeld",
-        "headquartersCity", "employeeCount", founders, "foundersData", "socialLinks", status::text AS status, "ownerId", category, "businessType", "contactEmail",
+        "headquartersCity", "employeeCount", founders, "foundersData", "socialLinks", status::text AS status, "ownerId", category, "businessType", "contactEmail", "aiRole",
+        (SELECT x.slug FROM "StartupSector" x WHERE x.id = "Startup"."sectorId" AND x.level = 1) AS "subSector",
         "slugChangedAt"::text AS "slugChangedAt"
       FROM "Startup"
       WHERE slug = ${params.slug} AND "deletedAt" IS NULL
@@ -108,6 +109,8 @@ export default async function EditStartupPage(props: PageProps) {
     socialLinks: startup.socialLinks || [],
     status: startup.status || 'ACTIVE',
     category: startup.category || '',
+    subSector: startup.subSector || '',
+    aiRole: startup.aiRole || '',
     businessType: startup.businessType || '',
     // The answer given when the startup was added; without it the edit form showed this field empty.
     aiUseCase: startup.aiUseCase || '',
