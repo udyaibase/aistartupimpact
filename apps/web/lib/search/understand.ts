@@ -130,6 +130,22 @@ const STARTUP_CATEGORY_ALIASES: Record<string, { prefixes: string[]; label: stri
   telecom: { prefixes: ['Telecom'], label: 'Telecom' }, web3: { prefixes: ['Blockchain'], label: 'Web3' }, blockchain: { prefixes: ['Blockchain'], label: 'Web3' },
 };
 
+/**
+ * The standard sectors (packages/database/startup-sectors.json) each old category value now belongs to. A search
+ * word matches the category column by its first letters, so every word is given the new sector name as well as the
+ * old one: search keeps working before, during and after the startups are filed under the new structure.
+ */
+const NEW_SECTOR_FOR: Record<string, string[]> = {
+  FinTech: ['Financial Services'], Insurance: ['Financial Services'], Blockchain: ['Financial Services'],
+  HealthTech: ['Healthcare'], Pharma: ['Healthcare'], EdTech: ['Education'], HRTech: ['HR & Workforce'], LegalTech: ['Legal'],
+  AgriTech: ['Agriculture'], Cybersecurity: ['Security'], MarTech: ['Marketing & Sales'], 'E-Commerce': ['Retail'],
+  CleanTech: ['Energy & Climate'], Climate: ['Energy & Climate'], PropTech: ['Real Estate'], SpaceTech: ['Aerospace'],
+  DeepTech: ['Robotics & Hardware'], Defense: ['Government'], TravelTech: ['Travel'],
+};
+for (const alias of Object.values(STARTUP_CATEGORY_ALIASES)) {
+  alias.prefixes = [...new Set([...alias.prefixes, ...alias.prefixes.flatMap((p) => NEW_SECTOR_FOR[p] ?? [])])];
+}
+
 const TOOL_PRICING: Record<string, { values: string[]; label: string }> = {
   'open source': { values: ['OPEN_SOURCE'], label: 'Open source' }, opensource: { values: ['OPEN_SOURCE'], label: 'Open source' },
   'free trial': { values: [], label: 'Free trial' },

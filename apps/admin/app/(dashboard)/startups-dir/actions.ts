@@ -21,7 +21,7 @@ export async function getStartupsAction() {
         "foundedYear", "headquartersCity", stage, status, "totalFundingInr", "employeeCount",
         "isFeatured", "featuredUntil", "impactScore", "isApproved", "approvedAt",
         "isVerified", "claimStatus", "contentReviewed",
-        "ownerId", category, "businessType", founders, "foundersData", "createdAt", "updatedAt"
+        "ownerId", category, "businessType", founders, "foundersData", "socialLinks", "createdAt", "updatedAt"
       FROM "Startup"
       WHERE "deletedAt" IS NULL
       ORDER BY "isApproved" ASC, "isVerified" DESC, "isFeatured" DESC, "createdAt" DESC

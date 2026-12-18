@@ -1,0 +1,1257 @@
+{
+ "about": "The standard startup structure, approved 18 December 2026: sectors with their sub-sectors, and the AI roles. Read by startup-sectors.mjs. \"oldToMain\" says in which sector a startup starts from its old free-text category; every startup is then read and filed properly.",
+ "sectors": [
+  {
+   "name": "Healthcare & Life Sciences",
+   "slug": "healthcare-life-sciences",
+   "about": "Care, medicine and biology",
+   "subs": [
+    {
+     "name": "Diagnostics & Medical Imaging",
+     "slug": "diagnostics-medical-imaging"
+    },
+    {
+     "name": "Clinical Documentation",
+     "slug": "clinical-documentation"
+    },
+    {
+     "name": "Hospital & Clinic Operations",
+     "slug": "hospital-clinic-operations"
+    },
+    {
+     "name": "Telehealth & Virtual Care",
+     "slug": "telehealth-virtual-care"
+    },
+    {
+     "name": "Patient Engagement",
+     "slug": "patient-engagement"
+    },
+    {
+     "name": "Drug Discovery",
+     "slug": "drug-discovery"
+    },
+    {
+     "name": "Clinical Trials",
+     "slug": "clinical-trials"
+    },
+    {
+     "name": "Genomics & Precision Medicine",
+     "slug": "genomics-precision-medicine"
+    },
+    {
+     "name": "Medical Devices",
+     "slug": "medical-devices"
+    },
+    {
+     "name": "Mental Health",
+     "slug": "mental-health"
+    },
+    {
+     "name": "Fitness & Wellness",
+     "slug": "fitness-wellness"
+    },
+    {
+     "name": "Elder Care",
+     "slug": "elder-care"
+    },
+    {
+     "name": "Health Insurance & Claims",
+     "slug": "health-insurance-claims"
+    },
+    {
+     "name": "Veterinary & Animal Health",
+     "slug": "veterinary-animal-health"
+    }
+   ]
+  },
+  {
+   "name": "Financial Services",
+   "slug": "financial-services",
+   "about": "Money, banking, insurance and markets",
+   "subs": [
+    {
+     "name": "Payments",
+     "slug": "payments"
+    },
+    {
+     "name": "Lending & Credit",
+     "slug": "lending-credit"
+    },
+    {
+     "name": "Banking Infrastructure",
+     "slug": "banking-infrastructure"
+    },
+    {
+     "name": "Wealth & Investing",
+     "slug": "wealth-investing"
+    },
+    {
+     "name": "Trading & Capital Markets",
+     "slug": "trading-capital-markets"
+    },
+    {
+     "name": "Insurance",
+     "slug": "insurance"
+    },
+    {
+     "name": "Accounting & Tax",
+     "slug": "accounting-tax"
+    },
+    {
+     "name": "Fraud & Financial Crime",
+     "slug": "fraud-financial-crime"
+    },
+    {
+     "name": "Credit Scoring & Underwriting",
+     "slug": "credit-scoring-underwriting"
+    },
+    {
+     "name": "Collections & Recovery",
+     "slug": "collections-recovery"
+    },
+    {
+     "name": "Personal Finance",
+     "slug": "personal-finance"
+    },
+    {
+     "name": "Crypto & Digital Assets",
+     "slug": "crypto-digital-assets"
+    }
+   ]
+  },
+  {
+   "name": "Education",
+   "slug": "education",
+   "about": "Teaching, learning and skills",
+   "subs": [
+    {
+     "name": "School Education (K-12)",
+     "slug": "school-education-k-12"
+    },
+    {
+     "name": "Higher Education",
+     "slug": "higher-education"
+    },
+    {
+     "name": "Test Preparation",
+     "slug": "test-preparation"
+    },
+    {
+     "name": "Skilling & Upskilling",
+     "slug": "skilling-upskilling"
+    },
+    {
+     "name": "Language Learning",
+     "slug": "language-learning"
+    },
+    {
+     "name": "Corporate Training",
+     "slug": "corporate-training"
+    },
+    {
+     "name": "Tutoring & Homework Help",
+     "slug": "tutoring-homework-help"
+    },
+    {
+     "name": "Assessment & Proctoring",
+     "slug": "assessment-proctoring"
+    },
+    {
+     "name": "Education Administration",
+     "slug": "education-administration"
+    },
+    {
+     "name": "Early Childhood Learning",
+     "slug": "early-childhood-learning"
+    }
+   ]
+  },
+  {
+   "name": "Retail & E-commerce",
+   "slug": "retail-e-commerce",
+   "about": "Selling goods to consumers and businesses",
+   "subs": [
+    {
+     "name": "Online Storefronts",
+     "slug": "online-storefronts"
+    },
+    {
+     "name": "Product Discovery & Search",
+     "slug": "product-discovery-search"
+    },
+    {
+     "name": "Personalization & Recommendations",
+     "slug": "personalization-recommendations"
+    },
+    {
+     "name": "Pricing & Merchandising",
+     "slug": "pricing-merchandising"
+    },
+    {
+     "name": "Conversational Commerce",
+     "slug": "conversational-commerce"
+    },
+    {
+     "name": "Catalog & Product Content",
+     "slug": "catalog-product-content"
+    },
+    {
+     "name": "Store Operations",
+     "slug": "store-operations"
+    },
+    {
+     "name": "Returns & Reverse Logistics",
+     "slug": "returns-reverse-logistics"
+    },
+    {
+     "name": "B2B Commerce",
+     "slug": "b2b-commerce"
+    },
+    {
+     "name": "Fashion & Beauty Retail",
+     "slug": "fashion-beauty-retail"
+    },
+    {
+     "name": "Grocery & Quick Commerce",
+     "slug": "grocery-quick-commerce"
+    }
+   ]
+  },
+  {
+   "name": "Agriculture & Food",
+   "slug": "agriculture-food",
+   "about": "Farming, food production and food service",
+   "subs": [
+    {
+     "name": "Crop Advisory",
+     "slug": "crop-advisory"
+    },
+    {
+     "name": "Precision Farming",
+     "slug": "precision-farming"
+    },
+    {
+     "name": "Farm Finance & Insurance",
+     "slug": "farm-finance-insurance"
+    },
+    {
+     "name": "Agri Supply Chain & Marketplaces",
+     "slug": "agri-supply-chain-marketplaces"
+    },
+    {
+     "name": "Livestock & Dairy",
+     "slug": "livestock-dairy"
+    },
+    {
+     "name": "Aquaculture & Fisheries",
+     "slug": "aquaculture-fisheries"
+    },
+    {
+     "name": "Food Processing",
+     "slug": "food-processing"
+    },
+    {
+     "name": "Restaurants & Food Service",
+     "slug": "restaurants-food-service"
+    },
+    {
+     "name": "Alternative Proteins",
+     "slug": "alternative-proteins"
+    }
+   ]
+  },
+  {
+   "name": "Manufacturing & Industrial",
+   "slug": "manufacturing-industrial",
+   "about": "Factories, plants and industrial assets",
+   "subs": [
+    {
+     "name": "Quality Inspection",
+     "slug": "quality-inspection"
+    },
+    {
+     "name": "Predictive Maintenance",
+     "slug": "predictive-maintenance"
+    },
+    {
+     "name": "Production Planning",
+     "slug": "production-planning"
+    },
+    {
+     "name": "Industrial Automation",
+     "slug": "industrial-automation"
+    },
+    {
+     "name": "Process Industries",
+     "slug": "process-industries"
+    },
+    {
+     "name": "Product Design & Engineering",
+     "slug": "product-design-engineering"
+    },
+    {
+     "name": "Supplier & Procurement Intelligence",
+     "slug": "supplier-procurement-intelligence"
+    },
+    {
+     "name": "Worker Safety",
+     "slug": "worker-safety"
+    },
+    {
+     "name": "Mining & Metals",
+     "slug": "mining-metals"
+    },
+    {
+     "name": "Textiles & Apparel Manufacturing",
+     "slug": "textiles-apparel-manufacturing"
+    }
+   ]
+  },
+  {
+   "name": "Logistics & Supply Chain",
+   "slug": "logistics-supply-chain",
+   "about": "Moving and storing goods",
+   "subs": [
+    {
+     "name": "Freight & Trucking",
+     "slug": "freight-trucking"
+    },
+    {
+     "name": "Last-Mile Delivery",
+     "slug": "last-mile-delivery"
+    },
+    {
+     "name": "Warehousing",
+     "slug": "warehousing"
+    },
+    {
+     "name": "Supply Chain Planning",
+     "slug": "supply-chain-planning"
+    },
+    {
+     "name": "Fleet Management",
+     "slug": "fleet-management"
+    },
+    {
+     "name": "Ports & Shipping",
+     "slug": "ports-shipping"
+    },
+    {
+     "name": "Trade & Customs",
+     "slug": "trade-customs"
+    },
+    {
+     "name": "Cold Chain",
+     "slug": "cold-chain"
+    }
+   ]
+  },
+  {
+   "name": "Mobility & Automotive",
+   "slug": "mobility-automotive",
+   "about": "Vehicles and how people move",
+   "subs": [
+    {
+     "name": "Autonomous Driving",
+     "slug": "autonomous-driving"
+    },
+    {
+     "name": "Driver Assistance & Safety",
+     "slug": "driver-assistance-safety"
+    },
+    {
+     "name": "Electric Vehicles",
+     "slug": "electric-vehicles"
+    },
+    {
+     "name": "Connected Vehicles & Telematics",
+     "slug": "connected-vehicles-telematics"
+    },
+    {
+     "name": "Ride Hailing & Shared Mobility",
+     "slug": "ride-hailing-shared-mobility"
+    },
+    {
+     "name": "Automotive Retail & Service",
+     "slug": "automotive-retail-service"
+    },
+    {
+     "name": "Public Transport",
+     "slug": "public-transport"
+    },
+    {
+     "name": "Traffic & Road Infrastructure",
+     "slug": "traffic-road-infrastructure"
+    },
+    {
+     "name": "Aviation",
+     "slug": "aviation"
+    },
+    {
+     "name": "Railways",
+     "slug": "railways"
+    }
+   ]
+  },
+  {
+   "name": "Energy & Climate",
+   "slug": "energy-climate",
+   "about": "Power, resources and the environment",
+   "subs": [
+    {
+     "name": "Renewable Energy",
+     "slug": "renewable-energy"
+    },
+    {
+     "name": "Grid & Utilities",
+     "slug": "grid-utilities"
+    },
+    {
+     "name": "Energy Storage & Batteries",
+     "slug": "energy-storage-batteries"
+    },
+    {
+     "name": "Oil & Gas",
+     "slug": "oil-gas"
+    },
+    {
+     "name": "Carbon Accounting & Markets",
+     "slug": "carbon-accounting-markets"
+    },
+    {
+     "name": "Climate Risk",
+     "slug": "climate-risk"
+    },
+    {
+     "name": "Weather Forecasting",
+     "slug": "weather-forecasting"
+    },
+    {
+     "name": "Water Management",
+     "slug": "water-management"
+    },
+    {
+     "name": "Waste & Recycling",
+     "slug": "waste-recycling"
+    },
+    {
+     "name": "Sustainable Materials",
+     "slug": "sustainable-materials"
+    }
+   ]
+  },
+  {
+   "name": "Real Estate & Construction",
+   "slug": "real-estate-construction",
+   "about": "Buildings, land and infrastructure",
+   "subs": [
+    {
+     "name": "Property Search & Brokerage",
+     "slug": "property-search-brokerage"
+    },
+    {
+     "name": "Property Valuation",
+     "slug": "property-valuation"
+    },
+    {
+     "name": "Property Management",
+     "slug": "property-management"
+    },
+    {
+     "name": "Construction Planning",
+     "slug": "construction-planning"
+    },
+    {
+     "name": "Site Monitoring & Safety",
+     "slug": "site-monitoring-safety"
+    },
+    {
+     "name": "Architecture & Design",
+     "slug": "architecture-design"
+    },
+    {
+     "name": "Infrastructure Projects",
+     "slug": "infrastructure-projects"
+    },
+    {
+     "name": "Smart Buildings",
+     "slug": "smart-buildings"
+    },
+    {
+     "name": "Mortgage & Real Estate Finance",
+     "slug": "mortgage-real-estate-finance"
+    }
+   ]
+  },
+  {
+   "name": "Media & Entertainment",
+   "slug": "media-entertainment",
+   "about": "Content, games and audiences",
+   "subs": [
+    {
+     "name": "Video Production",
+     "slug": "video-production"
+    },
+    {
+     "name": "Music & Audio",
+     "slug": "music-audio"
+    },
+    {
+     "name": "Gaming",
+     "slug": "gaming"
+    },
+    {
+     "name": "News & Publishing",
+     "slug": "news-publishing"
+    },
+    {
+     "name": "Film & Animation",
+     "slug": "film-animation"
+    },
+    {
+     "name": "Sports",
+     "slug": "sports"
+    },
+    {
+     "name": "Creator Economy",
+     "slug": "creator-economy"
+    },
+    {
+     "name": "Advertising Media",
+     "slug": "advertising-media"
+    },
+    {
+     "name": "Live Events",
+     "slug": "live-events"
+    },
+    {
+     "name": "Books & Storytelling",
+     "slug": "books-storytelling"
+    }
+   ]
+  },
+  {
+   "name": "Travel & Hospitality",
+   "slug": "travel-hospitality",
+   "about": "Trips, stays and experiences",
+   "subs": [
+    {
+     "name": "Travel Booking",
+     "slug": "travel-booking"
+    },
+    {
+     "name": "Trip Planning",
+     "slug": "trip-planning"
+    },
+    {
+     "name": "Hotels & Stays",
+     "slug": "hotels-stays"
+    },
+    {
+     "name": "Airlines",
+     "slug": "airlines"
+    },
+    {
+     "name": "Tourism & Experiences",
+     "slug": "tourism-experiences"
+    },
+    {
+     "name": "Business Travel",
+     "slug": "business-travel"
+    },
+    {
+     "name": "Hospitality Operations",
+     "slug": "hospitality-operations"
+    }
+   ]
+  },
+  {
+   "name": "Telecom",
+   "slug": "telecom",
+   "about": "Networks and connectivity",
+   "subs": [
+    {
+     "name": "Network Operations",
+     "slug": "network-operations"
+    },
+    {
+     "name": "Customer Experience for Telecom",
+     "slug": "customer-experience-for-telecom"
+    },
+    {
+     "name": "Revenue Assurance",
+     "slug": "revenue-assurance"
+    },
+    {
+     "name": "5G & Edge",
+     "slug": "5g-edge"
+    },
+    {
+     "name": "Satellite Connectivity",
+     "slug": "satellite-connectivity"
+    },
+    {
+     "name": "Unified Communications",
+     "slug": "unified-communications"
+    }
+   ]
+  },
+  {
+   "name": "Aerospace & Space",
+   "slug": "aerospace-space",
+   "about": "Aircraft, satellites and space",
+   "subs": [
+    {
+     "name": "Earth Observation",
+     "slug": "earth-observation"
+    },
+    {
+     "name": "Satellite Operations",
+     "slug": "satellite-operations"
+    },
+    {
+     "name": "Launch & Space Systems",
+     "slug": "launch-space-systems"
+    },
+    {
+     "name": "Aircraft Design & Maintenance",
+     "slug": "aircraft-design-maintenance"
+    },
+    {
+     "name": "Drones & Unmanned Aircraft",
+     "slug": "drones-unmanned-aircraft"
+    },
+    {
+     "name": "Space Data Analytics",
+     "slug": "space-data-analytics"
+    }
+   ]
+  },
+  {
+   "name": "Government & Defense",
+   "slug": "government-defense",
+   "about": "Public services, security and defense",
+   "subs": [
+    {
+     "name": "Citizen Services",
+     "slug": "citizen-services"
+    },
+    {
+     "name": "Public Safety",
+     "slug": "public-safety"
+    },
+    {
+     "name": "Defense Systems",
+     "slug": "defense-systems"
+    },
+    {
+     "name": "Intelligence & Surveillance",
+     "slug": "intelligence-surveillance"
+    },
+    {
+     "name": "Smart Cities",
+     "slug": "smart-cities"
+    },
+    {
+     "name": "Justice & Courts",
+     "slug": "justice-courts"
+    },
+    {
+     "name": "Tax & Public Finance",
+     "slug": "tax-public-finance"
+    },
+    {
+     "name": "Border & Identity",
+     "slug": "border-identity"
+    },
+    {
+     "name": "Disaster Response",
+     "slug": "disaster-response"
+    }
+   ]
+  },
+  {
+   "name": "Marketing & Sales",
+   "slug": "marketing-sales",
+   "about": "Reaching and winning customers",
+   "subs": [
+    {
+     "name": "Advertising Technology",
+     "slug": "advertising-technology"
+    },
+    {
+     "name": "Content Marketing",
+     "slug": "content-marketing"
+    },
+    {
+     "name": "Search & Discoverability",
+     "slug": "search-discoverability"
+    },
+    {
+     "name": "Social Media Marketing",
+     "slug": "social-media-marketing"
+    },
+    {
+     "name": "Influencer Marketing",
+     "slug": "influencer-marketing"
+    },
+    {
+     "name": "Marketing Analytics",
+     "slug": "marketing-analytics"
+    },
+    {
+     "name": "Customer Data Platforms",
+     "slug": "customer-data-platforms"
+    },
+    {
+     "name": "Lead Generation",
+     "slug": "lead-generation"
+    },
+    {
+     "name": "Sales Engagement",
+     "slug": "sales-engagement"
+    },
+    {
+     "name": "Sales Intelligence",
+     "slug": "sales-intelligence"
+    },
+    {
+     "name": "Revenue Operations",
+     "slug": "revenue-operations"
+    },
+    {
+     "name": "Conversational Sales",
+     "slug": "conversational-sales"
+    },
+    {
+     "name": "Market Research",
+     "slug": "market-research"
+    }
+   ]
+  },
+  {
+   "name": "Customer Support",
+   "slug": "customer-support",
+   "about": "Serving customers after the sale",
+   "subs": [
+    {
+     "name": "Customer Support Chatbots",
+     "slug": "customer-support-chatbots"
+    },
+    {
+     "name": "Voice Agents & Call Centers",
+     "slug": "voice-agents-call-centers"
+    },
+    {
+     "name": "Help Desk",
+     "slug": "help-desk"
+    },
+    {
+     "name": "Customer Experience Analytics",
+     "slug": "customer-experience-analytics"
+    },
+    {
+     "name": "Customer Success",
+     "slug": "customer-success"
+    },
+    {
+     "name": "Field Service",
+     "slug": "field-service"
+    },
+    {
+     "name": "Self-Service & Knowledge Bases",
+     "slug": "self-service-knowledge-bases"
+    }
+   ]
+  },
+  {
+   "name": "HR & Workforce",
+   "slug": "hr-workforce",
+   "about": "Hiring and managing people",
+   "subs": [
+    {
+     "name": "Recruiting",
+     "slug": "recruiting"
+    },
+    {
+     "name": "Talent Assessment",
+     "slug": "talent-assessment"
+    },
+    {
+     "name": "Interviewing",
+     "slug": "interviewing"
+    },
+    {
+     "name": "Employee Engagement",
+     "slug": "employee-engagement"
+    },
+    {
+     "name": "Learning & Development",
+     "slug": "learning-development"
+    },
+    {
+     "name": "Payroll & Benefits",
+     "slug": "payroll-benefits"
+    },
+    {
+     "name": "Workforce Planning",
+     "slug": "workforce-planning"
+    },
+    {
+     "name": "Gig & Blue-Collar Hiring",
+     "slug": "gig-blue-collar-hiring"
+    },
+    {
+     "name": "Contract & Freelance Work",
+     "slug": "contract-freelance-work"
+    },
+    {
+     "name": "People Analytics",
+     "slug": "people-analytics"
+    }
+   ]
+  },
+  {
+   "name": "Legal & Compliance",
+   "slug": "legal-compliance",
+   "about": "Law, contracts and regulation",
+   "subs": [
+    {
+     "name": "Contract Management",
+     "slug": "contract-management"
+    },
+    {
+     "name": "Legal Research",
+     "slug": "legal-research"
+    },
+    {
+     "name": "Litigation & Disputes",
+     "slug": "litigation-disputes"
+    },
+    {
+     "name": "Regulatory Compliance",
+     "slug": "regulatory-compliance"
+    },
+    {
+     "name": "Intellectual Property",
+     "slug": "intellectual-property"
+    },
+    {
+     "name": "Privacy & Data Protection",
+     "slug": "privacy-data-protection"
+    },
+    {
+     "name": "Legal Practice Management",
+     "slug": "legal-practice-management"
+    },
+    {
+     "name": "Know Your Customer (KYC)",
+     "slug": "know-your-customer-kyc"
+    }
+   ]
+  },
+  {
+   "name": "Security",
+   "slug": "security",
+   "about": "Protecting systems, data and identities",
+   "subs": [
+    {
+     "name": "Threat Detection & Response",
+     "slug": "threat-detection-response"
+    },
+    {
+     "name": "Application Security",
+     "slug": "application-security"
+    },
+    {
+     "name": "Cloud Security",
+     "slug": "cloud-security"
+    },
+    {
+     "name": "Identity & Access",
+     "slug": "identity-access"
+    },
+    {
+     "name": "Data Security",
+     "slug": "data-security"
+    },
+    {
+     "name": "Fraud & Deepfake Detection",
+     "slug": "fraud-deepfake-detection"
+    },
+    {
+     "name": "AI Security",
+     "slug": "ai-security"
+    },
+    {
+     "name": "Security Operations",
+     "slug": "security-operations"
+    },
+    {
+     "name": "Governance & Risk",
+     "slug": "governance-risk"
+    },
+    {
+     "name": "Physical Security & Video Analytics",
+     "slug": "physical-security-video-analytics"
+    }
+   ]
+  },
+  {
+   "name": "Enterprise Software",
+   "slug": "enterprise-software",
+   "about": "Software that runs a business, across industries",
+   "subs": [
+    {
+     "name": "Productivity & Collaboration",
+     "slug": "productivity-collaboration"
+    },
+    {
+     "name": "Workflow Automation",
+     "slug": "workflow-automation"
+    },
+    {
+     "name": "Document Processing",
+     "slug": "document-processing"
+    },
+    {
+     "name": "Enterprise Search & Knowledge",
+     "slug": "enterprise-search-knowledge"
+    },
+    {
+     "name": "Business Intelligence",
+     "slug": "business-intelligence"
+    },
+    {
+     "name": "Finance & Procurement Operations",
+     "slug": "finance-procurement-operations"
+    },
+    {
+     "name": "IT Operations",
+     "slug": "it-operations"
+    },
+    {
+     "name": "Project & Product Management",
+     "slug": "project-product-management"
+    },
+    {
+     "name": "Enterprise Resource Planning",
+     "slug": "enterprise-resource-planning"
+    },
+    {
+     "name": "Meetings & Communication",
+     "slug": "meetings-communication"
+    },
+    {
+     "name": "Translation & Localization",
+     "slug": "translation-localization"
+    },
+    {
+     "name": "Design & Creative Tools",
+     "slug": "design-creative-tools"
+    }
+   ]
+  },
+  {
+   "name": "Developer & Data Tools",
+   "slug": "developer-data-tools",
+   "about": "Tools for people who build software and work with data",
+   "subs": [
+    {
+     "name": "Coding Assistants & Agents",
+     "slug": "coding-assistants-agents"
+    },
+    {
+     "name": "Software Testing",
+     "slug": "software-testing"
+    },
+    {
+     "name": "DevOps & Observability",
+     "slug": "devops-observability"
+    },
+    {
+     "name": "APIs & Integration",
+     "slug": "apis-integration"
+    },
+    {
+     "name": "Low-Code & No-Code",
+     "slug": "low-code-no-code"
+    },
+    {
+     "name": "Databases",
+     "slug": "databases"
+    },
+    {
+     "name": "Data Engineering",
+     "slug": "data-engineering"
+    },
+    {
+     "name": "Data Labeling",
+     "slug": "data-labeling"
+    },
+    {
+     "name": "Data Analytics Platforms",
+     "slug": "data-analytics-platforms"
+    },
+    {
+     "name": "Synthetic Data",
+     "slug": "synthetic-data"
+    },
+    {
+     "name": "Web Scraping & Data Collection",
+     "slug": "web-scraping-data-collection"
+    }
+   ]
+  },
+  {
+   "name": "AI Infrastructure & Models",
+   "slug": "ai-infrastructure-models",
+   "about": "The building blocks of AI itself",
+   "subs": [
+    {
+     "name": "Foundation Models",
+     "slug": "foundation-models"
+    },
+    {
+     "name": "Speech & Language Models",
+     "slug": "speech-language-models"
+    },
+    {
+     "name": "Vision Models",
+     "slug": "vision-models"
+    },
+    {
+     "name": "Model Training & Fine-Tuning",
+     "slug": "model-training-fine-tuning"
+    },
+    {
+     "name": "Model Serving & Inference",
+     "slug": "model-serving-inference"
+    },
+    {
+     "name": "AI Compute & Cloud",
+     "slug": "ai-compute-cloud"
+    },
+    {
+     "name": "AI Chips & Semiconductors",
+     "slug": "ai-chips-semiconductors"
+    },
+    {
+     "name": "Agent Frameworks & Platforms",
+     "slug": "agent-frameworks-platforms"
+    },
+    {
+     "name": "Retrieval & Vector Search",
+     "slug": "retrieval-vector-search"
+    },
+    {
+     "name": "Evaluation & Observability",
+     "slug": "evaluation-observability"
+    },
+    {
+     "name": "AI Safety & Governance",
+     "slug": "ai-safety-governance"
+    },
+    {
+     "name": "On-Device AI",
+     "slug": "on-device-ai"
+    }
+   ]
+  },
+  {
+   "name": "Robotics & Hardware",
+   "slug": "robotics-hardware",
+   "about": "Machines and devices that act in the physical world",
+   "subs": [
+    {
+     "name": "Industrial Robots",
+     "slug": "industrial-robots"
+    },
+    {
+     "name": "Service Robots",
+     "slug": "service-robots"
+    },
+    {
+     "name": "Humanoid Robots",
+     "slug": "humanoid-robots"
+    },
+    {
+     "name": "Warehouse Robots",
+     "slug": "warehouse-robots"
+    },
+    {
+     "name": "Agricultural Robots",
+     "slug": "agricultural-robots"
+    },
+    {
+     "name": "Medical Robots",
+     "slug": "medical-robots"
+    },
+    {
+     "name": "Sensors & Perception",
+     "slug": "sensors-perception"
+    },
+    {
+     "name": "Wearables",
+     "slug": "wearables"
+    },
+    {
+     "name": "Smart Devices & IoT",
+     "slug": "smart-devices-iot"
+    },
+    {
+     "name": "Quantum Computing",
+     "slug": "quantum-computing"
+    }
+   ]
+  },
+  {
+   "name": "AI Services & Consulting",
+   "slug": "ai-services-consulting",
+   "about": "Companies that build AI for clients or advise them, and sell work rather than a product",
+   "subs": [
+    {
+     "name": "Custom AI Development",
+     "slug": "custom-ai-development"
+    },
+    {
+     "name": "IT Services & Software Development",
+     "slug": "it-services-software-development"
+    },
+    {
+     "name": "Data & Analytics Services",
+     "slug": "data-analytics-services"
+    },
+    {
+     "name": "AI Strategy & Consulting",
+     "slug": "ai-strategy-consulting"
+    }
+   ]
+  },
+  {
+   "name": "Consumer",
+   "slug": "consumer",
+   "about": "Products people use in daily life",
+   "subs": [
+    {
+     "name": "Personal Assistants",
+     "slug": "personal-assistants"
+    },
+    {
+     "name": "Companions & Social",
+     "slug": "companions-social"
+    },
+    {
+     "name": "Search & Answers",
+     "slug": "search-answers"
+    },
+    {
+     "name": "Creative & Photo Apps",
+     "slug": "creative-photo-apps"
+    },
+    {
+     "name": "Dating & Relationships",
+     "slug": "dating-relationships"
+    },
+    {
+     "name": "Shopping Assistants",
+     "slug": "shopping-assistants"
+    },
+    {
+     "name": "Parenting & Family",
+     "slug": "parenting-family"
+    },
+    {
+     "name": "Home & Lifestyle",
+     "slug": "home-lifestyle"
+    },
+    {
+     "name": "Astrology & Spirituality",
+     "slug": "astrology-spirituality"
+    },
+    {
+     "name": "Pets",
+     "slug": "pets"
+    }
+   ]
+  }
+ ],
+ "roles": [
+  {
+   "name": "Foundation models",
+   "slug": "foundation-models",
+   "about": "Trains or owns core AI models that others build on"
+  },
+  {
+   "name": "AI infrastructure and compute",
+   "slug": "ai-infrastructure-and-compute",
+   "about": "Compute, chips, serving, data and plumbing for AI"
+  },
+  {
+   "name": "AI developer tools",
+   "slug": "ai-developer-tools",
+   "about": "Tools for people who build AI products"
+  },
+  {
+   "name": "AI application for a business function",
+   "slug": "ai-application-for-a-business-function",
+   "about": "A product for one job done in many industries: sales, support, hiring, finance"
+  },
+  {
+   "name": "AI application for one industry",
+   "slug": "ai-application-for-one-industry",
+   "about": "A product made for one industry: health, farming, law, banking"
+  },
+  {
+   "name": "Consumer AI product",
+   "slug": "consumer-ai-product",
+   "about": "A product used by individuals, not companies"
+  },
+  {
+   "name": "Robotics and AI hardware",
+   "slug": "robotics-and-ai-hardware",
+   "about": "Physical machines or devices with AI inside"
+  },
+  {
+   "name": "AI services and consulting",
+   "slug": "ai-services-and-consulting",
+   "about": "Builds AI for clients; sells work, not a product"
+  }
+ ],
+ "oldToMain": {
+  "AI Infrastructure & MLOps": "AI Infrastructure & Models",
+  "Enterprise Software & SaaS": "Enterprise Software",
+  "HealthTech & BioTech": "Healthcare & Life Sciences",
+  "HealthTech": "Healthcare & Life Sciences",
+  "Pharma & Life Sciences": "Healthcare & Life Sciences",
+  "MarTech & AdTech": "Marketing & Sales",
+  "EdTech": "Education",
+  "FinTech": "Financial Services",
+  "Insurance & InsurTech": "Financial Services",
+  "Cybersecurity": "Security",
+  "HRTech": "HR & Workforce",
+  "Developer Tools & DevOps": "Developer & Data Tools",
+  "Developer Tools": "Developer & Data Tools",
+  "Data & Analytics": "Developer & Data Tools",
+  "DeepTech & Hardware": "Robotics & Hardware",
+  "Robotics & Industrial Automation": "Robotics & Hardware",
+  "E-Commerce & Retail Tech": "Retail & E-commerce",
+  "AgriTech": "Agriculture & Food",
+  "FoodTech": "Agriculture & Food",
+  "LegalTech": "Legal & Compliance",
+  "Media & Entertainment": "Media & Entertainment",
+  "Manufacturing & Industry 4.0": "Manufacturing & Industrial",
+  "Mobility & Transportation": "Mobility & Automotive",
+  "Logistics & Supply Chain": "Logistics & Supply Chain",
+  "Construction & InfraTech": "Real Estate & Construction",
+  "PropTech (Real Estate Tech)": "Real Estate & Construction",
+  "CleanTech & Energy": "Energy & Climate",
+  "Climate & Sustainability": "Energy & Climate",
+  "Consumer Apps & Social": "Consumer",
+  "TravelTech & Hospitality": "Travel & Hospitality",
+  "Defense & GovTech": "Government & Defense",
+  "Telecom & Connectivity": "Telecom",
+  "Generative AI Applications": null,
+  "SpaceTech": "Aerospace & Space"
+ }
+}
