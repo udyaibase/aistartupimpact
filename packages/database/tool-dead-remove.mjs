@@ -17,38 +17,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 // Sites where a tool is one page of a much larger site: a missing page there says nothing about the site.
 const BIG_SITES = ['vimeo.com', 'youtube.com', 'google.com', 'microsoft.com', 'adobe.com'];
 const DIR = process.env.SITES_DIR || `${process.env.HOME}/udyaibase-tool-sites`;
-// The same steps also remove listings that are not AI tools at all (KIND=not-tools): another list, another note.
-const KIND = process.env.KIND === 'not-tools' ? 'not-tools' : 'dead';
-const LIST = KIND === 'dead' ? `${DIR}/remove-list.txt` : `${DIR}/not-tools-list.txt`;
+const LIST = `${DIR}/remove-list.txt`;
 const DEAD = { NO_DOMAIN: 'the domain does not exist any more', PARKED: 'the domain is parked or for sale', SUSPENDED: 'the hosting account is suspended', NOT_FOUND: 'the website says the page is gone' };
-const MARK = KIND === 'dead' ? 'Removed: website is dead. ' : 'Removed: not an AI tool. ';
-const UNDO_HINT = KIND === 'dead' ? './scripts/tool-websites.sh undo' : './scripts/tool-not-tools.sh undo';
+const MARK = 'Removed: website is dead. ';
+const UNDO_HINT = './scripts/tool-websites.sh undo';
 const mode = process.argv[2] || 'preview';
-
-/** The not-a-tool list. Sure ones are on; judgment calls start with "#?" and stay off until that mark is deleted. */
-function makeNotToolsList() {
-  const plan = JSON.parse(readFileSync(new URL('./tool-not-tools.json', import.meta.url), 'utf8'));
-  const lines = [
-    '# Listings that are not usable AI software tools. Every line WITHOUT a # in front will be removed.',
-    '# Delete a line to keep that listing. Lines starting with "#?" are judgment calls: they are OFF.',
-    '# To switch one on, delete the "#? " at its start.',
-    '# slug | name | kind | why',
-  ];
-  let on = 0, off = 0;
-  for (const kind of [...new Set(plan.items.map((i) => i.kind))]) {
-    lines.push('', `# ── ${kind} ──`);
-    for (const i of plan.items.filter((x) => x.kind === kind)) {
-      lines.push(`${i.sure ? '' : '#? '}${i.slug} | ${i.name} | ${i.kind} | ${i.why}`);
-      if (i.sure) on++; else off++;
-    }
-  }
-  mkdirSync(DIR, { recursive: true });
-  writeFileSync(LIST, `${lines.join('\n')}\n`);
-  console.log(lines.slice(4).join('\n'));
-  console.log(`\n${on} listings are on the list. ${off} judgment calls are off (marked "#?").`);
-  console.log(`Saved to ${LIST}`);
-  console.log('Nothing was changed. Open the file to switch any line on or off.');
-}
 
 function makeList() {
   const tools = JSON.parse(readFileSync(`${DIR}/tools.json`, 'utf8'));
@@ -76,9 +49,9 @@ function makeList() {
   console.log('Nothing was changed. Open the file to remove any line you do not agree with.');
 }
 
-const readList = () => readFileSync(LIST, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => { const [slug, name, third, fourth] = l.split('|').map((x) => x.trim()); return { slug, name, why: KIND === 'dead' ? fourth : third }; });
+const readList = () => readFileSync(LIST, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => { const [slug, name, , fourth] = l.split('|').map((x) => x.trim()); return { slug, name, why: fourth }; });
 
-if (mode === 'list') (KIND === 'dead' ? makeList : makeNotToolsList)();
+if (mode === 'list') makeList();
 else if (!['preview', 'apply', 'undo'].includes(mode)) { console.error('Use: list, preview, apply or undo.'); process.exit(1); }
 else {
   const prisma = new PrismaClient();
@@ -120,7 +93,7 @@ else {
         const day = new Date().toISOString().slice(0, 10);
         await prisma.$transaction(async (tx) => {
           for (const { t, item } of ready) {
-            const note = `${MARK}${item.why}, ${KIND === 'dead' ? 'checked' : 'reviewed'} ${day}${t.reviewNote ? ` | was: ${t.reviewNote}` : ''}`;
+            const note = `${MARK}${item.why}, checked ${day}${t.reviewNote ? ` | was: ${t.reviewNote}` : ''}`;
             await tx.aiTool.update({ where: { id: t.id }, data: { deletedAt: new Date(), reviewNote: note } });
           }
           await recount(tx);
