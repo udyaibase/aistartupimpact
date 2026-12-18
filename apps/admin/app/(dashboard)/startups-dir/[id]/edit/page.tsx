@@ -13,6 +13,7 @@ import FundingRoundsManager, { FundingRound, convertToSaveFormat, convertFromDbF
 import FoundersDetailsManager, { FounderDetail } from '@/components/shared/FoundersDetailsManager';
 import SocialLinksManager, { SocialLink } from '@/components/shared/SocialLinksManager';
 import CityCombobox from '@/components/shared/CityCombobox';
+import SectorFields from '@/components/shared/SectorFields';
 import { getCanonicalCategoriesAction, getCanonicalTypesAction } from '../../manage/actions';
 import SlugEditor from '@/components/shared/SlugEditor';
 import { getStartupJobsAction } from '@/app/(dashboard)/jobs-board/actions';
@@ -39,6 +40,8 @@ interface Startup {
   employeeCount?: number | null;
   impactScore?: number | null;
   category?: string;
+  subSector?: string | null;
+  aiRole?: string | null;
   businessType?: string;
   founders?: string[];
   foundersData?: any[] | null;
@@ -147,9 +150,10 @@ export default function EditStartupPage() {
       } catch { setStartupJobs([]); }
       finally { setLoadingJobs(false); }
 
-      // Check for drafts after database load finishes successfully. The key is "v2": drafts saved before the
-      // social links and round sources were loaded hold empty values for them, and restoring one would wipe both.
-      const draftKey = `draft_admin_edit_startup_v2_${startupId}`;
+      // Check for drafts after database load finishes successfully. The key is "v3": drafts saved before the
+      // social links and round sources were loaded hold empty values for them, and restoring one would wipe both. Drafts from before the
+      // sectors (18 December 2026) also hold the old category name.
+      const draftKey = `draft_admin_edit_startup_v3_${startupId}`;
       const draft = localStorage.getItem(draftKey);
       if (draft) {
         try {
@@ -178,7 +182,7 @@ export default function EditStartupPage() {
   // Save draft on changes
   useEffect(() => {
     if (!draftLoaded) return;
-    const draftKey = `draft_admin_edit_startup_v2_${startupId}`;
+    const draftKey = `draft_admin_edit_startup_v3_${startupId}`;
     localStorage.setItem(draftKey, JSON.stringify({ formData, faqs, fundingRounds, foundersDetails, socialLinks }));
   }, [formData, faqs, fundingRounds, foundersDetails, socialLinks, draftLoaded, startupId]);
 
@@ -246,6 +250,8 @@ export default function EditStartupPage() {
         foundedYear: formData.foundedYear,
         employeeCount: formData.employeeCount,
         category: formData.category,
+        subSector: formData.subSector ?? '',
+        aiRole: formData.aiRole ?? '',
         businessType: formData.businessType,
         faqs: faqs.length > 0 ? faqs : [],
         fundingRounds: fundingRounds.length > 0 ? convertToSaveFormat(fundingRounds) : [],
@@ -256,7 +262,7 @@ export default function EditStartupPage() {
       });
       
       if (result.success) {
-        localStorage.removeItem(`draft_admin_edit_startup_v2_${startupId}`);
+        localStorage.removeItem(`draft_admin_edit_startup_v3_${startupId}`);
         router.push('/startups-dir');
         router.refresh();
       } else {
@@ -408,22 +414,7 @@ export default function EditStartupPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1.5 block font-jakarta">
-                Category
-              </label>
-              <select
-                name="category"
-                value={formData.category || ''}
-                onChange={handleChange}
-                className="input-field text-sm"
-              >
-                <option value="">Select category</option>
-                {startupCategories.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
+            <SectorFields categories={startupCategories} value={formData} onChange={(v) => setFormData(prev => prev ? { ...prev, ...v } as Startup : null)} />
 
             <div>
               <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1.5 block font-jakarta">

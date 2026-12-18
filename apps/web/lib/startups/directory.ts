@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db';
 import { hqInIndia, hqOutsideIndia } from '@/lib/india-hq';
+import { isAiRole } from '@udyaibase/utils/startup-sectors';
 import { startupCategoryFor, understandStartupQuery, type SearchChip, type StartupQuery } from '@/lib/search/understand';
 
 /**
@@ -25,7 +26,12 @@ const SORTS = new Set(['newest', 'funded', 'team', 'az']);
 export interface DirectoryFilters {
   q?: string;
   stage?: string;
+  /** The main sector, by name. */
   category?: string;
+  /** A sub-sector, by its link (slug). */
+  sub?: string;
+  /** What it builds: an AI role slug. */
+  role?: string;
   businessType?: string;
   status?: string;
   city?: string;
@@ -45,9 +51,10 @@ export interface DirectoryQuery extends DirectoryFilters {
 }
 
 /** The filters the sidebar counts. */
-export const FACET_KEYS = ['category', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status'] as const;
+export const FACET_KEYS = ['category', 'sub', 'role', 'stage', 'city', 'employeeRange', 'country', 'businessType', 'status'] as const;
 export type FacetKey = (typeof FACET_KEYS)[number];
-export type FacetCount = { value: string; count: number };
+/** `label` is set where the value is a link rather than a name (sub-sectors). */
+export type FacetCount = { value: string; count: number; label?: string };
 export type DirectoryFacets = Record<FacetKey, FacetCount[]>;
 
 export interface SearchUnderstanding {
@@ -83,6 +90,8 @@ export function parseDirectoryQuery(get: (key: string) => string | null | undefi
     q: str('q', 100),
     stage: oneOf('stage', STAGES),
     category: str('category'),
+    sub: str('sub', 80),
+    role: isAiRole(get('role')) ? get('role')! : undefined,
     businessType: str('businessType'),
     status: oneOf('status', STATUSES),
     city: str('city'),
@@ -203,7 +212,8 @@ async function facetCounts(f: DirectoryFilters, text: ReturnType<typeof textSear
   // list. Before, the text match (the costly part) ran again for each of the eight counts.
   const from = text ? sql`matched s` : sql`"Startup" s`;
   const matched = text ? sql`WITH matched AS MATERIALIZED (SELECT s.* FROM "Startup" s WHERE s."deletedAt" IS NULL AND s."isApproved" = true AND ${text.where})` : sql``;
-  const without = (key: FacetKey) => sql`${baseWhere({ ...f, [key]: undefined }, null)} ${fundingClause(funding)}`;
+  // A sub-sector belongs to one sector, so counting the other sectors has to ignore it too.
+  const without = (key: FacetKey) => sql`${baseWhere({ ...f, [key]: undefined, ...(key === 'category' && { sub: undefined }) }, null)} ${fundingClause(funding)}`;
   const team = sql`CASE
     WHEN s."employeeCount" IS NULL OR s."employeeCount" BETWEEN 1 AND 10 THEN '1-10'
     WHEN s."employeeCount" BETWEEN 11 AND 50 THEN '11-50'
@@ -213,30 +223,35 @@ async function facetCounts(f: DirectoryFilters, text: ReturnType<typeof textSear
   try {
     const rows = await sql`
       ${matched}
-      (SELECT 'category' AS k, s.category AS v, COUNT(*)::int AS n FROM ${from}
+      (SELECT 'category' AS k, s.category AS v, COUNT(*)::int AS n, NULL::text AS label FROM ${from}
         WHERE ${without('category')} AND COALESCE(s.category, '') <> '' GROUP BY s.category)
       UNION ALL
-      (SELECT 'stage', s.stage::text, COUNT(*)::int FROM ${from} WHERE ${without('stage')} GROUP BY s.stage)
+      ${f.category || f.sub ? sql`(SELECT 'sub', sec.slug, COUNT(*)::int, MIN(sec.name) FROM ${from} JOIN "StartupSector" sec ON sec.id = s."sectorId" AND sec.level = 1
+        WHERE ${without('sub')} GROUP BY sec.slug)
+      UNION ALL` : sql``}
+      (SELECT 'role', s."aiRole", COUNT(*)::int, NULL FROM ${from} WHERE ${without('role')} AND s."aiRole" IS NOT NULL GROUP BY s."aiRole")
       UNION ALL
-      (SELECT 'city', MIN(trim(s."headquartersCity")), COUNT(*)::int FROM ${from}
+      (SELECT 'stage', s.stage::text, COUNT(*)::int, NULL FROM ${from} WHERE ${without('stage')} GROUP BY s.stage)
+      UNION ALL
+      (SELECT 'city', MIN(trim(s."headquartersCity")), COUNT(*)::int, NULL FROM ${from}
         WHERE ${without('city')} AND COALESCE(trim(s."headquartersCity"), '') <> ''
         GROUP BY lower(trim(s."headquartersCity")) ORDER BY 3 DESC LIMIT 40)
       UNION ALL
-      (SELECT 'employeeRange', ${team}, COUNT(*)::int FROM ${from} WHERE ${without('employeeRange')} GROUP BY 2)
+      (SELECT 'employeeRange', ${team}, COUNT(*)::int, NULL FROM ${from} WHERE ${without('employeeRange')} GROUP BY 2)
       UNION ALL
-      (SELECT 'country', 'India', COUNT(*)::int FROM ${from} WHERE ${without('country')} AND ${hqInIndia('s')})
+      (SELECT 'country', 'India', COUNT(*)::int, NULL FROM ${from} WHERE ${without('country')} AND ${hqInIndia('s')})
       UNION ALL
-      (SELECT 'country', 'International', COUNT(*)::int FROM ${from} WHERE ${without('country')} AND ${hqOutsideIndia('s')})
+      (SELECT 'country', 'International', COUNT(*)::int, NULL FROM ${from} WHERE ${without('country')} AND ${hqOutsideIndia('s')})
       UNION ALL
-      (SELECT 'businessType', s."businessType", COUNT(*)::int FROM ${from}
+      (SELECT 'businessType', s."businessType", COUNT(*)::int, NULL FROM ${from}
         WHERE ${without('businessType')} AND COALESCE(s."businessType", '') <> '' GROUP BY s."businessType")
       UNION ALL
-      (SELECT 'status', s.status::text, COUNT(*)::int FROM ${from} WHERE ${without('status')} GROUP BY s.status)
+      (SELECT 'status', s.status::text, COUNT(*)::int, NULL FROM ${from} WHERE ${without('status')} GROUP BY s.status)
     `;
     const out = Object.fromEntries(FACET_KEYS.map((k) => [k, [] as FacetCount[]])) as DirectoryFacets;
     for (const r of rows as any[]) {
       if (!r.v || !Number(r.n)) continue;
-      out[r.k as FacetKey]?.push({ value: String(r.v), count: Number(r.n) });
+      out[r.k as FacetKey]?.push({ value: String(r.v), count: Number(r.n), ...(r.label && { label: String(r.label) }) });
     }
     for (const k of FACET_KEYS) out[k].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
     return out;
@@ -268,6 +283,8 @@ function baseWhere(f: DirectoryFilters, text: ReturnType<typeof textSearch>) {
     ${text ? sql`AND ${text.where}` : sql``}
     ${f.stage ? sql`AND s.stage = ${f.stage}::"StartupStage"` : sql``}
     ${f.category ? sql`AND s.category = ${f.category}` : sql``}
+    ${f.sub ? sql`AND s."sectorId" IN (SELECT id FROM "StartupSector" WHERE slug = ${f.sub} OR ${f.sub} = ANY("previousSlugs"))` : sql``}
+    ${f.role ? sql`AND s."aiRole" = ${f.role}` : sql``}
     ${f.businessType ? sql`AND s."businessType" = ${f.businessType}` : sql``}
     ${f.status ? sql`AND s.status = ${f.status}::"CompanyStatus"` : sql``}
     ${f.city ? sql`AND lower(s."headquartersCity") = lower(${f.city})` : sql``}
@@ -331,6 +348,7 @@ async function runDirectory(qy: DirectoryQuery, f: DirectoryFilters, text: Retur
     SELECT s.id, s.name, s.slug, s.tagline, s."logoUrl", s.stage, s.status,
            s."headquartersCity", s."isFeatured", s."isVerified",
            s."employeeCount", s."foundedYear", s.category, s."businessType", s.founders,
+           (SELECT sec.name FROM "StartupSector" sec WHERE sec.id = s."sectorId" AND sec.level = 1) AS "subSector",
            COALESCE((SELECT SUM(fr."amountUsd") FROM "FundingRound" fr WHERE fr."startupId" = s.id), 0) / 100 AS "totalUsd",
            (fc.id IS NOT NULL) AS "isCurrentlyFeatured",
            fc.tier AS "featuredTier"

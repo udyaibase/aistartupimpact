@@ -71,12 +71,12 @@ describe('saving funding rounds from the admin form', () => {
 
 describe('admin startup edit page: social links', () => {
   it('loads the saved social links, so a save cannot wipe them', () => {
-    expect(read('app/(dashboard)/startups-dir/actions.ts')).toContain('founders, "foundersData", "socialLinks", "createdAt"');
+    expect(read('app/(dashboard)/startups-dir/actions.ts')).toContain('founders, "foundersData", "socialLinks",');
   });
 
   it('ignores drafts saved before the links were loaded', () => {
     const page = read('app/(dashboard)/startups-dir/[id]/edit/page.tsx');
-    expect(page.match(/draft_admin_edit_startup_v2_/g)).toHaveLength(3);
+    expect(page.match(/draft_admin_edit_startup_v3_/g)).toHaveLength(3);
     expect(page).not.toContain('`draft_admin_edit_startup_${startupId}`');
   });
 });

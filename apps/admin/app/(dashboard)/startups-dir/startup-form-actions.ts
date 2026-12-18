@@ -14,6 +14,8 @@ import { publicError } from '@/lib/public-error';
 const STARTUP_DESCRIPTION_MAX = 1000;
 
 import { syncFundingRounds, cleanSource } from '@/lib/funding-rounds-sync';
+import { prisma } from '@udyaibase/database';
+import { fileStartup } from '@udyaibase/database/startup-sector';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -66,6 +68,9 @@ export async function createStartupAction(data: {
   foundedYear?: number | null;
   employeeCount?: number | null;
   category?: string;
+  /** Sub-sector link (slug) and AI role slug: see packages/database/startup-sector.ts. */
+  subSector?: string | null;
+  aiRole?: string | null;
   businessType?: string;
   status?: string;
   faqs?: Array<{ question: string; answer: string; order: number }>;
@@ -177,6 +182,7 @@ export async function createStartupAction(data: {
     `;
 
     const startupId = result[0]?.id;
+    if (startupId) await fileStartup(prisma, startupId, { subSector: data.subSector, aiRole: data.aiRole });
 
     // Insert FAQs if provided
     if (startupId && data.faqs && data.faqs.length > 0) {
@@ -239,6 +245,9 @@ export async function updateStartupAction(id: string, data: {
   foundedYear?: number | null;
   employeeCount?: number | null;
   category?: string;
+  /** Sub-sector link (slug) and AI role slug: see packages/database/startup-sector.ts. */
+  subSector?: string | null;
+  aiRole?: string | null;
   businessType?: string;
   faqs?: Array<{ question: string; answer: string; order: number }>;
   fundingRounds?: Array<{
@@ -340,6 +349,7 @@ export async function updateStartupAction(id: string, data: {
         "updatedAt" = NOW()
       WHERE id = ${id}
     `;
+    await fileStartup(prisma, id, { subSector: data.subSector, aiRole: data.aiRole });
 
     // Update FAQs if provided
     if (data.faqs !== undefined) {
@@ -384,7 +394,7 @@ export async function updateStartupAction(id: string, data: {
       action: 'UPDATE',
       resourceType: 'STARTUP',
       resourceId: id,
-      after: { name: data.name, stage: data.stage, category: data.category },
+      after: { name: data.name, stage: data.stage, category: data.category, subSector: data.subSector, aiRole: data.aiRole },
     });
 
     await refreshImpactScores([id]);

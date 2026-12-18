@@ -13,13 +13,14 @@ import { removeChipFromQuery } from '@/lib/search/understand';
 import BottomSheet from './ui/BottomSheet';
 import FilterList from './ui/FilterList';
 import type { DirectoryFacets, FacetKey, SearchUnderstanding } from '@/lib/startups/directory';
+import { AI_ROLES, aiRoleName, currentSectorName, sectorShortLabel } from '@udyaibase/utils/startup-sectors';
 import StartupFilterSidebar, { type SidebarGroup } from './startups/StartupFilterSidebar';
 
 interface Startup {
   id: string; name: string; slug: string; tagline: string;
   logoUrl?: string; stage: string; headquartersCity?: string;
   isFeatured: boolean; totalUsd: number; isVerified?: boolean;
-  employeeCount?: number; foundedYear?: number; category?: string;
+  employeeCount?: number; foundedYear?: number; category?: string; subSector?: string | null;
   businessType?: string; founders?: string[] | string;
   status?: string;
 }
@@ -45,42 +46,6 @@ const STAGES = [
   { value: 'SERIES_J', label: 'Series J' },
   { value: 'GROWTH', label: 'Growth' },
   { value: 'PUBLIC', label: 'Public' },
-];
-
-const CATEGORIES = [
-  { value: '', label: 'All Categories' },
-  { value: 'AI Infrastructure & MLOps', label: 'AI Infrastructure' },
-  { value: 'Enterprise Software & SaaS', label: 'Enterprise SaaS' },
-  { value: 'Developer Tools & DevOps', label: 'Dev Tools' },
-  { value: 'FinTech', label: 'FinTech' },
-  { value: 'HealthTech & BioTech', label: 'HealthTech' },
-  { value: 'EdTech', label: 'EdTech' },
-  { value: 'Cybersecurity', label: 'Cybersecurity' },
-  { value: 'MarTech & AdTech', label: 'MarTech' },
-  { value: 'E-Commerce & Retail Tech', label: 'E-Commerce' },
-  { value: 'AgriTech', label: 'AgriTech' },
-  { value: 'CleanTech & Energy', label: 'CleanTech' },
-  { value: 'Construction & InfraTech', label: 'InfraTech' },
-  { value: 'PropTech (Real Estate Tech)', label: 'PropTech' },
-  { value: 'LegalTech', label: 'LegalTech' },
-  { value: 'HRTech', label: 'HRTech' },
-  { value: 'Logistics & Supply Chain', label: 'Logistics' },
-  { value: 'FoodTech', label: 'FoodTech' },
-  { value: 'TravelTech & Hospitality', label: 'Travel' },
-  { value: 'Mobility & Transportation', label: 'Mobility' },
-  { value: 'Media & Entertainment', label: 'Media' },
-  { value: 'Robotics & Industrial Automation', label: 'Robotics' },
-  { value: 'DeepTech & Hardware', label: 'DeepTech' },
-  { value: 'Telecom & Connectivity', label: 'Telecom' },
-  { value: 'SpaceTech', label: 'SpaceTech' },
-  { value: 'Defense & GovTech', label: 'GovTech' },
-  { value: 'Manufacturing & Industry 4.0', label: 'Manufacturing' },
-  { value: 'Data & Analytics', label: 'Data & Analytics' },
-  { value: 'Blockchain & Web3', label: 'Web3' },
-  { value: 'Consumer Apps & Social', label: 'Consumer' },
-  { value: 'Climate & Sustainability', label: 'Climate' },
-  { value: 'Pharma & Life Sciences', label: 'Pharma' },
-  { value: 'Insurance & InsurTech', label: 'InsurTech' },
 ];
 
 const BUSINESS_TYPES = [
@@ -141,10 +106,6 @@ function stageLabel(s: string) {
   return STAGES.find(x => x.value === s)?.label || s?.replace(/_/g, ' ') || '';
 }
 
-function categoryShortLabel(c: string) {
-  return CATEGORIES.find(x => x.value === c)?.label || c;
-}
-
 function isNewStartup(foundedYear?: number) {
   return foundedYear && foundedYear >= 2025;
 }
@@ -184,7 +145,11 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
   // The page is cached without filters; filters in the URL are applied after mount (see the effect below the search).
   const [query, setQuery] = useState('');
   const [stage, setStage] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategoryOnly] = useState('');
+  // A sub-sector belongs to one sector, so choosing another sector clears it.
+  const [sub, setSub] = useState('');
+  const setCategory = useCallback((v: string) => { setCategoryOnly(v); setSub(''); }, []);
+  const [role, setRole] = useState('');
   const [businessType, setBusinessType] = useState('');
   const [status, setStatus] = useState('');
   const [city, setCity] = useState('');
@@ -197,6 +162,14 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
   const lastSearchedQuery = useRef('');
   const [counts, setCounts] = useState<FundingCounts>(initialCounts);
   const [facets, setFacets] = useState<DirectoryFacets | null>(initialFacets ?? null);
+  // The sectors in use, biggest first, from the directory itself: never a list written here, which would go stale
+  // the day a sector is renamed.
+  const sectors = useMemo(() => (initialFacets?.category ?? []).map((c) => c.value), [initialFacets]);
+  const subOptions = useMemo(() => (facets?.sub ?? []).map((c) => ({ value: c.value, label: c.label ?? c.value })), [facets]);
+  // Remembered, so the chosen sub-sector keeps its name while new counts load.
+  const subNames = useRef(new Map<string, string>());
+  for (const o of subOptions) subNames.current.set(o.value, o.label);
+  const subLabel = (v: string) => subNames.current.get(v) ?? v.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
   const [appliedFunding, setAppliedFunding] = useState<Funding>(initialFunding ?? '');
 
   const [startups, setStartups] = useState<Startup[]>(initialStartups);
@@ -248,7 +221,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     return startups.slice(0, 5).map(s => ({
       key: s.id,
       title: s.name,
-      subtitle: [s.category && categoryShortLabel(s.category), s.headquartersCity].filter(Boolean).join(' · ') || s.tagline,
+      subtitle: [s.category && sectorShortLabel(s.category), s.headquartersCity].filter(Boolean).join(' · ') || s.tagline,
       logoUrl: s.logoUrl,
       href: `/startups/${s.slug}`,
     }));
@@ -262,12 +235,12 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
   const filterParams = useMemo(() => {
     const params = new URLSearchParams();
     const entries: [string, string][] = [
-      ['q', query], ['stage', stage], ['category', category], ['businessType', businessType], ['status', status],
+      ['q', query], ['stage', stage], ['category', category], ['sub', sub], ['role', role], ['businessType', businessType], ['status', status],
       ['city', city], ['country', country], ['employeeRange', employeeRange], ['funding', funding], ['sort', sort],
     ];
     for (const [k, v] of entries) if (v) params.set(k, v);
     return params.toString();
-  }, [query, stage, category, businessType, status, city, country, employeeRange, funding, sort]);
+  }, [query, stage, category, sub, role, businessType, status, city, country, employeeRange, funding, sort]);
 
   // Only the newest request may update the list: rapid toggling must never show an older answer.
   const requestRef = useRef<AbortController | null>(null);
@@ -345,14 +318,14 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     const get = (k: string) => p.get(k) || '';
     const f = get('funding');
     const fromUrl = {
-      q: get('q'), stage: get('stage'), category: get('category'), businessType: get('businessType'), status: get('status'),
+      q: get('q'), stage: get('stage'), category: currentSectorName(get('category')), sub: get('sub'), role: get('role'), businessType: get('businessType'), status: get('status'),
       city: get('city'), country: get('country'), employeeRange: get('employeeRange'), sort: get('sort'),
       funding: (f === 'funded' || f === 'unfunded' || f === 'all' ? f : '') as Funding | 'all',
     };
     if (!Object.values(fromUrl).some(Boolean)) { setListReady(true); return; }
     loadFromUrl.current = true;
     lastSearchedQuery.current = fromUrl.q;
-    setQuery(fromUrl.q); setStage(fromUrl.stage); setCategory(fromUrl.category); setBusinessType(fromUrl.businessType);
+    setQuery(fromUrl.q); setStage(fromUrl.stage); setCategory(fromUrl.category); setSub(fromUrl.sub); setRole(fromUrl.role); setBusinessType(fromUrl.businessType);
     setStatus(fromUrl.status); setCity(fromUrl.city); setCountry(fromUrl.country); setEmployeeRange(fromUrl.employeeRange);
     setSort(fromUrl.sort); setFunding(fromUrl.funding);
   }, []);
@@ -384,7 +357,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
 
   const clearSearch = () => {
     hasUserInteracted.current = true;
-    setQuery(''); setStage(''); setCategory(''); setBusinessType('');
+    setQuery(''); setStage(''); setCategory(''); setRole(''); setBusinessType('');
     setStatus(''); setCity(''); setCountry(''); setEmployeeRange('');
     setFunding(''); setSort('');
     setCurrentPage(1);
@@ -395,6 +368,8 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
   const activeFiltersCount = [
     stage,
     category,
+    sub,
+    role,
     businessType,
     status,
     city,
@@ -404,7 +379,8 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
 
   const getFilterLabel = (key: string, val: string) => {
     if (key === 'stage') return STAGES.find(x => x.value === val)?.label || val;
-    if (key === 'category') return CATEGORIES.find(x => x.value === val)?.label || val;
+    if (key === 'sub') return subLabel(val);
+    if (key === 'role') return aiRoleName(val) ?? val;
     if (key === 'businessType') return BUSINESS_TYPES.find(x => x.value === val)?.label || val;
     if (key === 'status') return STATUSES.find(x => x.value === val)?.label || val;
     if (key === 'employeeRange') return EMPLOYEE_RANGES.find(x => x.value === val)?.label || val;
@@ -417,6 +393,8 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     hasUserInteracted.current = true;
     if (key === 'stage') setStage('');
     if (key === 'category') setCategory('');
+    if (key === 'sub') setSub('');
+    if (key === 'role') setRole('');
     if (key === 'businessType') setBusinessType('');
     if (key === 'status') setStatus('');
     if (key === 'city') setCity('');
@@ -538,6 +516,18 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
                   <X className="w-3 h-3" />
                 </button>
               )}
+              {sub && (
+                <button onClick={() => removeFilter('sub')} className="flex items-center gap-1.5 px-3 min-h-[32px] sm:min-h-0 py-1 rounded-full text-[13px] sm:text-xs font-medium sm:font-semibold bg-brand/5 border border-brand/20 text-brand hover:bg-brand/10 transition-colors font-jakarta">
+                  <span>{getFilterLabel('sub', sub)}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+              {role && (
+                <button onClick={() => removeFilter('role')} className="flex items-center gap-1.5 px-3 min-h-[32px] sm:min-h-0 py-1 rounded-full text-[13px] sm:text-xs font-medium sm:font-semibold bg-brand/5 border border-brand/20 text-brand hover:bg-brand/10 transition-colors font-jakarta">
+                  <span>{getFilterLabel('role', role)}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              )}
               {businessType && (
                 <button onClick={() => removeFilter('businessType')} className="flex items-center gap-1.5 px-3 min-h-[32px] sm:min-h-0 py-1 rounded-full text-[13px] sm:text-xs font-medium sm:font-semibold bg-brand/5 border border-brand/20 text-brand hover:bg-brand/10 transition-colors font-jakarta">
                   <span>{getFilterLabel('businessType', businessType)}</span>
@@ -616,7 +606,9 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
 
   const noAll = (opts: { value: string; label: string }[]) => opts.filter((o) => o.value !== '');
   const sidebarGroups: SidebarGroup[] = [
-    { key: 'category', label: 'Sector', value: category, labelFor: categoryShortLabel, initial: 8 },
+    { key: 'category', label: 'Sector', value: category, initial: 8 },
+    { key: 'sub', label: 'Sub-sector', value: sub, labelFor: subLabel, initial: 8 },
+    { key: 'role', label: 'What they build', value: role, options: AI_ROLES.map((r) => ({ value: r.slug, label: r.name })), initial: 8 },
     { key: 'stage', label: 'Funding stage', value: stage, options: noAll(STAGES), initial: 7 },
     { key: 'city', label: 'City', value: city, initial: 6 },
     { key: 'employeeRange', label: 'Team size', value: employeeRange, options: noAll(EMPLOYEE_RANGES).map((o) => ({ ...o, label: o.label.replace(' employees', '').replace(' - ', ' to ') })) },
@@ -625,7 +617,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
     { key: 'status', label: 'Company status', value: status, options: noAll(STATUSES), folded: true },
   ];
   const sidebarSetters: Record<FacetKey, (v: string) => void> = {
-    category: setCategory, stage: setStage, city: setCity, employeeRange: setEmployeeRange,
+    category: setCategory, sub: setSub, role: setRole, stage: setStage, city: setCity, employeeRange: setEmployeeRange,
     country: setCountry, businessType: setBusinessType, status: setStatus,
   };
   const onSidebarChange = (key: FacetKey, value: string) => setFilter(sidebarSetters[key])(value);
@@ -689,7 +681,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
             >
               All Sectors
             </button>
-            {CATEGORIES.filter(c => c.value !== '').map(cat => (
+            {sectors.map(name => ({ value: name, label: sectorShortLabel(name) })).map(cat => (
               <button
                 key={cat.value}
                 onClick={() => handleCategoryChange(cat.value)}
@@ -818,6 +810,32 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
             </div>
 
 
+            {/* Sub-sector (once a sector is chosen) and what they build */}
+            {category && subOptions.length > 0 && (
+            <div className="flex flex-col">
+              <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1 font-jakarta">Sub-sector</label>
+              <select
+                value={sub}
+                onChange={e => { hasUserInteracted.current = true; setSub(e.target.value); setCurrentPage(1); }}
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-jakarta text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand cursor-pointer"
+              >
+                <option value="">All sub-sectors</option>
+                {subOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+            )}
+            <div className="flex flex-col">
+              <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1 font-jakarta">What They Build</label>
+              <select
+                value={role}
+                onChange={e => { hasUserInteracted.current = true; setRole(e.target.value); setCurrentPage(1); }}
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-jakarta text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand cursor-pointer"
+              >
+                <option value="">Anything</option>
+                {AI_ROLES.map(r => <option key={r.slug} value={r.slug}>{r.name}</option>)}
+              </select>
+            </div>
+
             {/* Business Model Filter */}
             <div className="flex flex-col">
               <label className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1 font-jakarta">Business Model</label>
@@ -914,7 +932,9 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
       >
         <FilterList sheetOpen={sheetOpen} rows={[
           { key: 'sort', label: 'Sort by', options: SORT_OPTIONS, value: sort, onChange: setFilter(setSort), emptyLabel: 'Default' },
-          { key: 'category', label: 'Sector', options: CATEGORIES, value: category, onChange: setFilter(setCategory) },
+          { key: 'category', label: 'Sector', options: [{ value: '', label: 'All sectors' }, ...sectors.map(c => ({ value: c, label: c }))], value: category, onChange: setFilter(setCategory) },
+          ...(category && (subOptions.length > 0 || sub) ? [{ key: 'sub', label: 'Sub-sector', options: [{ value: '', label: 'All sub-sectors' }, ...subOptions], value: sub, onChange: setFilter(setSub) }] : []),
+          { key: 'role', label: 'What they build', options: [{ value: '', label: 'Anything' }, ...AI_ROLES.map(r => ({ value: r.slug as string, label: r.name as string }))], value: role, onChange: setFilter(setRole) },
           { key: 'stage', label: 'Funding stage', options: STAGES, value: stage, onChange: setFilter(setStage) },
           { key: 'businessType', label: 'Business model', options: BUSINESS_TYPES, value: businessType, onChange: setFilter(setBusinessType) },
           { key: 'employeeRange', label: 'Team size', options: EMPLOYEE_RANGES.map(e => ({ ...e, label: e.label.replace(' employees', '') })), value: employeeRange, onChange: setFilter(setEmployeeRange) },
@@ -993,13 +1013,13 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
               <Sparkles className="w-3.5 h-3.5" /> Popular categories
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              {['FinTech', 'HealthTech & BioTech', 'AI Infrastructure & MLOps', 'Enterprise Software & SaaS', 'Developer Tools & DevOps', 'EdTech'].map(cat => (
+              {sectors.slice(0, 6).map(cat => (
                 <button
                   key={cat}
                   onClick={() => { hasUserInteracted.current = true; setQuery(''); setCategory(cat); setShowAdvanced(false); setCurrentPage(1); }}
                   className="px-3 py-1.5 rounded-full text-xs font-semibold font-jakarta bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-brand/10 hover:text-brand transition-colors"
                 >
-                  {categoryShortLabel(cat)}
+                  {sectorShortLabel(cat)}
                 </button>
               ))}
             </div>
@@ -1042,7 +1062,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
                   {/* Category */}
                   <div className="w-[120px] flex justify-start">
                     {s.category ? (
-                      <span className="text-[10px] font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-1.5 py-0.5 rounded-full truncate max-w-full">{categoryShortLabel(s.category)}</span>
+                      <span className="text-[10px] font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-1.5 py-0.5 rounded-full truncate max-w-full">{category === s.category && s.subSector ? s.subSector : sectorShortLabel(s.category)}</span>
                     ) : <span className="text-[10px] text-gray-300">—</span>}
                   </div>
 
@@ -1119,7 +1139,7 @@ export default function StartupSearch({ initialStartups, initialTotal, initialCo
 
                 <div className="flex items-center gap-1.5 mb-2.5 sm:mb-3">
                   {s.category && (
-                    <span className="text-xs sm:text-[11px] font-medium sm:font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-2 py-0.5 rounded-full truncate max-w-[120px]">{categoryShortLabel(s.category)}</span>
+                    <span className="text-xs sm:text-[11px] font-medium sm:font-semibold bg-brand/10 dark:bg-brand/20 text-brand px-2 py-0.5 rounded-full truncate max-w-[120px]">{category === s.category && s.subSector ? s.subSector : sectorShortLabel(s.category)}</span>
                   )}
                   <span className="text-xs sm:text-[11px] font-medium sm:font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded-full">{stageLabel(s.stage)}</span>
                   {s.status && s.status !== 'ACTIVE' && (

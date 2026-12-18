@@ -55,7 +55,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Name', tagline: 'Tagline', description: 'Description', websiteUrl: 'Website', logoUrl: 'Logo',
   linkedinUrl: 'LinkedIn', twitterUrl: 'Twitter', socialLinks: 'Social links', foundedYear: 'Founded year',
   headquartersCity: 'City', headquartersCountry: 'Country', stage: 'Stage', employeeCount: 'Team size',
-  totalFundingInr: 'Total funding', category: 'Category', businessType: 'Business type', status: 'Company status',
+  totalFundingInr: 'Total funding', category: 'Sector', subSector: 'Sub-sector', aiRole: 'AI role', businessType: 'Business type', status: 'Company status',
   faqs: 'FAQs', fundingRounds: 'Funding rounds', foundersData: 'Founder details', founders: 'Founder names',
   affiliateUrl: 'Affiliate link', categoryId: 'Category', pricingModel: 'Pricing model', pricingUrl: 'Pricing page',
   startingPrice: 'Starting price', hasApi: 'API available', hasMobileApp: 'Mobile app', launchYear: 'Launch year',

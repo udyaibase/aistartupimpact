@@ -1,5 +1,6 @@
 'use server';
 
+import { aiRoleName } from '@udyaibase/utils/startup-sectors';
 import { prisma } from '@udyaibase/database';
 import { revalidatePath } from 'next/cache';
 import { reviewStatusOf, type ReviewStatus } from '@udyaibase/utils/startup-review';
@@ -169,7 +170,7 @@ export async function loadReviewQueueAction(kind: ReviewKind = 'startup'): Promi
       select: {
         id: true, name: true, slug: true, tagline: true, description: true, logoUrl: true, websiteUrl: true, linkedinUrl: true,
         headquartersCity: true, category: true, businessType: true, stage: true, foundedYear: true, employeeCount: true, founders: true,
-        aiUseCase: true, aiCheckLabel: true, aiCheckReason: true, aiCheckedAt: true, isApproved: true,
+        aiRole: true, Sector: { select: { name: true, level: true } }, aiUseCase: true, aiCheckLabel: true, aiCheckReason: true, aiCheckedAt: true, isApproved: true,
         autoApproveAt: true, autoApproveHeld: true, reviewReasonCode: true, reviewStatus: true, claimStatus: true, reviewNote: true, reviewedAt: true, reviewedByEmail: true,
         isVerified: true, verificationMethod: true, verifiedDomain: true, ownerId: true, createdAt: true, submittedForReviewAt: true,
       },
@@ -195,7 +196,9 @@ export async function loadReviewQueueAction(kind: ReviewKind = 'startup'): Promi
       return {
         kind: 'startup' as const,
         id: s.id, name: s.name, slug: s.slug, tagline: s.tagline, description: s.description, logoUrl: s.logoUrl, websiteUrl: s.websiteUrl,
-        linkedinUrl: s.linkedinUrl, headquartersCity: s.headquartersCity, category: s.category, businessType: s.businessType,
+        linkedinUrl: s.linkedinUrl, headquartersCity: s.headquartersCity, businessType: s.businessType,
+        // What the reviewer has to agree with: the sector, its sub-sector, and what it builds.
+        category: [[s.category, s.Sector?.level === 1 ? s.Sector.name : null].filter(Boolean).join(' › '), aiRoleName(s.aiRole)].filter(Boolean).join(' · ') || null,
         stage: s.stage, foundedYear: s.foundedYear, employeeCount: s.employeeCount, founders: s.founders ?? [], aiUseCase: s.aiUseCase,
         aiCheckLabel: AI_CHECK_LABELS.includes(s.aiCheckLabel as AiCheckLabel) ? (s.aiCheckLabel as AiCheckLabel) : null, aiCheckReason: s.aiCheckReason, aiCheckedAt: s.aiCheckedAt?.toISOString() ?? null,
         status: reviewStatusOf(s), reviewNote: s.reviewNote, reviewedAt: s.reviewedAt?.toISOString() ?? null, reviewedByEmail: s.reviewedByEmail,
