@@ -740,13 +740,13 @@ model FounderUser {
 
   // Public founder page (/founders/<handle>). Shown only while founder_settings.public_profile is on and the
   // founder has something public (an approved startup or tool, or a published story).
-  handle    String?  @unique
-  headline  String?
-  city      String?
-  expertise String[] @default([])
-  github    String?
+  handle              String?   @unique
+  headline            String?
+  city                String?
+  expertise           String[]  @default([])
+  github              String?
   /// What they welcome contact about, from a fixed list (see apps/web/lib/founder/handle.ts): HIRING, FUNDRAISING, ...
-  openTo    String[] @default([])
+  openTo              String[]  @default([])
   /// Set by our team to take the public page down (after a report, say). The founder's own switch is founder_settings.public_profile.
   profileHiddenAt     DateTime?
   profileHiddenReason String?
@@ -1207,10 +1207,10 @@ model NewsletterSubscriber {
   consentVersion    Int?
   consentSource     String?
   /// The subscriber asked us not to count their opens and clicks: campaigns to them carry no pixel and plain links.
-  trackingOptOut      Boolean   @default(false)
-  trackingOptOutAt    DateTime?
+  trackingOptOut    Boolean   @default(false)
+  trackingOptOutAt  DateTime?
 
-  NewsletterSend      NewsletterSend[]
+  NewsletterSend NewsletterSend[]
 
   @@index([isActive])
 }
@@ -1491,6 +1491,11 @@ model Startup {
   claimedBy                                  String?
   searchVector                               Unsupported("tsvector")?
   category                                   String?                    @db.VarChar(100)
+  /// The sub-sector (or, for want of one, the sector) this startup is filed under. "category" stays the name of
+  /// its main sector, so everything that reads "category" keeps working.
+  sectorId                                   String?
+  /// What it builds: one of the AI role slugs in packages/database/startup-sectors.json ("foundation-models", ...).
+  aiRole                                     String?                    @db.VarChar(60)
   businessType                               String?
   status                                     CompanyStatus              @default(ACTIVE)
   Event                                      Event[]
@@ -1502,6 +1507,7 @@ model Startup {
   StartupReview                              StartupReview[]
   SavedStartup                               SavedStartup[]
   StartupFAQ                                 StartupFAQ[]
+  Sector                                     StartupSector?             @relation(fields: [sectorId], references: [id], onDelete: SetNull)
   FounderUser_Startup_claimedByToFounderUser FounderUser?               @relation("Startup_claimedByToFounderUser", fields: [claimedBy], references: [id], onDelete: SetNull)
   FounderUser_Startup_ownerIdToFounderUser   FounderUser?               @relation("Startup_ownerIdToFounderUser", fields: [ownerId], references: [id], onDelete: Cascade)
   City                                       City?                      @relation(fields: [cityId], references: [id])
@@ -1515,8 +1521,8 @@ model Startup {
   ContentMedia                               ContentMedia[]
 
   siteAnnouncements SiteAnnouncement[]
-  Cofounders                                 StartupCofounder[]
-  Followers                                  StartupFollow[]
+  Cofounders        StartupCofounder[]
+  Followers         StartupFollow[]
 
   @@index([category])
   @@index([cityId])
@@ -1537,6 +1543,8 @@ model Startup {
   @@index([employeeCount])
   @@index([createdAt])
   @@index([isApproved, reviewStatus], map: "Startup_review_queue_idx")
+  @@index([sectorId])
+  @@index([aiRole])
 }
 
 model StartupFAQ {
@@ -1865,7 +1873,7 @@ model WebUser {
   WebUserSession  WebUserSession[]
   SavedTool       SavedTool[]
   SavedStartup    SavedStartup[]
-  StartupFollow          StartupFollow[]
+  StartupFollow   StartupFollow[]
   JobBoardSaved   JobBoardSaved[]
   SavedEvent      SavedEvent[]
   SavedArticle    SavedArticle[]
@@ -1874,11 +1882,11 @@ model WebUser {
   interactions    WebUserInteraction[]
   JobApplications JobBoardApplication[]
   OpenProfile     JobBoardOpenProfile?
+  Comment         Comment[]
 
   @@index([deactivatedAt])
   @@index([cityId])
   @@index([referralSource])
-  Comment         Comment[]
 }
 
 /// A signed-in visitor's saved AI tool, which is also how they follow it (the Follow button on a tool's page; the
@@ -1895,8 +1903,8 @@ model SavedTool {
   /// What was new after this has been sent to them already (for the weekly email).
   lastSentAt   DateTime?
   createdAt    DateTime  @default(now())
-  WebUser   WebUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  AiTool    AiTool   @relation(fields: [toolSlug], references: [slug], onDelete: Cascade)
+  WebUser      WebUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  AiTool       AiTool    @relation(fields: [toolSlug], references: [slug], onDelete: Cascade)
 
   @@unique([userId, toolSlug])
   @@index([userId])
@@ -2691,7 +2699,7 @@ model EventOrganizer {
   deletionScheduledAt DateTime?
 
   // Plan (Free / Pro). A Pro plan past planExpiresAt counts as Free.
-  plan                OrganizerPlan        @default(FREE)
+  plan                OrganizerPlan            @default(FREE)
   planExpiresAt       DateTime?
   planReminderSentAt  DateTime?
   billingName         String?
@@ -2704,19 +2712,19 @@ model EventOrganizer {
   billingAddressLine2 String?
   billingCity         String?
   billingPostalCode   String?
-  billingCountry      String?              @default("IN")
+  billingCountry      String?                  @default("IN")
   /// Customer's PO / reference number, printed on invoices.
   billingPoNumber     String?
   /// Where invoices, receipts and credit notes are emailed (plus up to 3 CC).
   billingEmail        String?
-  billingCcEmails     String[]             @default([])
+  billingCcEmails     String[]                 @default([])
   /// People who asked to hear about this host's new events.
   followers           EventOrganizerFollower[]
   /// The free Event Boost on the first published event.
   freeBoostUsedAt     DateTime?
   planGraceNoticeAt   DateTime?
   /// Billing cycle of the current Pro plan.
-  planCycle           JobBoardBillingCycle @default(MONTHLY)
+  planCycle           JobBoardBillingCycle     @default(MONTHLY)
   /// First yearly Pro purchase at the founding price (first 20 hosts); the price holds for 24 months.
   foundingMemberAt    DateTime?
   /// Set when Pro lapsed to Free after becoming a founding host: the founding price no longer applies.
@@ -3741,6 +3749,28 @@ model EventCampaignRecipient {
 // ============================================================
 // STARTUP BUSINESS CATEGORIES & TYPES (Admin-managed lookup)
 // ============================================================
+
+/// Sectors (level 0) and sub-sectors (level 1) a startup can be filed under. A link (slug) never changes; a merged
+/// or corrected one is remembered in previousSlugs so it can redirect.
+model StartupSector {
+  id            String          @id @default(dbgenerated("gen_random_uuid()"))
+  name          String
+  slug          String          @unique
+  previousSlugs String[]        @default([])
+  description   String?
+  parentId      String?
+  level         Int             @default(0)
+  sortOrder     Int             @default(0)
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  parent        StartupSector?  @relation("SectorHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children      StartupSector[] @relation("SectorHierarchy")
+  Startup       Startup[]
+
+  @@index([parentId])
+  @@index([level, sortOrder])
+  @@index([previousSlugs], type: Gin)
+}
 
 model StartupBusinessCategory {
   id        String   @id @default(dbgenerated("gen_random_uuid()"))
@@ -5734,11 +5764,11 @@ model PrivacyRequest {
 /// A request sent from the public "Partner with us" or "Feature your story" form. Read by the team in the admin
 /// (Leads). Never shown publicly. The rules for each field live in packages/utils/leads.ts.
 model Lead {
-  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  id              String   @id @default(dbgenerated("gen_random_uuid()"))
   /// PARTNER | STORY
   kind            String
   /// NEW | CONTACTED | IN_PROGRESS | WON | DECLINED
-  status          String    @default("NEW")
+  status          String   @default("NEW")
   name            String
   email           String
   phone           String?
@@ -5748,16 +5778,16 @@ model Lead {
   /// The main text: the message (partner) or the story (story feature).
   message         String
   /// The other answers, by form: partnerType, budget, timeline, or channel, stage, city, headline, traction, links.
-  details         Json      @default("{}")
+  details         Json     @default("{}")
   /// They ticked "you may contact me about this". Always true: the form cannot be sent without it.
-  canContact      Boolean   @default(true)
+  canContact      Boolean  @default(true)
   /// For the team only.
   staffNote       String?
   assignedToEmail String?
   /// How many times the same person sent this form again while it was still open (the newest answers are kept).
-  resubmissions   Int       @default(0)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @default(now())
+  resubmissions   Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now())
 
   @@index([kind, status, createdAt])
   @@index([email, kind, createdAt])

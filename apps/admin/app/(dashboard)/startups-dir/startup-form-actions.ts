@@ -13,6 +13,8 @@ import { publicError } from '@/lib/public-error';
 /** Startup descriptions are capped at 1,000 characters (matches the founder portal). */
 const STARTUP_DESCRIPTION_MAX = 1000;
 
+import { syncFundingRounds, cleanSource } from '@/lib/funding-rounds-sync';
+
 const sql = neon(process.env.DATABASE_URL!);
 
 export async function getStartupFundingRoundsAction(startupId: string) {
@@ -21,7 +23,7 @@ export async function getStartupFundingRoundsAction(startupId: string) {
   try {
     const fundingRounds = await sql`
       SELECT 
-        id, "startupId", "roundType", "amountUsd", "amountInr", to_jsonb("FundingRound") ->> 'fxDerived' AS "fxDerived", "announcedAt", "leadInvestors", "allInvestors", "createdAt"
+        id, "startupId", "roundType", "amountUsd", "amountInr", to_jsonb("FundingRound") ->> 'fxDerived' AS "fxDerived", "announcedAt", "leadInvestors", "allInvestors", "sourceUrl", "createdAt"
       FROM "FundingRound"
       WHERE "startupId" = ${startupId}
       ORDER BY "announcedAt" DESC
@@ -76,6 +78,10 @@ export async function createStartupAction(data: {
     announcedAt: string;
     leadInvestors: string[];
     allInvestors: string[];
+    /** The round's id when it already exists, so a save updates it in place instead of replacing it. */
+    id?: string;
+    /** A news report or press release that states this round. */
+    sourceUrl?: string | null;
   }>;
   foundersData?: Array<{
     name: string;
@@ -186,8 +192,8 @@ export async function createStartupAction(data: {
     if (startupId && data.fundingRounds && data.fundingRounds.length > 0) {
       for (const round of data.fundingRounds) {
         await sql`
-          INSERT INTO "FundingRound" (id, "startupId", "roundType", "amountUsd", "amountInr", "fxDerived", "announcedAt", "leadInvestors", "allInvestors", "createdAt")
-          VALUES (gen_random_uuid(), ${startupId}, ${round.roundType}, ${round.amountUsd}, ${round.amountInr}, ${round.fxDerived === 'INR' || round.fxDerived === 'USD' ? round.fxDerived : null}, ${round.announcedAt}::timestamp, ${round.leadInvestors}::text[], ${round.allInvestors}::text[], NOW())
+          INSERT INTO "FundingRound" (id, "startupId", "roundType", "amountUsd", "amountInr", "fxDerived", "announcedAt", "leadInvestors", "allInvestors", "sourceUrl", "createdAt")
+          VALUES (gen_random_uuid(), ${startupId}, ${round.roundType}, ${round.amountUsd}, ${round.amountInr}, ${round.fxDerived === 'INR' || round.fxDerived === 'USD' ? round.fxDerived : null}, ${round.announcedAt}::timestamp, ${round.leadInvestors}::text[], ${round.allInvestors}::text[], ${cleanSource(round.sourceUrl)}, NOW())
         `;
       }
     }
@@ -244,6 +250,10 @@ export async function updateStartupAction(id: string, data: {
     announcedAt: string;
     leadInvestors: string[];
     allInvestors: string[];
+    /** The round's id when it already exists, so a save updates it in place instead of replacing it. */
+    id?: string;
+    /** A news report or press release that states this round. */
+    sourceUrl?: string | null;
   }>;
   foundersData?: Array<{
     name: string;
@@ -349,24 +359,8 @@ export async function updateStartupAction(id: string, data: {
 
     // Update Funding Rounds if provided
     if (data.fundingRounds !== undefined) {
-      // Delete existing rounds
-      await sql`DELETE FROM "FundingRound" WHERE "startupId" = ${id}`;
-      
-      // Insert new rounds
-      if (data.fundingRounds.length > 0) {
-        for (const round of data.fundingRounds) {
-          await sql`
-            INSERT INTO "FundingRound" (id, "startupId", "roundType", "amountUsd", "amountInr", "fxDerived", "announcedAt", "leadInvestors", "allInvestors", "createdAt")
-            VALUES (gen_random_uuid(), ${id}, ${round.roundType}, ${round.amountUsd}, ${round.amountInr}, ${round.fxDerived === 'INR' || round.fxDerived === 'USD' ? round.fxDerived : null}, ${round.announcedAt}::timestamp, ${round.leadInvestors}::text[], ${round.allInvestors}::text[], NOW())
-          `;
-        }
-      }
-
-      await sql`
-        UPDATE "Startup"
-        SET "totalFundingInr" = (SELECT COALESCE(SUM("amountInr"), 0) FROM "FundingRound" WHERE "startupId" = ${id})
-        WHERE id = ${id}
-      `;
+      // Only what changed is written: see lib/funding-rounds-sync.ts for why the rounds are no longer replaced.
+      await syncFundingRounds(sql, id, data.fundingRounds);
     }
 
     // Update foundersData if provided

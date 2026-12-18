@@ -15,6 +15,9 @@ import { lookup } from 'node:dns/promises';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 
+// The same check serves the startup review: KIND=startups reads the startup list instead (scripts/startup-websites.sh).
+const STARTUPS = process.env.KIND === 'startups';
+const NOUN = STARTUPS ? 'startups' : 'tools';
 const DIR = process.env.SITES_DIR || `${process.env.HOME}/udyaibase-tool-sites`;
 const TOOLS = `${DIR}/tools.json`;
 const RESULTS = `${DIR}/results.jsonl`;
@@ -211,7 +214,7 @@ function report() {
     lines.push([last.verdict, VERDICTS[last.verdict], state, t.name, t.slug, t.category, t.websiteUrl, last.finalUrl && last.finalUrl !== t.websiteUrl ? last.finalUrl : '', last.status ?? '', last.title ?? '', last.nameOnPage == null ? '' : last.nameOnPage ? 'yes' : 'no', last.note ?? '', t.owned ? 'yes' : 'no', t.tier, n, last.at].map(cell).join(','));
   }
   writeFileSync(CSV, `${lines.join('\n')}\n`);
-  console.log(`\n${tools.length} tools in the list.`);
+  console.log(`\n${tools.length} ${NOUN} in the list.`);
   for (const k of [...order, 'NOT_CHECKED']) if (totals[k]) console.log(`  ${String(totals[k]).padStart(5)}  ${k.padEnd(15)} ${VERDICTS[k] ?? 'Not visited yet'}`);
   const second = rows.filter((r) => r.state === 'needs a second look').length;
   const confirmed = rows.filter((r) => r.state === 'confirmed').length;
@@ -320,7 +323,7 @@ function match() {
     console.log(`\n${k}: ${MATCHES[k]}  (${totals[k]})`);
     for (const r of rows.filter((x) => x.match === k)) console.log(`   ${r.t.name}  (${String(r.last.finalUrl || r.t.websiteUrl).replace(/^https?:\/\//, '').slice(0, 44)})  ${r.why}`);
   }
-  console.log(`\n${open.length} tools with an open website were compared. ${totals.MATCH || 0} match.`);
+  console.log(`\n${open.length} ${NOUN} with an open website were compared. ${totals.MATCH || 0} match.`);
   for (const k of order) if (totals[k]) console.log(`  ${String(totals[k]).padStart(5)}  ${k.padEnd(12)} ${MATCHES[k]}`);
   console.log(`\nSaved to ${MATCH_CSV}`);
   console.log('Nothing was visited and nothing in the database was changed. This is a list for review.');
@@ -412,7 +415,13 @@ if (process.argv[1]?.endsWith('tool-websites.mjs')) {
       // One read-only transaction: even a mistake in this file could not write to the database.
       const [, rows] = await prisma.$transaction([
         prisma.$executeRawUnsafe('SET TRANSACTION READ ONLY'),
-        prisma.$queryRaw`
+        STARTUPS ? prisma.$queryRaw`
+          SELECT s.slug, s.name, s."websiteUrl", 'APPROVED' AS status, 'FREE' AS tier,
+                 (s."ownerId" IS NOT NULL OR s."isVerified" OR s."claimStatus"::text IN ('CLAIMED', 'VERIFIED')) AS owned,
+                 COALESCE(s.category, '') AS category
+          FROM "Startup" s
+          WHERE s."deletedAt" IS NULL AND s."isApproved" = true
+          ORDER BY s.name` : prisma.$queryRaw`
           SELECT t.slug, t.name, t."websiteUrl", t.status::text AS status, t."listingTier"::text AS tier, (t."ownerId" IS NOT NULL) AS owned,
                  COALESCE(pc.name || ' > ', '') || c.name AS category
           FROM "AiTool" t JOIN "ToolCategory" c ON c.id = t."categoryId" LEFT JOIN "ToolCategory" pc ON pc.id = c."parentId"
@@ -420,7 +429,7 @@ if (process.argv[1]?.endsWith('tool-websites.mjs')) {
           ORDER BY t.name`,
       ]);
       writeFileSync(TOOLS, JSON.stringify(rows));
-      console.log(`${rows.length} listed tools saved to ${TOOLS}. Nothing was changed.`);
+      console.log(`${rows.length} listed ${NOUN} saved to ${TOOLS}. Nothing was changed.`);
     } finally { await prisma.$disconnect(); }
   } else if (mode === 'report') report();
   else if (mode === 'match') { if (!existsSync(TOOLS)) { console.error('No tool list yet. Run the website check first.'); process.exit(1); } match(); }
@@ -435,7 +444,7 @@ if (process.argv[1]?.endsWith('tool-websites.mjs')) {
       : tools.filter((t) => { const v = visits.get(t.slug); const last = v?.[v.length - 1]; return last && last.verdict !== 'OK' && !(v.length > 1 && dayOf(last.at) === today); });
     const limit = Number(process.env.LIMIT || 0);
     const todo = limit ? list.slice(0, limit) : list;
-    console.log(`${tools.length} tools in the list. ${mode === 'check' ? `${tools.length - list.length} already visited.` : ''} Visiting ${todo.length} now, ${PARALLEL} at a time.`);
+    console.log(`${tools.length} ${NOUN} in the list. ${mode === 'check' ? `${tools.length - list.length} already visited.` : ''} Visiting ${todo.length} now, ${PARALLEL} at a time.`);
     if (todo.length) await run(todo, mode === 'check' ? 'visited' : 'visited again');
     report();
   } else { console.error('Use: export, check, recheck, report or selftest.'); process.exit(1); }

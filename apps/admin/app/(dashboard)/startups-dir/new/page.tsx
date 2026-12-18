@@ -485,7 +485,7 @@ export default function NewStartupPage() {
 
         {/* Funding Rounds */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 p-6">
-          <FundingRoundsManager rounds={fundingRounds} onChange={setFundingRounds} maxRounds={10} />
+          <FundingRoundsManager rounds={fundingRounds} onChange={setFundingRounds} />
         </div>
 
         {/* FAQs */}

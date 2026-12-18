@@ -147,8 +147,9 @@ export default function EditStartupPage() {
       } catch { setStartupJobs([]); }
       finally { setLoadingJobs(false); }
 
-      // Check for drafts after database load finishes successfully
-      const draftKey = `draft_admin_edit_startup_${startupId}`;
+      // Check for drafts after database load finishes successfully. The key is "v2": drafts saved before the
+      // social links and round sources were loaded hold empty values for them, and restoring one would wipe both.
+      const draftKey = `draft_admin_edit_startup_v2_${startupId}`;
       const draft = localStorage.getItem(draftKey);
       if (draft) {
         try {
@@ -177,7 +178,7 @@ export default function EditStartupPage() {
   // Save draft on changes
   useEffect(() => {
     if (!draftLoaded) return;
-    const draftKey = `draft_admin_edit_startup_${startupId}`;
+    const draftKey = `draft_admin_edit_startup_v2_${startupId}`;
     localStorage.setItem(draftKey, JSON.stringify({ formData, faqs, fundingRounds, foundersDetails, socialLinks }));
   }, [formData, faqs, fundingRounds, foundersDetails, socialLinks, draftLoaded, startupId]);
 
@@ -255,7 +256,7 @@ export default function EditStartupPage() {
       });
       
       if (result.success) {
-        localStorage.removeItem(`draft_admin_edit_startup_${startupId}`);
+        localStorage.removeItem(`draft_admin_edit_startup_v2_${startupId}`);
         router.push('/startups-dir');
         router.refresh();
       } else {
@@ -618,7 +619,7 @@ export default function EditStartupPage() {
               <span className="ml-2 text-sm text-gray-500">Loading funding rounds...</span>
             </div>
           ) : (
-            <FundingRoundsManager rounds={fundingRounds} onChange={setFundingRounds} maxRounds={10} />
+            <FundingRoundsManager rounds={fundingRounds} onChange={setFundingRounds} />
           )}
         </div>
 

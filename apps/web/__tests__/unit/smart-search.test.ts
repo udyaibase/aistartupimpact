@@ -5,7 +5,7 @@ import { indexTools, searchTools } from '@/lib/search/tool-search';
 describe('understandStartupQuery', () => {
   it('reads a full sentence into filters, ignoring case and filler words', () => {
     const q = understandStartupQuery('FUNDED Fintech startups in Bangalore that raised money');
-    expect(q).toMatchObject({ city: 'Bengaluru', funding: 'funded', categoryPrefixes: ['FinTech'] });
+    expect(q).toMatchObject({ city: 'Bengaluru', funding: 'funded', categoryPrefixes: ['FinTech', 'Financial Services'] }); // the old name and the standard sector it now belongs to
     expect(q.groups.map((g) => g[0])).toEqual(['fintech', 'money']);
     expect(q.chips.map((c) => c.label)).toEqual(['Bengaluru', 'Funded', 'FinTech']);
   });

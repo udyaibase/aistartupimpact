@@ -32,9 +32,14 @@ export interface FundingRound {
   announcedAt: string;
   leadInvestors: string;
   allInvestors: string;
+  /** A news report or press release that states this round. */
+  sourceUrl?: string;
 }
 
 export interface FundingRoundForSave {
+  /** The round's id when it already exists: the save then updates it in place and keeps its public link. */
+  id?: string;
+  sourceUrl: string | null;
   roundType: string;
   amountUsd: number; // in cents
   amountInr: number; // in paise
@@ -62,6 +67,8 @@ export function convertToSaveFormat(rounds: FundingRound[]): FundingRoundForSave
       const inr = typedUsd ? amount * PROVISIONAL_USD_INR : amount;
 
       return {
+        id: r.id,
+        sourceUrl: (r.sourceUrl || '').trim() || null,
         roundType: r.roundType,
         amountUsd: Math.round(usd * 100),
         amountInr: Math.round(inr * 100),
@@ -104,11 +111,15 @@ export function convertFromDbFormat(dbRounds: any[]): FundingRound[] {
       announcedAt: r.announcedAt ? new Date(r.announcedAt).toISOString().split('T')[0] : '',
       leadInvestors: Array.isArray(r.leadInvestors) ? r.leadInvestors.join(', ') : '',
       allInvestors: Array.isArray(r.allInvestors) ? r.allInvestors.join(', ') : '',
+      sourceUrl: r.sourceUrl || '',
     };
   });
 }
 
-export default function FundingRoundsManager({ rounds, onChange, maxRounds = 10 }: FundingRoundsManagerProps) {
+/** A company can have many rounds (seed to late stage, plus debt and grants). The limit only stops a runaway list. */
+export const MAX_FUNDING_ROUNDS = 50;
+
+export default function FundingRoundsManager({ rounds, onChange, maxRounds = MAX_FUNDING_ROUNDS }: FundingRoundsManagerProps) {
   const addRound = () => {
     if (rounds.length >= maxRounds) return;
     onChange([...rounds, {
@@ -118,6 +129,7 @@ export default function FundingRoundsManager({ rounds, onChange, maxRounds = 10 
       announcedAt: new Date().toISOString().split('T')[0],
       leadInvestors: '',
       allInvestors: '',
+      sourceUrl: '',
     }]);
   };
 
@@ -141,7 +153,7 @@ export default function FundingRoundsManager({ rounds, onChange, maxRounds = 10 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-gray-900 dark:text-white font-sora">Funding Rounds</h3>
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white font-sora">Funding Rounds{rounds.length > 0 && <span className="ml-2 text-xs font-normal text-gray-400">{rounds.length}</span>}</h3>
         {rounds.length < maxRounds && (
           <button
             type="button"
@@ -177,6 +189,8 @@ export default function FundingRoundsManager({ rounds, onChange, maxRounds = 10 
                 onChange={(e) => updateRound(index, 'roundType', e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand focus:border-transparent"
               >
+                {/* A type saved earlier that is not in the list stays selectable, so a save cannot change it by itself. */}
+                {round.roundType && !ROUND_TYPES.includes(round.roundType) && <option value={round.roundType}>{round.roundType}</option>}
                 {ROUND_TYPES.map(rt => <option key={rt} value={rt}>{rt}</option>)}
               </select>
             </div>
@@ -241,6 +255,18 @@ export default function FundingRoundsManager({ rounds, onChange, maxRounds = 10 
               placeholder="e.g. Sequoia, Accel, Tiger Global"
               className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand focus:border-transparent"
             />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-1">Source link <span className="font-normal normal-case">(news report or press release that states this round)</span></label>
+            <input
+              type="url"
+              value={round.sourceUrl || ''}
+              onChange={(e) => updateRound(index, 'sourceUrl', e.target.value)}
+              placeholder="https://"
+              className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand focus:border-transparent"
+            />
+            {!round.sourceUrl && <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">No source yet: this round cannot be checked by anyone.</p>}
           </div>
         </div>
       ))}
