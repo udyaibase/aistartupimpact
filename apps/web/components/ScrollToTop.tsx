@@ -1,17 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowUp } from 'lucide-react';
 
+/** Only the AI Tools and AI Startups pages, where the lists are long. Every other page goes without the arrow. */
+export const showsScrollToTop = (path: string | null) => /^\/(tools|startups)(\/|$)/.test(path ?? '');
+
 export default function ScrollToTop() {
+  const on = showsScrollToTop(usePathname());
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (!on) { setVisible(false); return; }
     const onScroll = () => setVisible(window.scrollY > 400);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [on]);
 
+  if (!on) return null;
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
