@@ -86,17 +86,30 @@ describe('two-factor crypto security', () => {
       expect(decryptSecret(encryptSecret(secret))).toBe(secret);
     });
 
-    it('wrong key cannot decrypt', () => {
-      const encrypted = encryptSecret('secret-data');
-      vi.stubEnv('ENCRYPTION_KEY', 'different-key-for-decryption-test');
-      expect(() => decryptSecret(encrypted)).toThrow();
+    // AES-CBC has no built-in tamper check: a changed value usually throws (bad padding), but about 1 time in 256 the
+    // garbage happens to end in valid padding and comes back as garbage. Demanding an error every time made these
+    // tests fail by chance. What must hold every time is that the secret never comes out, so that is checked, often.
+    const readOrNull = (value: string) => { try { return decryptSecret(value); } catch { return null; } };
+
+    it('the wrong key never gives the secret back', () => {
+      for (let i = 0; i < 500; i++) {
+        vi.stubEnv('ENCRYPTION_KEY', 'test-crypto-key-for-security-tests');
+        const encrypted = encryptSecret('secret-data');
+        vi.stubEnv('ENCRYPTION_KEY', 'different-key-for-decryption-test');
+        expect(readOrNull(encrypted)).not.toBe('secret-data');
+      }
     });
 
-    it('tampered ciphertext fails to decrypt', () => {
-      const encrypted = encryptSecret('secret-data');
-      const parts = encrypted.split(':');
-      const tampered = parts[0] + ':' + 'ff'.repeat(parts[1].length / 2);
-      expect(() => decryptSecret(tampered)).toThrow();
+    it('tampered ciphertext never gives the secret back', () => {
+      let threw = 0;
+      for (let i = 0; i < 500; i++) {
+        const [iv, body] = encryptSecret('secret-data').split(':');
+        const result = readOrNull(iv + ':' + 'ff'.repeat(body.length / 2));
+        expect(result).not.toBe('secret-data');
+        if (result === null) threw++;
+      }
+      // Nearly all are refused outright (about 498 of 500).
+      expect(threw).toBeGreaterThan(450);
     });
 
     it('tampered IV fails to decrypt correctly', () => {
