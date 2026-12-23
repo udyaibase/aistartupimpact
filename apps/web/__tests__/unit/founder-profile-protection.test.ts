@@ -54,8 +54,8 @@ describe('a founder’s links are never in the public page', () => {
 describe('founder profiles sit behind the sign-up wall', () => {
   it('the wall is on the founder page and covers founders', () => {
     expect(page).toContain('<BrowseSignupPrompt kind="founder" />');
-    expect(wall).toContain("type Kind = 'tool' | 'startup' | 'founder';");
-    expect(wall).toContain("kind === 'founder' ? '/founders'");
+    expect(wall).toContain("type Kind = 'tool' | 'startup' | 'founder' | 'job' | 'event';");
+    expect(wall).toContain("founder: { href: '/founders', things: 'founder profiles' }");
   });
 
   it('closing the wall never shows the profile, and signed-in members never see the wall', () => {

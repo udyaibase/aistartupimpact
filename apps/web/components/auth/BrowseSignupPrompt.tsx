@@ -3,20 +3,46 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useUser } from '@/components/UserProvider';
 import SignInModal from '@/components/auth/SignInModal';
 import Logo from '@/components/Logo';
 
 /**
- * Tool, startup and founder profiles are for members. A signed-out visitor who opens one sees it behind a grey veil with a slight blur, with a card
- * in the middle of the screen asking them to sign up or sign in. Either button opens that form; when they finish
+ * Tool, startup, founder, job and event pages are for members, after a free taste: a signed-out visitor may open
+ * FREE_VIEWS of them (any mix, opening the same one again is free). From the next one on, the page shows behind a
+ * grey veil with a slight blur, with a card in the middle of the screen asking them to sign up or sign in. Either button opens that form; when they finish
  * they are back on the same page. The cross closes the card by leaving: back to where they came from, or to the list. It never shows the profile.
  *
  * Signed-in people never see it. Search-engine crawlers are let through, and the page itself is unchanged
  * underneath, so the profiles stay in search results.
  */
-type Kind = 'tool' | 'startup' | 'founder';
+type Kind = 'tool' | 'startup' | 'founder' | 'job' | 'event';
+
+/** How many profiles a signed-out visitor can open before the card appears, and for how long that count lasts. */
+export const FREE_VIEWS = 3;
+const FREE_DAYS = 30;
+const VIEWS_KEY = 'ub:free-views';
+
+/**
+ * Counts this page against the free views. True when it may be shown: one of the first FREE_VIEWS different pages
+ * in FREE_DAYS, or one already seen. A new page past the limit is not recorded, so it stays closed until they sign
+ * in. No storage (private mode) counts as allowed: the card is a nudge, not a lock.
+ */
+export function freeViewAllowed(page: string, store: Pick<Storage, 'getItem' | 'setItem'> | null, now = Date.now()): boolean {
+  if (!store) return true;
+  try {
+    const raw: unknown = JSON.parse(store.getItem(VIEWS_KEY) || '[]');
+    const seen = (Array.isArray(raw) ? raw : []).filter((v): v is { p: string; t: number } =>
+      !!v && typeof v.p === 'string' && typeof v.t === 'number' && now - v.t < FREE_DAYS * 86_400_000);
+    if (seen.some((v) => v.p === page)) return true;
+    if (seen.length >= FREE_VIEWS) return false;
+    store.setItem(VIEWS_KEY, JSON.stringify([...seen, { p: page, t: now }]));
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 const CRAWLER = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegram|linkedin|twitter|pinterest|embedly|lighthouse|pagespeed|headless/i;
 
@@ -46,14 +72,27 @@ export function useSignedOutVisitor(): boolean {
   return visitor;
 }
 
+const LIST: Record<Kind, { href: string; things: string }> = {
+  tool: { href: '/tools', things: 'AI tools' }, startup: { href: '/startups', things: 'startups' },
+  founder: { href: '/founders', things: 'founder profiles' }, job: { href: '/jobs', things: 'AI jobs' }, event: { href: '/events', things: 'AI events' },
+};
+
 export default function BrowseSignupPrompt({ kind }: { kind: Kind }) {
-  const show = useSignedOutVisitor();
+  const visitor = useSignedOutVisitor();
   const router = useRouter();
+  const page = usePathname();
+  // Decided per page, after we know this is a signed-out visitor (so a member's views are never counted).
+  const [walled, setWalled] = useState(false);
+  useEffect(() => {
+    if (!visitor || !page) { setWalled(false); return; }
+    let store: Storage | null = null;
+    try { store = window.localStorage; } catch { /* blocked */ }
+    setWalled(!freeViewAllowed(page, store));
+  }, [visitor, page]);
 
-  if (!show) return null;
+  if (!walled) return null;
 
-  const listHref = kind === 'tool' ? '/tools' : kind === 'founder' ? '/founders' : '/startups';
-  const things = kind === 'tool' ? 'AI tools' : kind === 'founder' ? 'founder profiles' : 'startups';
+  const { href: listHref, things } = LIST[kind];
 
   // Closing never shows the profile: it goes back to the page they came from on this site, or to the list.
   const leave = () => {
@@ -90,7 +129,7 @@ const DEFAULT_LINES = [
 /**
  * The popup card itself: a grey veil, the logo, "Sign up to view unlimited <things>", three short reasons and the
  * two ways in. It is drawn as soon as it is on the page, so the caller decides when: the profile wall above shows
- * it at once, and the funding rounds table shows it when a signed-out reader asks for every round.
+ * it after the free views, and the funding rounds table shows it when a signed-out reader asks for every round.
  * `onClose` is what the cross does (leave the page for the wall, or just close for the table).
  */
 export function SignupCard({ things, title, intro, lines = DEFAULT_LINES, onClose, closeLabel = 'Close', returnTo, skip }: {

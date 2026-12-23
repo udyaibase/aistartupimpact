@@ -17,6 +17,7 @@ import { jobPostingSalary } from '@/lib/jobs/public';
 import { categoryText } from '@/lib/jobs/composer';
 import { salaryText } from '@/lib/jobs/format';
 import { fitTitle, metaSnippet } from '@/lib/seo-text';
+import BrowseSignupPrompt from '@/components/auth/BrowseSignupPrompt';
 
 function listingIsOpen(job: { status?: string; expiresAt?: string | null; moderationHold?: boolean }): boolean {
   if (job.status && job.status !== 'OPEN') return false;
@@ -593,6 +594,7 @@ export default async function JobDetailPage(props: PageProps) {
           </div>
         </div>
       )}
+      <BrowseSignupPrompt kind="job" />
     </div>
   );
 }
