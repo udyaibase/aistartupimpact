@@ -12,6 +12,7 @@ import { cfpIsOpen, cfpSettings } from "@/lib/events/cfp";
 import EventSponsors from "@/components/events/EventSponsors";
 import Link from "next/link";
 import TrackView from '@/components/TrackView';
+import BrowseSignupPrompt from '@/components/auth/BrowseSignupPrompt';
 import { sanitizeHtml } from "@/lib/sanitize";
 import { descriptionHtml, descriptionText, metaSnippet } from "@/lib/events/description";
 
@@ -464,6 +465,7 @@ export default async function EventDetailPage(
         recap={recap}
         sponsors={sponsorRows.length ? <EventSponsors eventId={event.id} sponsors={sponsorRows} /> : null}
       />
+      <BrowseSignupPrompt kind="event" />
     </>
   );
 }
